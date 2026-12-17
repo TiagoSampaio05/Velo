@@ -86,6 +86,12 @@ App web (PWA) que mede a velocidade, a força e a potência da barra em levantam
 - Ao escolher um vídeo da galeria, o Safari pode comprimi-lo. Ainda não foi testado se isso afeta a precisão.
 - `getImageData` só da região de procura, não do frame inteiro.
 
+## Versões e releases
+
+- **Tudo o que vai para a `main` é uma release:** versão semântica (0.x enquanto não estiver validado com vídeos reais; patch para correções, minor para funcionalidades novas), tag anotada `vX.Y.Z`, entrada no `CHANGELOG.md` e release no GitHub (pré-lançamento enquanto for 0.x e não validado).
+- **Nunca fazer merge para a `main` sem pedido do Tiago.** O trabalho corre na `develop`; o CI (job `ci`) corre em push para a `develop` e em pull request para a `main`.
+- Passos de uma release: subir a versão em `package.json` (`npm version X.Y.Z --no-git-tag-version`), atualizar o `CHANGELOG.md`, merge da `develop` na `main`, tag anotada, push da `main` e da tag, `gh release create` com as notas do changelog, acompanhar o workflow Deploy e confirmar que a app abre com a versão nova.
+
 ## O que não fazer
 
 - Não enviar vídeos para nenhum servidor.

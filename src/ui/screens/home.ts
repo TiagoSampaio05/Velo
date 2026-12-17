@@ -24,6 +24,7 @@ export async function home(): Promise<Screen> {
     ${recent.length
       ? `<div class="panel table-panel home-recent"><div class="analysis-row table-head"><span>Exercício</span><span>Carga</span><span>VMP / pico</span><span>Data</span></div>${rows}</div>`
       : '<div class="panel form-panel"><b>Ainda não há análises.</b><p class="muted">Carrega em “Nova análise” para medir a tua primeira série.</p></div>'}
+    <p class="muted version">Velo v${__APP_VERSION__}</p>
   </section>`)
   q(root, '#new').addEventListener('click', () => { resetFlow(); void navigate('new') })
   return { el: root }

@@ -200,3 +200,4 @@ body.dark .field-error{color:#ffb4a8}
 .processing-wrap .error-demo{grid-column:1/-1}
 .upload-zone{cursor:pointer}
 @media(max-width:760px){.video-view canvas{max-height:55svh}.trim-actions .btn{min-height:48px}}
+.version{margin-top:28px;font:400 14px "DM Mono",ui-monospace,monospace}
