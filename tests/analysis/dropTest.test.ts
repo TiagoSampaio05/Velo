@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { analyseDrop, solve3 } from '../../src/analysis/dropTest'
+import { analyseDrop, nearestFactor, solve3 } from '../../src/analysis/dropTest'
 import type { Sample } from '../../src/analysis/trajectory'
 
 const MPP = 0.002
@@ -37,4 +37,12 @@ describe('queda livre sintética (1,2 m, 240 fps lidos a 30 fps)', () => {
     const still: Sample[] = Array.from({ length: 50 }, (_, i) => ({ t: i / 30, x: 0, y: 100 }))
     expect(analyseDrop(still, MPP, 1)).toHaveProperty('err')
   })
+})
+
+test('nearestFactor escolhe 1, 2, 4 ou 8', () => {
+  expect(nearestFactor(8.01)).toBe(8)
+  expect(nearestFactor(1.2)).toBe(1)
+  expect(nearestFactor(3.1)).toBe(4)
+  expect(nearestFactor(5.9)).toBe(4)
+  expect(nearestFactor(6.1)).toBe(8)
 })

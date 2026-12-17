@@ -19,6 +19,9 @@ export interface DropResult {
   e: number
 }
 
+/** Fator de câmara lenta "redondo" (1, 2, 4 ou 8) mais próximo do sugerido. */
+export const nearestFactor = (suggest: number): number => [1, 2, 4, 8].reduce((a, b) => (Math.abs(b - suggest) < Math.abs(a - suggest) ? b : a))
+
 /** Teste de queda livre: ajusta y = c0 + c1·t + c2·t² à queda e devolve g = −2·c2. */
 export function analyseDrop(
   samples: Sample[], mPerPx: number, slow: number,

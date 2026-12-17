@@ -1,4 +1,6 @@
+import type { DropResult } from '../analysis/dropTest'
 import type { LiftResult } from '../analysis/lift'
+import type { Trajectory } from '../analysis/trajectory'
 import { fmt } from './format'
 
 /** Escolhe um passo "redondo" (1, 2, 2,5, 5 × 10ⁿ) para cerca de n divisões em span. */
@@ -72,5 +74,28 @@ export function pathChart(r: LiftResult, best: number, w: number, h: number): st
   const b = paths[best]!
   s += line(b, 3.5, 1)
   s += `<circle cx="${X(b[0]![0])}" cy="${Y(b[0]![1])}" r="5" fill="var(--accent-strong)"/><circle cx="${X(b[b.length - 1]![0])}" cy="${Y(b[b.length - 1]![1])}" r="5" fill="var(--accent-strong)"/>`
+  return s + '</svg>'
+}
+
+/** Velocidade vertical da queda (descendente para baixo), com a janela usada no ajuste de g sombreada. */
+export function dropChart(tr: Trajectory, d: DropResult, w: number, h: number): string {
+  const L = 46, B = 28, T = 8, R = 10
+  const pw = w - L - R, ph = h - T - B
+  const tMax = tr.t[tr.t.length - 1] || 1
+  const vMin = Math.min(-1, ...tr.v), vMax = Math.max(0.5, ...tr.v)
+  const step = niceStep(vMax - vMin, 4)
+  const lo = Math.floor(vMin / step) * step, hi = Math.ceil(vMax / step) * step
+  const X = (t: number) => L + (t / tMax) * pw
+  const Y = (v: number) => T + ((hi - v) / (hi - lo)) * ph
+  let s = `<svg width="${w}" height="${h}" role="img" aria-label="Velocidade vertical da bola ao longo do tempo, com a janela do ajuste de g sombreada">`
+  for (let v = lo; v <= hi + 1e-9; v += step)
+    s += `<line x1="${L}" x2="${w - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end" ${AX}>${fmt(v, 1)}</text>`
+  s += `<rect x="${X(tr.t[d.s]!)}" y="${T}" width="${Math.max(2, X(tr.t[d.e]!) - X(tr.t[d.s]!))}" height="${ph}" fill="var(--accent)" opacity=".18"/>`
+  const stride = Math.max(1, Math.floor(tr.v.length / pw))
+  let p = ''
+  for (let i = 0; i < tr.v.length; i += stride) p += `${p ? 'L' : 'M'}${X(tr.t[i]!).toFixed(1)} ${Y(tr.v[i]!).toFixed(1)}`
+  s += `<path d="${p}" fill="none" stroke="var(--chart-line)" stroke-width="2.5" stroke-linejoin="round"/>`
+  const xs = niceStep(tMax, 5)
+  for (let t = 0; t <= tMax + 1e-9; t += xs) s += `<text x="${X(t)}" y="${h - 6}" text-anchor="${t === 0 ? 'start' : 'middle'}" ${AX}>${fmt(t, xs < 1 ? 2 : 0)} s</text>`
   return s + '</svg>'
 }

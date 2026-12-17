@@ -17,3 +17,12 @@ export const realTime = (fileTime: number, slow: number) => fileTime / slow
 export function resolveFrameTime(mediaTime: number | null, requested: number): number {
   return mediaTime !== null && Number.isFinite(mediaTime) && Math.abs(mediaTime - requested) <= 0.25 ? mediaTime : requested
 }
+
+/**
+ * fps a que a câmara gravou, por defeito: 0 = não foi câmara lenta. Não se tenta adivinhar pelos metadados do .mov:
+ * `com.apple.quicktime.full-frame-rate-playback-intent = 0` também aparece em vídeos normais de 60 fps do iPhone (docs/PLANO.md).
+ */
+export const DEFAULT_REC_FPS = 0
+
+/** Fator de câmara lenta = fps de gravação / fps do ficheiro (arredondado, mínimo 1); 0 fps de gravação = velocidade normal. */
+export const slowFactor = (recFps: number, fileFps: number) => (recFps > 0 ? Math.max(1, Math.round(recFps / fileFps)) : 1)

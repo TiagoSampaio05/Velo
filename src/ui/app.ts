@@ -1,4 +1,5 @@
 import { el, q } from './dom'
+import { getPref, setPref } from './prefs'
 
 export type ScreenName = 'home' | 'new' | 'calibration' | 'processing' | 'results' | 'sprint' | 'history' | 'settings'
 export interface Screen { el: HTMLElement; destroy?: () => void }
@@ -41,9 +42,11 @@ export async function navigate(name: ScreenName): Promise<void> {
 
 /** Constrói a estrutura fixa (menu lateral, barra de topo, navegação móvel) e liga a navegação. */
 export function mountShell(root: HTMLElement) {
-  const items: Array<[ScreenName, string, string, string]> = [
-    ['home', '⌂', 'Início', 'Início'], ['new', '＋', 'Nova análise', 'Analisar'], ['sprint', '↝', 'Sprint', 'Sprint'],
-    ['history', '◷', 'Histórico', 'Histórico'], ['settings', '⚙', 'Definições', 'Mais'],
+  // ícone do menu lateral, nome, texto e ícone da barra móvel. Só símbolos de texto: o emoji ⚙ sai a cores no iPhone,
+  // por isso "Mais" usa ⋯ (sem versão emoji) e a roda dentada leva U+FE0E a pedir a versão de texto.
+  const items: Array<[ScreenName, string, string, string, string]> = [
+    ['home', '⌂', 'Início', 'Início', '⌂'], ['new', '＋', 'Nova análise', 'Analisar', '＋'], ['sprint', '↝', 'Sprint', 'Sprint', '↝'],
+    ['history', '◷', 'Histórico', 'Histórico', '◷'], ['settings', '⚙\uFE0E', 'Definições', 'Mais', '⋯'],
   ]
   const shell = el(`<div class="app-shell">
     <aside class="rail">
@@ -61,7 +64,7 @@ export function mountShell(root: HTMLElement) {
       </header>
       <div class="content" id="content"></div>
       <nav class="mobile-nav" aria-label="Navegação">
-        ${items.map(([n, i, , m]) => `<button data-screen="${n}"><span aria-hidden="true">${i}</span>${m}</button>`).join('')}
+        ${items.map(([n, , , m, mi]) => `<button data-screen="${n}"><span aria-hidden="true">${mi}</span>${m}</button>`).join('')}
       </nav>
     </main>
   </div>`)
@@ -70,8 +73,8 @@ export function mountShell(root: HTMLElement) {
   shell.querySelectorAll<HTMLElement>('[data-screen]').forEach(b => b.addEventListener('click', () => void navigate(b.dataset.screen as ScreenName)))
   q(shell, '.theme-toggle').addEventListener('click', () => {
     const dark = !document.body.classList.contains('dark')
-    localStorage.setItem(THEME_KEY, dark ? 'dark' : 'light')
+    setPref(THEME_KEY, dark ? 'dark' : 'light')
     applyTheme(dark)
   })
-  applyTheme(localStorage.getItem(THEME_KEY) === 'dark')
+  applyTheme(getPref(THEME_KEY) === 'dark')
 }

@@ -31,3 +31,23 @@ export interface SprintRecord {
   massaCorporalKg?: number
   fatorCamaraLenta: number
 }
+
+/** Teste de queda livre guardado no histórico (validação da escala e do fator de câmara lenta). Não pertence a um atleta. */
+export interface DropRecord {
+  id: string
+  sessaoId: string
+  /** Data e hora, ISO. */
+  data: string
+  distanciaRefM: number
+  fatorCamaraLenta: number
+  fpsFicheiro: number
+  metrosPorPixel: number
+  /** Gravidade medida (m/s²), erro face a 9,81 (%), fator sugerido, velocidade no impacto (m/s) e altura da queda (m). */
+  gMs2: number
+  erroPct: number
+  fatorSugerido: number
+  vImpactoMs: number
+  alturaQuedaM: number
+  versaoAlgoritmo: number
+  trajetoria: RawTrajectory
+}

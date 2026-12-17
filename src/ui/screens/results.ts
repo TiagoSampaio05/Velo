@@ -1,14 +1,16 @@
 import { analyseLift, type LiftResult, type Rep } from '../../analysis/lift'
-import { LIFTS } from '../../analysis/exercises'
+import { DROP, LIFTS } from '../../analysis/exercises'
 import { ALGORITHM_VERSION } from '../../analysis/version'
 import { requestPersistence } from '../../storage/repo'
 import type { Series } from '../../storage/model'
+import { newId } from '../../storage/id'
 import { navigate, type Screen } from '../app'
 import { pathChart, responsive, velocityChart } from '../charts'
 import { db } from '../db'
 import { el, esc, q } from '../dom'
 import { fmt } from '../format'
 import { flow } from '../state'
+import { dropResults } from './dropResults'
 
 const msg = (title: string, text: string, back: string) => ({
   el: el(`<section><div class="page-head"><div><p class="eyebrow">Análise</p><h1>${esc(title)}<span class="accent">.</span></h1><p class="muted">${esc(text)}</p></div></div>
@@ -18,8 +20,10 @@ const msg = (title: string, text: string, back: string) => ({
 export function results(): Screen {
   const src = flow.src
   if (!src || flow.samples.length === 0) { void navigate('new'); return { el: el('<section></section>') } }
-  const ex = LIFTS[flow.exercise]
-  const r = analyseLift(flow.samples, flow.mPerPx, flow.slow, flow.exercise, flow.massKg)
+  if (flow.exercise === DROP) return dropResults()
+  const key = flow.exercise
+  const ex = LIFTS[key]
+  const r = analyseLift(flow.samples, flow.mPerPx, flow.slow, key, flow.massKg)
 
   const retry = (s: { el: HTMLElement }) => { q(s.el, '#back').addEventListener('click', () => void navigate('calibration')); return s }
   if ('err' in r) return retry(msg('Não consegui analisar', r.err, 'Rever a calibração'))
@@ -70,7 +74,7 @@ export function results(): Screen {
       const day = new Date().toISOString().slice(0, 10)
       await repo.put('sessions', { id: day, data: day })
       const s: Series = {
-        id: crypto.randomUUID(), atletaId: flow.athleteId, sessaoId: day, exercicio: flow.exercise, cargaKg: flow.massKg,
+        id: newId(), atletaId: flow.athleteId, sessaoId: day, exercicio: key, cargaKg: flow.massKg,
         vista: 'lado', fpsFicheiro: src.fps, fatorCamaraLenta: flow.slow, metrosPorPixel: flow.mPerPx, versaoAlgoritmo: ALGORITHM_VERSION,
         trajetoria: { t: flow.samples.map(p => p.t), x: flow.samples.map(p => p.x), y: flow.samples.map(p => p.y), confianca: flow.samples.map(p => p.conf) },
         reps,

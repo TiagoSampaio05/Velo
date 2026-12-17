@@ -1,43 +1,56 @@
-import { LIFTS } from '../../analysis/exercises'
+import { DROP, exerciseName } from '../../analysis/exercises'
 import { scaleFromDisc } from '../../tracking/disc'
 import { navigate, type Screen } from '../app'
 import { el, q } from '../dom'
 import { FrameCanvas, type Pt } from '../frameCanvas'
 import { fmt, fmtTime } from '../format'
+import { setPref } from '../prefs'
 import { flow, tracking } from '../state'
 
 const MIN_GAP = 0.3
+/** Distância mínima (px) entre os dois pontos de referência do teste de queda. */
+const MIN_REF_PX = 20
+
+type Phase = 'detecting' | 'ready' | 'center' | 'edge' | 'p1' | 'p2' | 'ball'
 
 export function calibration(): Screen {
   const src = flow.src
   if (!src) { void navigate('new'); return { el: el('<section></section>') } }
+  const drop = flow.exercise === DROP
 
   const root = el(`<section>
-    <div class="page-head compact"><div><p class="eyebrow">Passo 2 de 4 · Calibração</p><h1>Define o alvo<span class="accent">.</span></h1><p class="muted" id="sub">Confirma o disco para converter píxeis em centímetros.</p></div><span class="tag" id="tag">A procurar o disco…</span></div>
+    <div class="page-head compact"><div><p class="eyebrow">Passo 2 de 4 · Calibração</p><h1>Define o alvo<span class="accent">.</span></h1><p class="muted" id="sub">${drop ? 'Marca a escala e escolhe a bola.' : 'Confirma o disco para converter píxeis em centímetros.'}</p></div><span class="tag" id="tag"></span></div>
     <div class="video-workspace">
       <div class="video-stage">
-        <div class="video-top"><span>${LIFTS[flow.exercise].nome} · ${fmt(flow.massKg, 1)} kg</span><span id="clock"></span></div>
+        <div class="video-top"><span>${exerciseName(flow.exercise)}${drop ? '' : ` · ${fmt(flow.massKg, 1)} kg`}</span><span id="clock"></span></div>
         <div class="video-view" id="view"></div>
         <div class="video-controls"><button class="control-btn" id="back" aria-label="Frame anterior">◀</button><button class="control-btn" id="fwd" aria-label="Frame seguinte">▶</button><span class="timeline" id="line" role="slider" aria-label="Posição no vídeo"><i></i></span><span class="mono" id="now"></span></div>
       </div>
       <div class="calibration-side panel">
-        <span class="eyebrow">1 · Alvo</span><h3 id="h3">A procurar o disco</h3><p class="muted small-copy" id="help"></p>
-        <div class="target-preview"><div class="target-ring"><span></span></div><div><b id="tpTitle">Disco</b><small id="tpSub">—</small></div><span class="check" id="check"></span></div>
-        <div class="field"><label for="diam">Diâmetro real do disco</label><div class="input-unit"><input id="diam" type="number" inputmode="decimal" min="10" max="80" step="0.5"><span>cm</span></div></div>
-        <div class="side-actions"><button class="btn secondary" id="reset">Repor alvo</button><button class="btn primary" id="ok" disabled>Confirmar alvo →</button></div>
+        <span class="eyebrow">1 · ${drop ? 'Escala e bola' : 'Alvo'}</span><h3 id="h3"></h3><p class="muted small-copy" id="help"></p>
+        <div id="liftBox" class="${drop ? 'hidden' : ''}">
+          <div class="target-preview"><div class="target-ring"><span></span></div><div><b id="tpTitle">Disco</b><small id="tpSub">—</small></div><span class="check" id="check"></span></div>
+          <div class="field"><label for="diam">Diâmetro real do disco</label><div class="input-unit"><input id="diam" type="number" inputmode="decimal" min="10" max="80" step="0.5"><span>cm</span></div></div>
+        </div>
+        <div id="dropBox" class="${drop ? '' : 'hidden'}">
+          <div class="step-row" id="rowScale"><span class="step-dot" id="dotScale"></span><div><b>Escala</b><small id="scaleSub">Dois pontos a uma distância conhecida</small></div><button class="text-btn" id="redoScale">Refazer</button></div>
+          <div class="step-row" id="rowBall"><span class="step-dot" id="dotBall"></span><div><b>Bola</b><small id="ballSub">No frame antes de a largares</small></div><button class="text-btn" id="redoBall">Refazer</button></div>
+          <div class="field"><label for="dist">Distância real entre os pontos</label><div class="input-unit"><input id="dist" type="number" inputmode="decimal" min="0.1" max="10" step="0.01"><span>m</span></div><small class="hint">Mede-a com fita. Por defeito 1,00 m.</small></div>
+        </div>
+        <div class="side-actions"><button class="btn secondary" id="reset">${drop ? 'Repor tudo' : 'Repor alvo'}</button><button class="btn primary" id="ok" disabled>Confirmar alvo →</button></div>
       </div>
     </div>
     <div class="trim-panel panel"><div><span class="eyebrow">2 · Intervalo da série</span><b>Recorta o início e o fim</b></div>
       <div class="trim-track" id="trim"><i id="trimFill"></i><span class="trim-handle left" id="hL" role="slider" aria-label="Início da série"></span><span class="trim-handle right" id="hR" role="slider" aria-label="Fim da série"></span></div>
-      <span class="mono" id="trimLabel"></span></div>
-    <div class="trim-actions"><button class="btn secondary" id="setL">Início aqui</button><button class="btn secondary" id="setR">Fim aqui</button></div>
+      <span class="mono" id="trimLabel"></span>
+      <div class="trim-actions"><button class="btn secondary" id="setL">Início aqui</button><button class="btn secondary" id="setR">Fim aqui</button></div></div>
   </section>`)
 
   const fc = new FrameCanvas(src)
   q(root, '#view').append(fc.el)
-  const tag = q(root, '#tag'), diam = q<HTMLInputElement>(root, '#diam'), ok = q<HTMLButtonElement>(root, '#ok')
+  const tag = q(root, '#tag'), diam = q<HTMLInputElement>(root, '#diam'), dist = q<HTMLInputElement>(root, '#dist'), ok = q<HTMLButtonElement>(root, '#ok')
   let cur = flow.trimStart
-  let phase: 'detecting' | 'ready' | 'center' | 'edge' = 'detecting'
+  let phase: Phase = drop ? 'p1' : 'detecting'
   let token = 0
   let seeking = Promise.resolve()
   let dead = false
@@ -46,17 +59,18 @@ export function calibration(): Screen {
 
   const dur = src.duration
   const pct = (t: number) => `${(t / dur) * 100}%`
+  const setText = (id: string, t: string) => { q(root, id).textContent = t }
 
   const paintTrim = () => {
     q(root, '#hL').style.left = pct(flow.trimStart)
     q(root, '#hR').style.left = pct(flow.trimEnd)
     const f = q(root, '#trimFill')
     f.style.left = pct(flow.trimStart); f.style.right = `${100 - (flow.trimEnd / dur) * 100}%`
-    q(root, '#trimLabel').textContent = `${fmtTime(flow.trimStart)} — ${fmtTime(flow.trimEnd)}`
+    setText('#trimLabel', `${fmtTime(flow.trimStart)} — ${fmtTime(flow.trimEnd)}`)
   }
   const paintClock = () => {
-    q(root, '#now').textContent = fmtTime(cur)
-    q(root, '#clock').textContent = `${fmtTime(cur)} / ${fmtTime(dur)}`
+    setText('#now', fmtTime(cur))
+    setText('#clock', `${fmtTime(cur)} / ${fmtTime(dur)}`)
     q(root, '.timeline i').style.width = pct(cur)
   }
   const show = (t: number) => {
@@ -66,29 +80,53 @@ export function calibration(): Screen {
     return seeking
   }
 
-  const paintTarget = () => {
+  const setPanel = (h3: string, help: string, ready: boolean) => { setText('#h3', h3); setText('#help', help); ok.disabled = !ready }
+
+  /** Painel e sobreposições do modo levantamento (disco). */
+  const paintLift = () => {
+    fc.ref = []
     fc.target = flow.target
     fc.disc = flow.target && flow.discR > 0 ? { ...flow.target, r: flow.discR } : null
     fc.render()
     const mpp = flow.discR > 0 ? scaleFromDisc(flow.discR, flow.diameterCm / 100) : 0
     flow.mPerPx = mpp
-    const set = (t: boolean, h3: string, help: string, title: string, sub: string, ready: boolean) => {
-      tag.textContent = phase === 'detecting' ? 'A procurar o disco…' : auto ? '● Disco detetado' : '○ Alvo manual'
-      tag.classList.toggle('success', t && auto)
-      q(root, '#h3').textContent = h3; q(root, '#help').textContent = help
-      q(root, '#tpTitle').textContent = title; q(root, '#tpSub').textContent = sub
-      q(root, '#check').textContent = ready ? '✓' : ''
-      ok.disabled = !ready
-    }
-    if (phase === 'detecting') set(false, 'A procurar o disco', 'Pode demorar um ou dois segundos.', 'Disco', '—', false)
-    else if (phase === 'center') set(false, 'Toca no centro do disco', 'Não consegui detetar o disco. Toca no centro do disco ou na ponta da barra para definir o alvo; a lupa ajuda a afinar.', 'Alvo manual', 'Falta o centro', false)
-    else if (phase === 'edge') set(false, 'Toca no rebordo do disco', 'Agora toca num ponto do rebordo do disco, para eu saber o tamanho.', 'Alvo manual', 'Falta o rebordo', false)
-    else set(flow.target !== null && flow.discR > 0 && fc.disc !== null, 'Confirma o disco', 'Toca no centro do disco no vídeo para ajustar a posição.', 'Disco olímpico', mpp ? `${fmt(flow.discR * 2, 0)} px · 1 px = ${fmt(mpp * 1000, 2)} mm` : '—', mpp > 0)
+    tag.textContent = phase === 'detecting' ? 'A procurar o disco…' : auto ? '● Disco detetado' : '○ Alvo manual'
+    tag.classList.toggle('success', phase === 'ready' && auto)
+    const info = (title: string, sub: string, ready: boolean) => { setText('#tpTitle', title); setText('#tpSub', sub); setText('#check', ready ? '✓' : '') }
+    if (phase === 'detecting') { setPanel('A procurar o disco', 'Pode demorar um ou dois segundos.', false); info('Disco', '—', false) }
+    else if (phase === 'center') { setPanel('Toca no centro do disco', 'Não consegui detetar o disco. Toca no centro do disco ou na ponta da barra para definir o alvo; a lupa ajuda a afinar.', false); info('Alvo manual', 'Falta o centro', false) }
+    else if (phase === 'edge') { setPanel('Toca no rebordo do disco', 'Agora toca num ponto do rebordo do disco, para eu saber o tamanho.', false); info('Alvo manual', 'Falta o rebordo', false) }
+    else { setPanel('Confirma o disco', 'Toca no centro do disco no vídeo para ajustar a posição.', mpp > 0); info('Disco olímpico', mpp ? `${fmt(flow.discR * 2, 0)} px · 1 px = ${fmt(mpp * 1000, 2)} mm` : '—', mpp > 0) }
   }
+
+  /** Painel e sobreposições do teste de queda: escala (2 pontos) e bola. */
+  const paintDrop = () => {
+    fc.disc = null
+    fc.ref = flow.refPts
+    fc.target = flow.target
+    fc.render()
+    const [a, b] = flow.refPts
+    const px = a && b ? Math.hypot(b.x - a.x, b.y - a.y) : 0
+    flow.mPerPx = px > 0 && flow.refDistM > 0 ? flow.refDistM / px : 0
+    const scaleOk = flow.mPerPx > 0, ballOk = flow.target !== null
+    q(root, '#dotScale').classList.toggle('done', scaleOk)
+    q(root, '#dotBall').classList.toggle('done', ballOk)
+    q(root, '#rowScale').classList.toggle('active', phase === 'p1' || phase === 'p2')
+    q(root, '#rowBall').classList.toggle('active', phase === 'ball')
+    setText('#scaleSub', scaleOk ? `${fmt(px, 0)} px = ${fmt(flow.refDistM, 2)} m · 1 px = ${fmt(flow.mPerPx * 1000, 2)} mm` : phase === 'p2' ? 'Falta o segundo ponto' : 'Dois pontos a uma distância conhecida')
+    setText('#ballSub', ballOk ? 'Bola marcada' : 'No frame antes de a largares')
+    tag.textContent = phase === 'ready' ? '● Pronto' : phase === 'p1' ? 'Ponto 1 de 2' : phase === 'p2' ? 'Ponto 2 de 2' : 'Escolhe a bola'
+    tag.classList.toggle('success', phase === 'ready')
+    if (phase === 'p1') setPanel('Marca o primeiro ponto', 'Toca num ponto de referência (por exemplo uma marca na parede ou na régua). A lupa ajuda a afinar.', false)
+    else if (phase === 'p2') setPanel('Marca o segundo ponto', `Toca no outro ponto, a ${fmt(flow.refDistM, 2)} m do primeiro (ajusta a distância se for outra).`, false)
+    else if (phase === 'ball') setPanel('Toca na bola', 'Vai ao frame em que a bola ainda está parada, antes de a largares, e toca no centro dela. A análise começa nesse frame.', false)
+    else setPanel('Tudo marcado', 'Confirma para analisar a queda. Podes refazer a escala ou a bola.', scaleOk && ballOk)
+  }
+  const paint = () => (drop ? paintDrop() : paintLift())
 
   const detect = async () => {
     const my = ++token
-    phase = 'detecting'; flow.target = null; flow.discR = 0; paintTarget()
+    phase = 'detecting'; flow.target = null; flow.discR = 0; paint()
     await seeking
     const side = Math.max(src.w, src.h)
     const d = await tracking().findDisc(src.gray(), Math.max(12, Math.round(side * 0.03)), Math.round(side * 0.3))
@@ -96,17 +134,39 @@ export function calibration(): Screen {
     if (d && d.coverage >= 0.5) {
       flow.target = { x: d.x, y: d.y }; flow.discR = d.r; phase = 'ready'; auto = true
     } else { phase = 'center'; auto = false }
-    paintTarget()
+    paint()
   }
 
-  fc.pick((p: Pt) => {
+  /** O início da série mudou: o disco volta a ser procurado; no teste de queda a bola tem de ser marcada de novo. */
+  const startChanged = () => {
+    if (!drop) return detect()
+    flow.target = null
+    phase = flow.refPts.length === 2 ? 'ball' : 'p1'
+    paint()
+  }
+
+  const pickLift = (p: Pt) => {
     if (phase === 'detecting') return
-    if (cur > flow.trimEnd - MIN_GAP) { q(root, '#help').textContent = 'O alvo tem de estar antes do fim da série.'; return }
+    if (cur > flow.trimEnd - MIN_GAP) { setText('#help', 'O alvo tem de estar antes do fim da série.'); return }
     if (phase === 'center') { auto = false; flow.trimStart = cur; flow.target = p; flow.discR = 0; phase = 'edge'; paintTrim() }
     else if (phase === 'edge' && flow.target) { flow.discR = Math.max(4, Math.hypot(p.x - flow.target.x, p.y - flow.target.y)); phase = 'ready' }
     else if (flow.target) { flow.trimStart = cur; flow.target = p; paintTrim() }
-    paintTarget()
-  })
+    paint()
+  }
+
+  const pickDrop = (p: Pt) => {
+    if (phase === 'p1') { flow.refPts = [p]; phase = 'p2' }
+    else if (phase === 'p2') {
+      const a = flow.refPts[0]!
+      if (Math.hypot(p.x - a.x, p.y - a.y) < MIN_REF_PX) { setText('#help', 'Os dois pontos estão demasiado perto: toca noutro sítio, mais afastado.'); return }
+      flow.refPts = [a, p]; phase = flow.target ? 'ready' : 'ball'
+    } else {
+      if (cur > flow.trimEnd - MIN_GAP) { setText('#help', 'A bola tem de estar marcada antes do fim da série.'); return }
+      flow.trimStart = cur; flow.target = p; phase = flow.refPts.length === 2 ? 'ready' : 'p1'; paintTrim()
+    }
+    paint()
+  }
+  fc.pick((p: Pt) => (drop ? pickDrop(p) : pickLift(p)))
 
   // recorte: arrastar as pegas (ou usar os botões)
   const drag = (handle: HTMLElement, side: 'L' | 'R') => {
@@ -123,11 +183,11 @@ export function calibration(): Screen {
       else flow.trimEnd = Math.max(v, flow.trimStart + MIN_GAP)
       paintTrim(); void show(side === 'L' ? flow.trimStart : flow.trimEnd)
     })
-    handle.addEventListener('pointerup', () => { if (on) { on = false; if (side === 'L') void detect() } })
+    handle.addEventListener('pointerup', () => { if (on) { on = false; if (side === 'L') void startChanged() } })
   }
   drag(q(root, '#hL'), 'L'); drag(q(root, '#hR'), 'R')
 
-  q(root, '#setL').addEventListener('click', () => { flow.trimStart = Math.min(cur, flow.trimEnd - MIN_GAP); paintTrim(); void show(flow.trimStart).then(detect) })
+  q(root, '#setL').addEventListener('click', () => { flow.trimStart = Math.min(cur, flow.trimEnd - MIN_GAP); paintTrim(); void show(flow.trimStart).then(startChanged) })
   q(root, '#setR').addEventListener('click', () => { flow.trimEnd = Math.max(cur, flow.trimStart + MIN_GAP); paintTrim() })
   const step = (d: number) => void show(cur + d / src.fps)
   q(root, '#back').addEventListener('click', () => step(-1))
@@ -136,15 +196,28 @@ export function calibration(): Screen {
     const b = (e.currentTarget as HTMLElement).getBoundingClientRect()
     void show(((e.clientX - b.left) / b.width) * dur)
   })
-  q(root, '#reset').addEventListener('click', () => { void show(flow.trimStart).then(detect) })
+
+  q(root, '#reset').addEventListener('click', () => {
+    if (!drop) { void show(flow.trimStart).then(detect); return }
+    flow.refPts = []; flow.target = null; phase = 'p1'; paint()
+  })
+  q(root, '#redoScale').addEventListener('click', () => { flow.refPts = []; phase = 'p1'; paint() })
+  q(root, '#redoBall').addEventListener('click', () => { flow.target = null; phase = flow.refPts.length === 2 ? 'ball' : 'p1'; paint() })
+
   diam.value = String(flow.diameterCm)
   diam.addEventListener('input', () => {
     const v = Number(diam.value)
-    if (v >= 10 && v <= 80) { flow.diameterCm = v; localStorage.setItem('velo.diameter', String(v)); paintTarget() }
+    if (v >= 10 && v <= 80) { flow.diameterCm = v; setPref('velo.diameter', String(v)); paint() }
   })
-  ok.addEventListener('click', () => { if (flow.mPerPx > 0) void navigate('processing') })
+  dist.value = flow.refDistM.toFixed(2)
+  dist.addEventListener('input', () => {
+    const v = Number(dist.value)
+    if (v >= 0.1 && v <= 10) { flow.refDistM = v; setPref('velo.refdist', String(v)); paint() }
+  })
+  ok.addEventListener('click', () => { if (flow.mPerPx > 0 && flow.target) void navigate('processing') })
 
   paintTrim(); paintClock()
-  void show(flow.trimStart).then(detect)
+  if (drop) { phase = flow.refPts.length === 2 ? (flow.target ? 'ready' : 'ball') : 'p1'; void show(flow.trimStart).then(paint) }
+  else void show(flow.trimStart).then(detect)
   return { el: root, destroy: () => { dead = true; token++; fc.pick(null) } }
 }

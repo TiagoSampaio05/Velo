@@ -7,16 +7,21 @@ import { resetFlow } from '../state'
 
 export async function home(): Promise<Screen> {
   const repo = await db()
-  const [series, athletes, sessions] = await Promise.all([repo.all('series'), repo.all('athletes'), repo.all('sessions')])
+  const [series, athletes, sessions, drops] = await Promise.all([repo.all('series'), repo.all('athletes'), repo.all('sessions'), repo.all('drops')])
   const name = new Map(athletes.map(a => [a.id, a.nome]))
-  const date = new Map(sessions.map(s => [s.id, s.data]))
-  const recent = series.sort((a, b) => (date.get(b.sessaoId) ?? '').localeCompare(date.get(a.sessaoId) ?? '')).slice(0, 8)
-
-  const rows = recent.map(s => {
-    const ex = LIFTS[s.exercicio]
-    const best = ex.kind === 'oly' ? Math.max(...s.reps.map(r => r.pv)) : Math.max(...s.reps.map(r => r.mpv))
-    return `<div class="analysis-row"><span><b>${ex.nome}</b><small class="row-sub">${esc(name.get(s.atletaId) ?? '')} · ${s.reps.length} rep.</small></span><span>${fmt(s.cargaKg, 1)} kg</span><strong>${fmt(best)} m/s</strong><span>${esc(date.get(s.sessaoId) ?? '')}</span></div>`
-  }).join('')
+  const date_ = new Map(sessions.map(s => [s.id, s.data]))
+  type Item = { date: string; row: string }
+  const items: Item[] = [
+    ...series.map(s => {
+      const ex = LIFTS[s.exercicio]
+      const best = ex.kind === 'oly' ? Math.max(...s.reps.map(r => r.pv)) : Math.max(...s.reps.map(r => r.mpv))
+      const date = date_.get(s.sessaoId) ?? ''
+      return { date, row: `<div class="analysis-row"><span><b>${ex.nome}</b><small class="row-sub">${esc(name.get(s.atletaId) ?? '')} · ${s.reps.length} rep.</small></span><span>${fmt(s.cargaKg, 1)} kg</span><strong>${fmt(best)} m/s</strong><span>${esc(date)}</span></div>` }
+    }),
+    ...drops.map(d => ({ date: d.data.slice(0, 10), row: `<div class="analysis-row"><span><b>Teste de queda</b><small class="row-sub">Câmara lenta ${d.fatorCamaraLenta}× · erro ${fmt(d.erroPct, 1)}%</small></span><span>—</span><strong>${fmt(d.gMs2)} m/s²</strong><span>${esc(d.data.slice(0, 10))}</span></div>` })),
+  ]
+  const recent = items.sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8)
+  const rows = recent.map(i => i.row).join('')
 
   const root = el(`<section>
     <div class="page-head home-head"><div><p class="eyebrow">A tua atividade</p><h1>Bom treino<span class="accent">.</span></h1><p class="muted">Mede a velocidade da barra só com o vídeo do telemóvel.</p></div><button class="btn primary home-primary" id="new"><span>＋</span> Nova análise</button></div>

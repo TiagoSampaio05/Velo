@@ -13,6 +13,8 @@ export class FrameCanvas {
   /** Marca o alvo (centro do modelo de seguimento). */
   target: Pt | null = null
   path: Pt[] = []
+  /** Pontos de referência de escala (teste de queda), unidos por uma linha. */
+  ref: Pt[] = []
   private loupe: Pt | null = null
   private pickCb: ((p: Pt) => void) | null = null
   /** Largura de linha em px de canvas, proporcional ao tamanho do vídeo. */
@@ -60,6 +62,11 @@ export class FrameCanvas {
       cx.strokeStyle = '#c5f36b'; cx.lineWidth = lw; cx.lineJoin = 'round'; cx.beginPath()
       this.path.forEach((p, i) => (i ? cx.lineTo(p.x, p.y) : cx.moveTo(p.x, p.y)))
       cx.stroke()
+    }
+    if (this.ref.length) {
+      cx.strokeStyle = '#fff'; cx.fillStyle = '#fff'; cx.lineWidth = lw
+      if (this.ref[1]) { cx.beginPath(); cx.moveTo(this.ref[0]!.x, this.ref[0]!.y); cx.lineTo(this.ref[1].x, this.ref[1].y); cx.stroke() }
+      for (const p of this.ref) { cx.beginPath(); cx.arc(p.x, p.y, lw * 3, 0, 7); cx.fill() }
     }
     if (this.disc) {
       const d = this.disc

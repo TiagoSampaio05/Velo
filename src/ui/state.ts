@@ -1,13 +1,14 @@
-import type { LiftKey } from '../analysis/exercises'
+import type { ExerciseKey } from '../analysis/exercises'
 import type { TrackSample } from '../tracking/manager'
 import { TrackingClient } from '../tracking/client'
 import type { VideoSource } from '../video/source'
+import { getPref } from './prefs'
 
 /** Estado da análise em curso (Nova análise → Calibração → A analisar → Resultados). */
 export interface Flow {
   athleteId: string
   athleteName: string
-  exercise: LiftKey
+  exercise: ExerciseKey
   massKg: number
   /** Fator de câmara lenta: fps da gravação ÷ fps do ficheiro (1 = velocidade normal). */
   slow: number
@@ -21,13 +22,17 @@ export interface Flow {
   discR: number
   diameterCm: number
   mPerPx: number
+  /** Teste de queda: dois pontos de referência (px) e a distância real entre eles (m). */
+  refPts: Array<{ x: number; y: number }>
+  refDistM: number
   samples: TrackSample[]
 }
 
 const fresh = (): Flow => ({
-  athleteId: localStorage.getItem('velo.athlete') ?? '', athleteName: '', exercise: 'supino', massKg: 60, slow: 1,
+  athleteId: getPref('velo.athlete') ?? '', athleteName: '', exercise: 'supino', massKg: 60, slow: 1,
   fileName: '', src: null, trimStart: 0, trimEnd: 0, target: null, discR: 0,
-  diameterCm: Number(localStorage.getItem('velo.diameter')) || 45, mPerPx: 0, samples: [],
+  diameterCm: Number(getPref('velo.diameter')) || 45, mPerPx: 0,
+  refPts: [], refDistM: Number(getPref('velo.refdist')) || 1, samples: [],
 })
 
 export const flow: Flow = fresh()

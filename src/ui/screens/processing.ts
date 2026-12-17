@@ -1,3 +1,5 @@
+import { DROP } from '../../analysis/exercises'
+import { DROP_TEMPLATE_RADIUS } from '../../tracking/manager'
 import { navigate, type Screen } from '../app'
 import { el, q } from '../dom'
 import { FrameCanvas, type Pt } from '../frameCanvas'
@@ -9,6 +11,7 @@ export function processing(): Screen {
   const src = flow.src
   if (!src || !flow.target || !(flow.mPerPx > 0)) { void navigate('new'); return { el: el('<section></section>') } }
   const target = flow.target
+  const drop = flow.exercise === DROP
 
   const root = el(`<section class="processing-wrap">
     <div class="processing-video">
@@ -19,12 +22,12 @@ export function processing(): Screen {
     <div class="processing-info"><div class="velo-spinner" id="spin"><span>V.</span></div>
       <p class="eyebrow">A processar no dispositivo</p><h1>A medir<br>o movimento<span class="accent">.</span></h1>
       <p class="muted">A acompanhar a barra frame a frame. Mantém a aplicação aberta.</p>
-      <div class="progress-label"><b>Trajetória da barra</b><span id="pct">0%</span></div><div class="progress"><i id="prog" style="width:0%"></i></div>
+      <div class="progress-label"><b>${drop ? 'Trajetória da bola' : 'Trajetória da barra'}</b><span id="pct">0%</span></div><div class="progress"><i id="prog" style="width:0%"></i></div>
       <div class="process-steps"><span class="done">✓ Vídeo preparado</span><span class="done">✓ Alvo calibrado</span><span class="current" id="stTrack">● A detetar trajetória</span><span id="stCalc">○ A calcular métricas</span></div>
       <div class="privacy"><span>▣</span> O vídeo permanece neste dispositivo.</div>
       <div class="side-actions" style="margin-top:18px"><button class="btn secondary" id="cancel">Cancelar</button></div>
     </div>
-    <div class="error-demo hidden" id="lost" role="alert"><span class="error-icon">!</span><div><b id="lostTitle"></b><p>Toca no disco para voltar a acompanhar a barra.</p></div><button class="btn secondary" id="finish">Usar o que já foi medido</button></div>
+    <div class="error-demo hidden" id="lost" role="alert"><span class="error-icon">!</span><div><b id="lostTitle"></b><p>${drop ? 'Toca na bola para voltar a acompanhá-la.' : 'Toca no disco para voltar a acompanhar a barra.'}</p></div><button class="btn secondary" id="finish">Usar o que já foi medido</button></div>
   </section>`)
 
   const fc = new FrameCanvas(src)
@@ -80,9 +83,10 @@ export function processing(): Screen {
       const tr = tracking()
       const tFirst = await src.seek(t0)
       fc.path = []
-      const started = await tr.start(src.gray(), target.x, target.y, tFirst)
-      if (!started) throw new Error('O alvo está demasiado perto da borda do vídeo. Volta à calibração e marca-o mais ao centro.')
-      add({ t: tFirst, x: target.x, y: target.y, conf: 1, state: 'good' })
+      // levantamento: segue o disco pelo contorno (não depende da rotação); bola: por modelo pequeno
+      const first = await tr.start(src.gray(), target.x, target.y, tFirst, drop ? { templateRadius: DROP_TEMPLATE_RADIUS } : { discRadius: flow.discR > 0 ? flow.discR : undefined })
+      if (!first) throw new Error('O alvo está demasiado perto da borda do vídeo. Volta à calibração e marca-o mais ao centro.')
+      add(first)
       paint(0)
       for (let k = 1; k <= n && !dead && !stop; k++) {
         // tempo real do frame (fps variável); se o seek devolver o mesmo frame, o Tracker ignora-o
