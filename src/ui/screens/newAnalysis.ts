@@ -1,6 +1,6 @@
 import { DROP, LIFTS, type ExerciseKey, type LiftKey } from '../../analysis/exercises'
 import { VideoSource } from '../../video/source'
-import { DEFAULT_REC_FPS, slowFactor } from '../../video/timebase'
+import { DEFAULT_REC_FPS, isUhd, slowFactor } from '../../video/timebase'
 import { newId } from '../../storage/id'
 import { navigate, type Screen } from '../app'
 import { db } from '../db'
@@ -36,7 +36,8 @@ export async function newAnalysis(): Promise<Screen> {
         <div class="field"><label>Vídeo da série</label>
           <input id="file" type="file" accept="video/*" class="hidden">
           <button class="upload-zone" id="upload"><span class="upload-icon" aria-hidden="true">↑</span><b id="uptitle">Escolher vídeo</b><small id="upsub">MP4 ou MOV · O vídeo não sai do telemóvel</small></button>
-          <p class="field-error hidden" id="vError" role="alert"></p></div>
+          <p class="field-error hidden" id="vError" role="alert"></p>
+          <p class="hint hidden" id="uhdWarn" role="status">Vídeo em 4K. Grava em 1080p a 60 fps: 4K torna a análise lenta e não melhora a medição.</p></div>
         <p class="field-error hidden" id="formError" role="alert"></p>
         <div class="form-bottom"><span class="privacy"><span>▣</span> Processamento 100% local</span><button class="btn primary" id="next" disabled>Continuar <span>→</span></button></div>
       </div>
@@ -76,6 +77,7 @@ export async function newAnalysis(): Promise<Screen> {
     const f = file.files?.[0]
     if (!f) return
     vError.classList.add('hidden')
+    q(root, '#uhdWarn').classList.add('hidden')
     q(root, '#uptitle').textContent = 'A importar…'
     q(root, '#upsub').textContent = f.name
     next.disabled = true
@@ -91,6 +93,7 @@ export async function newAnalysis(): Promise<Screen> {
       flow.trimMode = 'none'
       flow.target = null
       flow.refPts = []
+      q(root, '#uhdWarn').classList.toggle('hidden', !isUhd(src.nativeW, src.nativeH))
       q(root, '#uptitle').textContent = f.name
       q(root, '#upsub').textContent = `${fmtTime(src.duration)} · ${src.w}×${src.h} · ~${src.fps} fps · toca para trocar`
     } catch (e) {

@@ -13,6 +13,9 @@ export class VideoSource {
   private url = ''
   w = 0
   h = 0
+  /** Dimensões do ficheiro (a análise trabalha numa versão reduzida: w e h). */
+  nativeW = 0
+  nativeH = 0
   duration = 0
   /** fps do ficheiro (não da gravação). */
   fps = 30
@@ -35,6 +38,8 @@ export class VideoSource {
       v.src = this.url
     })
     if (!v.videoWidth || !Number.isFinite(v.duration)) throw new Error('Não consegui ler as dimensões ou a duração do vídeo.')
+    this.nativeW = v.videoWidth
+    this.nativeH = v.videoHeight
     const s = Math.min(1, MAX_SIDE / Math.max(v.videoWidth, v.videoHeight))
     this.w = this.canvas.width = Math.round(v.videoWidth * s)
     this.h = this.canvas.height = Math.round(v.videoHeight * s)
