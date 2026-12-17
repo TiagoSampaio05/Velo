@@ -1,4 +1,5 @@
 import { DROP, exerciseName } from '../../analysis/exercises'
+import { discFlattening } from '../../tracking/ellipse'
 import { scaleFromDisc } from '../../tracking/disc'
 import { navigate, type Screen } from '../app'
 import { autoTrim, frameActivity } from '../../analysis/autotrim'
@@ -129,6 +130,8 @@ export function calibration(): Screen {
   }
   const paint = () => (drop ? paintDrop() : paintLift())
 
+  /** Mede o achatamento do disco no frame que está no ecrã (centro e raio já confirmados). */
+  const measureFlat = () => { flow.discFlat = flow.target && flow.discR > 0 ? discFlattening(src.gray(), flow.target.x, flow.target.y, flow.discR) : null }
   const detect = async () => {
     const my = ++token
     phase = 'detecting'; flow.target = null; flow.discR = 0; paint()
@@ -137,7 +140,7 @@ export function calibration(): Screen {
     const d = await tracking().findDisc(src.gray(), Math.max(12, Math.round(side * 0.03)), Math.round(side * 0.3))
     if (my !== token || dead) return
     if (d && d.coverage >= 0.5) {
-      flow.target = { x: d.x, y: d.y }; flow.discR = d.r; phase = 'ready'; auto = true
+      flow.target = { x: d.x, y: d.y }; flow.discR = d.r; phase = 'ready'; auto = true; measureFlat()
     } else { phase = 'center'; auto = false }
     paint()
     maybeAutoTrim()
@@ -158,7 +161,7 @@ export function calibration(): Screen {
     if (phase === 'detecting') return
     if (cur > flow.trimEnd - MIN_GAP) { setText('#help', 'O alvo tem de estar antes do fim da série.'); return }
     if (phase === 'center') { auto = false; flow.trimStart = cur; flow.target = p; flow.discR = 0; phase = 'edge'; paintTrim() }
-    else if (phase === 'edge' && flow.target) { flow.discR = Math.max(4, Math.hypot(p.x - flow.target.x, p.y - flow.target.y)); phase = 'ready'; paint(); maybeAutoTrim(); return }
+    else if (phase === 'edge' && flow.target) { flow.discR = Math.max(4, Math.hypot(p.x - flow.target.x, p.y - flow.target.y)); phase = 'ready'; measureFlat(); paint(); maybeAutoTrim(); return }
     else if (flow.target) { flow.trimStart = cur; flow.target = p; paintTrim() }
     paint()
   }

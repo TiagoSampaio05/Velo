@@ -25,6 +25,8 @@ export interface Flow {
   discR: number
   diameterCm: number
   mPerPx: number
+  /** Achatamento do disco (0 = círculo), medido no frame de calibração; null se não deu para medir. Acima de ~10% a câmara está na diagonal. */
+  discFlat: number | null
   /** Teste de queda: dois pontos de referência (px) e a distância real entre eles (m). */
   refPts: Array<{ x: number; y: number }>
   refDistM: number
@@ -41,7 +43,7 @@ const defaultExercise = (): ExerciseKey => {
 
 const fresh = (): Flow => ({
   athleteId: getPref('velo.athlete') ?? '', athleteName: '', exercise: defaultExercise(), massKg: 60, slow: 1,
-  fileName: '', src: null, trimStart: 0, trimEnd: 0, trimMode: 'none', target: null, discR: 0,
+  fileName: '', src: null, trimStart: 0, trimEnd: 0, trimMode: 'none', target: null, discR: 0, discFlat: null,
   diameterCm: Number(getPref('velo.diameter')) || 45, mPerPx: 0,
   refPts: [], refDistM: Number(getPref('velo.refdist')) || 1, samples: [], stats: null,
 })
