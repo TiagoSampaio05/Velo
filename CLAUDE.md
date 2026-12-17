@@ -10,9 +10,24 @@ App web (PWA) que mede a velocidade, a força e a potência da barra em levantam
 
 ## Estado atual
 
-- Existe uma demo num só ficheiro (`reference/demo-v1.html`), testada pelo Tiago no iPhone com supino em velocidade normal. Funciona, mas o marcador perde-se de vez em quando.
-- Projeto criado (esqueleto Vite + TS strict + Vitest + vite-plugin-pwa), stack confirmada pelo Tiago a 2026-12-17. Falta portar a demo.
+- Projeto criado (Vite + TS strict + Vitest + vite-plugin-pwa), stack confirmada pelo Tiago a 2026-12-17. Repo: `TiagoSampaio05/Veto` (privado); trabalho na branch `develop`, `main` só tem o esqueleto.
+- **Feito (lógica pura, 48 testes com respostas conhecidas, sem UI ainda):**
+  - `src/analysis`: `signal`, `trajectory`, `lift` (VM, VMP, pico, F, P, perda), `dropTest`, `sprint`, `profiles` (reta carga-velocidade e 1RM).
+  - `src/tracking`: `ncc`, `manager` (previsão, modelo original e atualizado, frames duvidosos, recuperação em área maior, confiança frame a frame), `disc` (deteção do disco com autocalibração).
+  - `src/video/timebase` (fps por timestamps), `src/storage` (modelo, CSV, repositório IndexedDB, pedido de armazenamento persistente).
+- **Falta:** ecrãs (`src/ui`), ligar o vídeo ao `Tracker` num Web Worker, histórico na interface, sprint por cones (UI), vista de frente, deploy no Pages (ativar Settings › Pages › GitHub Actions; repo privado precisa de plano pago), ícones definitivos.
 - Fase atual: entre a 0 e a 1 (ver `docs/PLANO.md`, secção Fases).
+
+### Problemas e pendentes para o Tiago ver
+
+- **Nada disto foi validado com vídeo real.** Os limiares do `Tracker` (0,45 aceitar, 0,25 duvidoso, 0,6 recuperar) vêm da demo ou foram escolhidos sobre frames sintéticos. Precisam de vídeos reais (supino e agachamento no iPhone, 60 fps) antes de se dizer que o seguimento é fiável.
+- **Câmara lenta do iPhone (prioridade 6) por fazer:** só existe `fpsFromTimestamps`; o fator tem de ser perguntado ao utilizador ou validado com o teste de queda. O início e o fim do vídeo estão a velocidade normal, o que precisa de um vídeo real para se perceber.
+- **`detectDisc` demora ~0,6 s num frame de 720×540 no Mac** (corre uma vez, na calibração). No iPhone vai ser mais lento: medir, e se preciso reduzir o frame para metade ou correr no worker.
+- **Disco só testado com discos sintéticos** (cinzento escuro com anel). Discos reais têm logótipos, reflexos e cores diferentes; pode ser preciso afinar o limiar de contorno.
+- **Resta ~1,6% de défice na VM da 1.ª subida sintética** (a fronteira da subida fica ~0,02 s antes do início real, por causa do filtro). Não corrigido: o cruzamento por zero piora (ver `docs/PLANO.md`).
+- **Erro da demo v1 corrigido:** um alvo a menos de r px da borda gerava um modelo descentrado.
+- **Dependência com aviso do `npm audit`** (moderado, `glob` dentro do `workbox-build`, só no build). A correção forçada troca de versão do plugin PWA.
+- O `gh` ficou com a conta `TiagoSampaio05` ativa.
 
 ## Stack proposta
 
@@ -35,12 +50,12 @@ App web (PWA) que mede a velocidade, a força e a potência da barra em levantam
 
 1. Criar o projeto com a stack (depois de confirmada) e portar as funções da demo para `src/analysis` e `src/tracking/ncc`, com testes que reproduzam os números de referência.
 2. ~~Corrigir a VM~~ Feito a 2026-12-17: a causa era a média das amostras (divide por n em vez de n−1 intervalos); a VM é agora deslocamento/tempo. Cortar pelo cruzamento por zero foi medido e **piora** (−9 a −11% no agachamento sintético), por isso mantém-se o limiar de 0,01 m/s. Resta ~1,6% na 1.ª subida sintética (fronteira ~0,02 s antes do início real, por causa do filtro).
-3. Robustez do seguimento:
+3. ~~Robustez do seguimento~~ (lógica feita em `src/tracking/manager`, falta validar com vídeo real):
    - comparar com o modelo original e com o atualizado e ficar com o melhor;
    - aceitar frames duvidosos que batem com a previsão;
    - recuperar sozinho numa área maior antes de pedir ajuda;
    - registar a confiança frame a frame, para diagnóstico.
-4. **Deteção do disco** (contorno circular, centro = ponta da barra) com autocalibração pelo diâmetro (45 cm por defeito). Não depender de autocolantes: não é viável colá-los em todos os discos.
+4. ~~**Deteção do disco**~~ (feita em `src/tracking/disc`, só testada com sintéticos) **Deteção do disco** (contorno circular, centro = ponta da barra) com autocalibração pelo diâmetro (45 cm por defeito). Não depender de autocolantes: não é viável colá-los em todos os discos.
 5. Seguir a ponta metálica da manga como alternativa quando o disco estiver tapado. Evitar logótipos, que rodam com o disco.
 6. Câmara lenta do iPhone: detetar ou perguntar o fator e validar com o teste de queda. O início e o fim de um vídeo em câmara lenta do iPhone estão a velocidade normal.
 7. Resto da fase 1: ecrãs do plano, histórico em IndexedDB, exportação CSV, sprint por cones, vista de frente.
