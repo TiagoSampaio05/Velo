@@ -152,3 +152,35 @@ export function loadVelocityChart(points: LoadPoint[], fit: Fit | null, w: numbe
   for (const p of points) s += `<circle cx="${X(p.load)}" cy="${Y(p.v)}" r="7" fill="var(--chart-line)" stroke="var(--panel)" stroke-width="3"><title>${fmt(p.load, 1)} kg: ${fmt(p.v)} m/s</title></circle>`
   return s + '</svg>'
 }
+
+export interface WeekPoint { label: string; load: number | null; v: number | null }
+
+/**
+ * Evolução entre semanas de testes: barras com a carga máxima (kg, eixo da esquerda) e linha com a velocidade da repetição
+ * máxima (m/s, eixo da direita), uma coluna por semana.
+ */
+export function weeksChart(points: WeekPoint[], w: number, h: number): string {
+  const L = 46, R = 46, T = 14, B = 30
+  const pw = w - L - R, ph = h - T - B
+  const n = points.length
+  const loadTop = Math.max(1, ...points.map(p => p.load ?? 0)), lStep = niceStep(loadTop, 4), lTop = Math.ceil(loadTop / lStep) * lStep
+  const vMax = Math.max(0.1, ...points.map(p => p.v ?? 0)), vStep = niceStep(vMax, 4), vTop = Math.ceil(vMax / vStep) * vStep
+  const cx = (i: number) => L + ((i + 0.5) / n) * pw
+  const bw = Math.min(54, (pw / n) * 0.5)
+  const YL = (l: number) => T + ph - (l / lTop) * ph, YV = (v: number) => T + ph - (v / vTop) * ph
+  let s = `<svg width="${w}" height="${h}" role="img" aria-label="Carga máxima e velocidade da repetição máxima em cada semana de testes">`
+  for (let l = 0; l <= lTop + 1e-9; l += lStep)
+    s += `<line x1="${L}" x2="${w - R}" y1="${YL(l)}" y2="${YL(l)}" stroke="var(--line)"/><text x="${L - 6}" y="${YL(l) + 4}" text-anchor="end" ${AX}>${fmt(l, 0)}</text>`
+  for (let v = 0; v <= vTop + 1e-9; v += vStep) s += `<text x="${w - R + 6}" y="${YV(v) + 4}" ${AX}>${fmt(v, tickDecimals(vStep))}</text>`
+  s += `<text x="${L - 6}" y="9" text-anchor="end" ${AX}>kg</text><text x="${w - R + 6}" y="9" ${AX}>m/s</text>`
+  points.forEach((p, i) => {
+    s += `<text x="${cx(i)}" y="${h - 8}" text-anchor="middle" ${AX}>${esc(p.label)}</text>`
+    if (p.load !== null) s += `<rect x="${cx(i) - bw / 2}" y="${YL(p.load)}" width="${bw}" height="${T + ph - YL(p.load)}" fill="var(--accent)" opacity=".28"><title>${fmt(p.load, 1)} kg</title></rect><text x="${cx(i)}" y="${Math.min(T + ph - 4, YL(p.load) + 15)}" text-anchor="middle" ${AX} font-size="11">${fmt(p.load, 1)}</text>`
+  })
+  const pts = points.map((p, i) => (p.v === null ? null : [cx(i), YV(p.v)] as const))
+  let d = ''
+  pts.forEach(p => { if (p) d += `${d ? 'L' : 'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}` })
+  if (d) s += `<path d="${d}" fill="none" stroke="var(--chart-line)" stroke-width="2.5" stroke-linejoin="round"/>`
+  points.forEach((p, i) => { if (p.v !== null) s += `<circle cx="${cx(i)}" cy="${YV(p.v)}" r="6" fill="var(--accent-strong)" stroke="var(--panel)" stroke-width="2"><title>${fmt(p.v)} m/s</title></circle><text x="${cx(i)}" y="${YV(p.v) - 10}" text-anchor="middle" ${AX} font-size="11">${fmt(p.v)}</text>` })
+  return s + '</svg>'
+}

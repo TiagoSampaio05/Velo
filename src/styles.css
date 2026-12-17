@@ -280,3 +280,14 @@ body.dark .field-error{color:#ffb4a8}
 .check{display:flex;gap:10px;align-items:flex-start;font-size:14px;cursor:pointer}
 .check input{width:22px;height:22px;margin-top:1px}
 .test-fields{display:grid;gap:12px;margin-top:14px}
+
+/* Histórico: semanas de testes */
+.tabs{margin:14px 0}
+.week-row{grid-template-columns:minmax(120px,1.3fr) 110px 100px 110px minmax(160px,1.6fr)}
+.mvt-used{font-size:12px;color:var(--muted)}
+.ref-scroll{overflow-x:auto}.ref-row{min-width:480px}
+.diff-up{color:var(--success)}.diff-down{color:var(--danger)}
+.week-details{border-top:1px solid var(--line);padding:10px 0}.week-details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:10px}
+.max-tag{font-style:normal;font-size:11px;padding:2px 8px;border-radius:20px;background:color-mix(in srgb,var(--accent) 25%,var(--panel))}
+@media(max-width:760px){.week-row{grid-template-columns:1fr 1fr}.week-row .mvt-used{grid-column:1/3}}
+.mvt-card{margin:14px 0}.mvt-card p{margin:6px 0}
