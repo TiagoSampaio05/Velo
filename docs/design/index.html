@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f4f5f1">
+  <title>Velo — Performance, medida.</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app-shell">
+  <aside class="rail">
+    <a class="brand" href="#" aria-label="Velo início"><span class="brand-mark">v.</span><span>VELO</span></a>
+    <button class="rail-link active" data-screen="home"><span>⌂</span> Início</button>
+    <button class="rail-link" data-screen="new"><span>＋</span> Nova análise</button>
+    <button class="rail-link" data-screen="sprint"><span>↝</span> Sprint</button>
+    <button class="rail-link" data-screen="history"><span>◷</span> Histórico</button>
+    <button class="rail-link" data-screen="settings"><span>⚙</span> Definições</button>
+    <div class="rail-bottom"><div class="avatar">TS</div><div><b>Tiago S.</b><small>Atleta · Grupo A</small></div></div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="mobile-brand"><span class="brand-mark">v.</span><b>VELO</b></div>
+      <div class="crumb"><b id="crumb-title">Início</b></div>
+      <div class="top-actions">
+        <span class="sync"><span class="dot"></span> Dados no dispositivo</span>
+        <button class="icon-btn theme-toggle" aria-label="Alternar tema" title="Alternar tema">◐</button>
+        <div class="avatar small">TS</div>
+      </div>
+    </header>
+
+    <section class="prototype-bar">
+      <span class="prototype-label">MOCKUPS</span>
+      <div class="screen-picker" role="group" aria-label="Escolher ecrã">
+        <button class="picker active" data-screen="home">01 Início</button>
+        <button class="picker" data-screen="new">02 Nova análise</button>
+        <button class="picker" data-screen="calibration">03 Calibração</button>
+        <button class="picker" data-screen="processing">04 A analisar</button>
+        <button class="picker" data-screen="results">05 Resultados</button>
+        <button class="picker" data-screen="sprint">06 Sprint</button>
+        <button class="picker" data-screen="history">07 Histórico</button>
+        <button class="picker" data-screen="settings">08 Definições</button>
+      </div>
+    </section>
+
+    <div class="content">
+      <!-- 01 HOME -->
+      <section class="screen active" id="screen-home">
+        <div class="page-head home-head"><div><p class="eyebrow">A TUA ATIVIDADE</p><h1>Bom treino<span class="accent">.</span></h1><p class="muted">Acompanha a tua evolução, repetição a repetição.</p></div><button class="btn primary home-primary" data-go="new"><span>＋</span> Nova análise</button></div>
+        <div class="section-head"><div><p class="eyebrow">RECENTE</p><h2>As minhas últimas análises</h2></div><button class="text-btn" data-go="history">Ver histórico <span>↗</span></button></div>
+        <div class="panel table-panel home-recent"><div class="analysis-row table-head"><span>Exercício</span><span>Carga</span><span>VMP / PICO</span><span>Data</span></div>
+          <div class="analysis-row"><span><b>Agachamento</b><small class="row-sub">5 repetições</small></span><span>100 kg</span><strong>0,82 m/s</strong><span>Hoje, 12:42</span></div>
+          <div class="analysis-row"><span><b>Supino</b><small class="row-sub">4 repetições</small></span><span>62,5 kg</span><strong>0,68 m/s</strong><span>Ontem, 18:18</span></div>
+          <div class="analysis-row"><span><b>Arranque</b><small class="row-sub">3 repetições</small></span><span>60 kg</span><strong>1,94 m/s</strong><span>16 dez, 17:06</span></div>
+        </div>
+        <div class="section-head records-head"><div><p class="eyebrow">MELHORES ResultadoS</p><h2>Os meus recordes</h2></div></div>
+        <div class="record-grid"><article class="record-card"><span>VMP · Agachamento</span><b>0,94 <small>m/s</small></b><em>Melhor velocidade média propulsiva</em></article><article class="record-card"><span>VMP · Supino</span><b>0,82 <small>m/s</small></b><em>Melhor velocidade média propulsiva</em></article><article class="record-card"><span>Pico · Olímpicos</span><b>2,08 <small>m/s</small></b><em>Pico de velocidade no arranque</em></article></div>
+        <div class="state-note"><b>Estados:</b> sem análises → convite para criar a primeira; a carregar → cartões de carregamento; erro → “Não foi possível carregar as tuas análises” + Repetir.</div>
+      </section>
+
+      <!-- 02 NEW -->
+      <section class="screen" id="screen-new">
+        <div class="page-head"><div><p class="eyebrow">Passo 01 / 04</p><h1>Nova análise<span class="accent">.</span></h1><p class="muted">Define os detalhes da série antes de escolher o vídeo.</p></div><span class="step-pill">01 <i></i> 02 <i></i> 03 <i></i> 04</span></div>
+        <div class="form-layout">
+          <div class="panel form-panel">
+            <div class="field"><label for="athlete">Atleta</label><div class="select-wrap"><select id="athlete"><option>Tiago Sampaio</option><option>Mariana Costa</option><option>Rui Silva</option><option>André Ferreira</option></select><span>⌄</span></div></div>
+            <div class="field"><label>Exercício</label><div class="exercise-grid">
+              <button class="exercise selected"><span>▥</span><b>Agachamento</b></button><button class="exercise"><span>↗</span><b>Supino</b></button><button class="exercise"><span>⇡</span><b>Arranque</b></button><button class="exercise"><span>⇧</span><b>Metida</b></button><button class="exercise"><span>↟</span><b>Arremesso</b></button>
+            </div></div>
+            <div class="field"><label for="load">Carga utilizada</label><div class="input-unit"><input id="load" type="number" value="100" min="0" step="0.5"><span>kg</span></div><small class="hint">Inclui o peso total da barra e dos discos.</small></div>
+            <div class="field"><label>Tipo de vídeo</label><div class="segmented"><button class="seg active">Velocidade normal</button><button class="seg">Câmara lenta</button></div></div>
+            <div class="field"><label>Vídeo da série</label><button class="upload-zone"><span class="upload-icon">↑</span><b>Escolher vídeo</b><small>MP4 ou MOV · Até 2 GB · O vídeo não sai do telemóvel</small></button></div>
+            <div class="form-bottom"><span class="privacy"><span>▣</span> Processamento 100% local</span><button class="btn primary" data-go="calibration">Continuar <span>→</span></button></div>
+          </div>
+          <aside class="side-tip"><div class="tip-icon">✳</div><h3>Uma boa medição começa aqui.</h3><p>Coloca o telemóvel estável, perpendicular ao plano de movimento e com a barra visível durante toda a repetição.</p><div class="tip-divider"></div><span class="eyebrow">DICA VELO</span><b>30–60 fps</b><small>Recomendado para vídeo normal. Usa câmara lenta quando precisares de mais precisão temporal.</small></aside>
+        </div>
+        <div class="state-note"><b>Estados:</b> sem vídeo → área de carregamento; a importar → progresso de importação; formato inválido → mensagem junto ao campo, sem perder os dados.</div>
+      </section>
+
+      <!-- 03 CALIBRATION -->
+      <section class="screen" id="screen-calibration">
+        <div class="page-head compact"><div><p class="eyebrow">Passo 02 / 04 · Calibração</p><h1>Define o alvo<span class="accent">.</span></h1><p class="muted">Confirma o disco para converter pixels em centímetros.</p></div><span class="tag success">● Disco detectado</span></div>
+        <div class="video-workspace">
+          <div class="video-stage">
+            <div class="video-top"><span>AGACHAMENTO · 100 kg</span><span>00:02.40 / 00:05.12</span></div>
+            <div class="gym-scene">
+              <div class="rack"></div><div class="lifters"></div><div class="bar-line"></div>
+              <div class="plate-target"><span></span></div>
+              <div class="target-label">ALVO DETETADO <b>●</b></div>
+              <div class="video-crosshair">+</div>
+              <div class="magnifier"><div class="mag-dot"></div><small>AMPLIAÇÃO 3×</small></div>
+              <div class="scene-caption">FRAME 072 / 154</div>
+            </div>
+            <div class="video-controls"><button class="control-btn">Ⅱ</button><button class="control-btn">|◀</button><button class="control-btn">◀</button><button class="control-btn">▶|</button><span class="timeline"><i></i></span><span class="mono">00:02.40</span></div>
+          </div>
+          <div class="calibration-side panel">
+            <span class="eyebrow">01 · Alvo</span><h3>Confirma o disco</h3><p class="muted small-copy">Foi detetado um disco de 45 cm. Toca no centro para ajustar a posição.</p>
+            <div class="target-preview"><div class="target-ring"><span></span></div><div><b>Disco olímpico</b><small>Diâmetro detectado: 45 cm</small></div><span class="check">✓</span></div>
+            <div class="field"><label>Diâmetro real</label><div class="input-unit"><input value="45" type="number"><span>cm</span></div></div>
+            <div class="calibration-help"><span>ⓘ</span> Se a deteção não estiver correta, toca diretamente no centro do disco no vídeo.</div>
+            <div class="side-actions"><button class="btn secondary">Repor alvo</button><button class="btn primary" data-go="processing">Confirmar alvo →</button></div>
+          </div>
+        </div>
+        <div class="trim-panel panel"><div><span class="eyebrow">02 · Intervalo da série</span><b>Recorta o início e o fim</b></div><div class="trim-track"><i></i><span class="trim-handle left"></span><span class="trim-handle right"></span></div><span class="mono">00:00.80 — 00:04.72</span></div>
+        <div class="state-note"><b>Estado de erro:</b> “Não consegui detectar o disco. Toca no centro do disco ou na ponta da barra para definir o alvo manualmente.”</div>
+      </section>
+
+      <!-- 04 PROCESSING -->
+      <section class="screen" id="screen-processing">
+        <div class="processing-wrap">
+          <div class="processing-video">
+            <div class="video-top"><span>ANÁLISE EM CURSO</span><span class="tag success">ALVO SEGUIDO</span></div>
+            <div class="gym-scene processing-scene"><div class="rack"></div><div class="lifters"></div><svg class="trajectory" viewBox="0 0 700 360" preserveAspectRatio="none"><path d="M115 270 C180 235 215 160 290 130 S420 120 470 62" fill="none" stroke="#c5f36b" stroke-width="4" stroke-linecap="round" stroke-dasharray="7 8"/><circle cx="115" cy="270" r="7" fill="#c5f36b"/><circle cx="470" cy="62" r="8" fill="#c5f36b"/></svg><div class="tracked-dot"></div><span class="track-label">Trajetória da barra</span></div>
+            <div class="video-controls"><button class="control-btn">Ⅱ</button><button class="control-btn">|◀</button><button class="control-btn">◀</button><button class="control-btn">▶|</button><span class="timeline"><i style="width:60%"></i></span><span class="mono">00:03.06</span></div>
+          </div>
+          <div class="processing-info"><div class="velo-spinner"><span>V.</span></div><p class="eyebrow">A processar no dispositivo</p><h1>A medir<br>o movimento<span class="accent">.</span></h1><p class="muted">A acompanhar a barra frame a frame. Mantém a aplicação aberta.</p><div class="progress-label"><b>Trajetória da barra</b><span>68%</span></div><div class="progress"><i style="width:68%"></i></div><div class="process-steps"><span class="done">✓ Vídeo preparado</span><span class="done">✓ Alvo calibrado</span><span class="current">● A detectar trajetória</span><span>○ A calcular métricas</span></div><div class="privacy"><span>▣</span> O vídeo permanece neste dispositivo.</div></div>
+        </div>
+        <div class="error-demo"><span class="error-icon">!</span><div><b>Perdi o alvo aos 2,3 s</b><p>Toca no disco para voltar a acompanhar a barra.</p></div><button class="btn secondary" data-go="calibration">Corrigir alvo</button></div>
+        <div class="state-note"><b>Estados:</b> processamento com progresso real; alvo perdido com pausa automática e recuperação no frame indicado; erro de análise com opção para tentar novamente.</div>
+      </section>
+
+      <!-- 05 RESULTS -->
+      <section class="screen" id="screen-results">
+        <div class="page-head"><div><p class="eyebrow">Análise concluída · Hoje, 17:42</p><h1>Repetições fortes<span class="accent">.</span></h1><p class="muted">Tiago Sampaio · Agachamento · 100 kg · 5 repetições</p></div><div class="head-actions"><button class="btn primary">Guardar análise ✓</button></div></div>
+        <div class="result-hero"><div><span class="eyebrow light" id="primary-metric-label">VMP · Velocidade média propulsiva</span><div class="big-metric" id="primary-metric-value">0,82 <small>m/s</small></div><span class="positive">↑ 0,06 m/s <em>vs. última sessão</em></span></div><div class="result-hero-meta"><div><span>Carga</span><b>100 kg</b></div><div><span>Repetições</span><b>05</b></div><div><span>Exercício</span><b>Agachamento</b></div></div><div class="hero-orbit"></div></div>
+        <div class="metric-grid">
+          <div class="metric-card"><span>Pico de velocidade</span><b>0,94 <small>m/s</small></b><em>Repetição 2</em></div>
+          <div class="metric-card"><span>Potência pico</span><b>1 842 <small>W</small></b><em>Repetição 2</em></div>
+          <div class="metric-card"><span>Perda de velocidade</span><b>12,8 <small>%</small></b><em>Da 1.ª à última repetição</em></div>
+          <div class="metric-card"><span>DESLOCAMENTO</span><b>42,6 <small>cm</small></b><em>Deslocamento vertical</em></div>
+        </div>
+        <div class="charts-grid">
+          <div class="panel chart-panel"><div class="chart-heading"><div><span class="eyebrow">Desempenho</span><h3>Velocidade ao longo do tempo</h3></div><span class="chart-unit">m/s</span></div><div class="line-chart velocity-chart"><div class="y-labels"><span>1,0</span><span>0,5</span><span>0,0</span><span>−0,5</span><span>−1,0</span></div><svg viewBox="0 0 560 190" preserveAspectRatio="none" role="img" aria-label="Velocidade negativa na descida e positiva na subida, com as fases de subida assinaladas"><rect x="38" y="14" width="74" height="160" rx="5" fill="#b8e65a" opacity=".13"/><rect x="154" y="14" width="74" height="160" rx="5" fill="#b8e65a" opacity=".13"/><rect x="270" y="14" width="74" height="160" rx="5" fill="#b8e65a" opacity=".13"/><rect x="386" y="14" width="74" height="160" rx="5" fill="#b8e65a" opacity=".13"/><line x1="0" y1="94" x2="560" y2="94" stroke="var(--ink)" stroke-opacity=".65" stroke-width="1.5"/><path d="M0 94 L18 115 L35 143 L52 60 L72 32 L90 51 L110 94 L130 120 L150 145 L168 58 L188 25 L207 45 L228 94 L248 123 L266 146 L284 62 L304 34 L324 48 L344 94 L364 124 L382 145 L400 57 L420 20 L440 42 L460 94 L480 119 L500 140 L520 62 L540 39 L560 94" fill="none" stroke="var(--chart-line)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><g fill="var(--accent-strong)" stroke="var(--panel)" stroke-width="3"><circle cx="72" cy="32" r="6"/><circle cx="188" cy="25" r="6"/><circle cx="304" cy="34" r="6"/><circle cx="420" cy="20" r="6"/><circle cx="540" cy="39" r="6"/></g></svg><div class="x-labels"><span>0 s</span><span>1 s</span><span>2 s</span><span>3 s</span><span>4 s</span><span>5 s</span></div></div><div class="rep-legend"><span><i></i> Repetições detectadas</span><span>● 1&nbsp; ● 2&nbsp; ● 3&nbsp; ● 4&nbsp; ● 5</span></div></div>
+          <div class="panel chart-panel"><div class="chart-heading"><div><span class="eyebrow">Cinemática</span><h3>Trajetória da barra</h3></div><span class="chart-unit">cm</span></div><div class="path-chart"><div class="path-axis"><span>60</span><span>40</span><span>20</span><span>0</span></div><svg viewBox="0 0 330 190"><path d="M28 22 V164 H310" fill="none" stroke="var(--line)" stroke-width="1"/><path d="M70 150 C80 115 110 75 158 54 S235 60 267 22" fill="none" stroke="#b8e65a" stroke-width="3" stroke-linecap="round"/><path d="M70 150 C80 115 110 75 158 54 S235 60 267 22" fill="none" stroke="#b8e65a" stroke-width="12" stroke-opacity=".12" stroke-linecap="round"/><circle cx="70" cy="150" r="5" fill="#b8e65a"/><circle cx="267" cy="22" r="5" fill="#b8e65a"/></svg></div><div class="chart-foot"><span>Deslocamento vertical: <b>42,6 cm</b></span><span>Desvio horizontal: <b>3,2 cm</b></span></div></div>
+        </div>
+        <div class="panel table-panel result-table"><div class="table-title"><div><span class="eyebrow">Detalhe</span><h3>Métricas por repetição</h3></div><span class="chart-unit">100 kg</span></div><div class="rep-table"><div class="rep-row rep-head"><span>Rep.</span><span>VM (m/s)</span><span>VMP (m/s)</span><span>Pico (m/s)</span><span>Desloc. (cm)</span><span>Força média (N)</span><span>Potência média (W)</span><span>Potência pico (W)</span></div><div class="rep-row"><b>01</b><span>0,71</span><span>0,76</span><span>0,88</span><span>41,2</span><span>1 040</span><span>742</span><span>1 710</span></div><div class="rep-row best"><b>02 <i>Melhor</i></b><span>0,78</span><span>0,82</span><span>0,94</span><span>42,6</span><span>1 126</span><span>816</span><span>1 842</span></div><div class="rep-row"><b>03</b><span>0,75</span><span>0,79</span><span>0,91</span><span>42,1</span><span>1 098</span><span>788</span><span>1 790</span></div><div class="rep-row"><b>04</b><span>0,69</span><span>0,74</span><span>0,86</span><span>40,8</span><span>1 012</span><span>710</span><span>1 665</span></div><div class="rep-row"><b>05</b><span>0,67</span><span>0,72</span><span>0,83</span><span>40,2</span><span>986</span><span>690</span><span>1 604</span></div></div></div>
+        <div class="state-note"><b>Estados:</b> sem repetições válidas → explicar o motivo e permitir rever o vídeo; a guardar → botão com progresso; erro → manter os resultados visíveis e permitir nova tentativa.</div>
+      </section>
+
+      <!-- 06 SPRINT -->
+      <section class="screen" id="screen-sprint">
+        <div class="page-head"><div><p class="eyebrow">Modo de velocidade</p><h1>Sprint<span class="accent">.</span></h1><p class="muted">Marca a passagem em cada cone para medir os parciais.</p></div><span class="tag success">● 30 m · 3 segmentos</span></div>
+        <div class="sprint-layout">
+          <div class="video-stage sprint-video"><div class="video-top"><span>Vídeo · Sprint 30 m</span><span>00:03.82 / 00:05.10</span></div><div class="sprint-scene"><div class="track-lane"></div><div class="runner"></div><div class="cone c1">1</div><div class="cone c2">2</div><div class="cone c3">3</div><span class="track-distance">30 m</span></div><div class="video-controls"><button class="control-btn">Ⅱ</button><button class="control-btn">|◀</button><button class="control-btn">◀</button><button class="control-btn">▶|</button><span class="timeline"><i style="width:74%"></i></span><span class="mono">00:03.82</span></div></div>
+          <div class="sprint-side panel"><span class="eyebrow">Passagens</span><h3>Marca cada cone</h3><p class="muted small-copy">Avança frame a frame e marca quando o tronco cruza o alinhamento do cone.</p><div class="cone-list"><div class="cone-item done"><span class="cone-number">01</span><div><b>0 m · Partida</b><small>00:00.00</small></div><span class="check">✓</span></div><div class="cone-item done"><span class="cone-number">02</span><div><b>10 m</b><small>00:01.82</small></div><span class="check">✓</span></div><div class="cone-item active"><span class="cone-number">03</span><div><b>20 m</b><small>A aguardar passagem</small></div><button class="mark-btn">Marcar passagem</button></div><div class="cone-item"><span class="cone-number">04</span><div><b>30 m · Meta</b><small>Por marcar</small></div><span class="pending">—</span></div></div><button class="btn secondary full">＋ Adicionar cone</button></div>
+        </div>
+        <div class="section-head"><div><span class="eyebrow">Resultado parcial</span><h2>Velocidade por segmento</h2></div><span class="muted">Exemplo de sessão anterior</span></div>
+        <div class="panel segment-panel"><div class="segment-row"><span>0–10 m</span><div class="segment-bar"><i style="width:55%"></i></div><b>5,49 m/s</b><small>1,82 s</small></div><div class="segment-row"><span>10–20 m</span><div class="segment-bar"><i style="width:82%"></i></div><b>8,18 m/s</b><small>1,22 s</small></div><div class="segment-row"><span>20–30 m</span><div class="segment-bar"><i style="width:100%"></i></div><b>9,02 m/s</b><small>1,11 s</small></div></div>
+        <div class="state-note"><b>Estados:</b> sem passagens → instrução para começar na partida; passagem marcada → feedback háptico/visual; ordem inválida → permitir corrigir ou anular a última marcação.</div>
+      </section>
+
+      <!-- 07 HISTORY -->
+      <section class="screen" id="screen-history">
+        <div class="page-head"><div><p class="eyebrow">Dados pessoais</p><h1>Histórico<span class="accent">.</span></h1><p class="muted">A evolução é mais importante do que um resultado isolado.</p></div><button class="btn secondary">↓ Copiar CSV</button></div>
+        <div class="filters panel"><div class="filter-field"><label>Atleta</label><select><option>Tiago Sampaio</option><option>Todos os atletas</option><option>Mariana Costa</option></select></div><div class="filter-field"><label>Exercício</label><select><option>Agachamento</option><option>Todos</option><option>Supino</option><option>Arranque</option></select></div><div class="filter-field"><label>Período</label><select><option>Últimos 3 meses</option><option>Últimos 30 dias</option><option>Este ano</option></select></div></div>
+        <div class="history-kpis"><div class="metric-card"><span>Análises</span><b>28 <small>total</small></b><em>Nos últimos 3 meses</em></div><div class="metric-card"><span>Melhor velocidade</span><b>0,94 <small>m/s</small></b><em>+0,08 m/s no período</em></div><div class="metric-card"><span>Carga máxima</span><b>120 <small>kg</small></b><em>Agachamento</em></div></div>
+        <div class="panel chart-panel history-chart"><div class="chart-heading"><div><span class="eyebrow">Tendência</span><h3>Evolução da velocidade</h3></div><span class="chart-unit">m/s</span></div><div class="line-chart"><div class="y-labels"><span>1,0</span><span>0,8</span><span>0,6</span><span>0,4</span></div><svg viewBox="0 0 700 190" preserveAspectRatio="none"><path d="M0 148 L80 136 L160 120 L240 126 L320 88 L400 95 L480 62 L560 70 L640 42 L700 30" fill="none" stroke="var(--chart-line)" stroke-width="3" stroke-linecap="round"/><g fill="#b8e65a" stroke="var(--panel)" stroke-width="3"><circle cx="0" cy="148" r="5"/><circle cx="80" cy="136" r="5"/><circle cx="160" cy="120" r="5"/><circle cx="240" cy="126" r="5"/><circle cx="320" cy="88" r="5"/><circle cx="400" cy="95" r="5"/><circle cx="480" cy="62" r="5"/><circle cx="560" cy="70" r="5"/><circle cx="640" cy="42" r="5"/><circle cx="700" cy="30" r="5"/></g></svg><div class="x-labels"><span>Set</span><span>Out</span><span>Nov</span><span>Dez</span></div></div></div>
+        <div class="panel chart-panel load-chart"><div class="chart-heading"><div><span class="eyebrow">Perfil de força</span><h3>Relação carga–velocidade</h3></div><span class="chart-unit">kg / m/s</span></div><div class="scatter"><div class="scatter-y"><span>1,0</span><span>0,8</span><span>0,6</span><span>0,4</span></div><svg viewBox="0 0 700 200" preserveAspectRatio="none"><path d="M30 22 L660 170" stroke="#a8d84d" stroke-width="2.5" stroke-dasharray="6 5"/><g fill="#b8e65a" stroke="var(--panel)" stroke-width="3"><circle cx="80" cy="42" r="7"/><circle cx="165" cy="65" r="7"/><circle cx="260" cy="82" r="7"/><circle cx="350" cy="105" r="7"/><circle cx="450" cy="126" r="7"/><circle cx="560" cy="150" r="7"/></g></svg><div class="scatter-x"><span>40 kg</span><span>60 kg</span><span>80 kg</span><span>100 kg</span><span>120 kg</span></div></div><div class="estimate"><span>1RM ESTIMADO</span><b>132 <small>kg</small></b><small>Estimativa baseada no perfil carga–velocidade. Não substitui teste máximo.</small></div></div>
+        <div class="panel table-panel"><div class="table-title"><div><span class="eyebrow">Registo</span><h3>Análises recentes</h3></div><button class="text-btn">Ver tudo ↗</button></div><div class="analysis-row table-head"><span>Data</span><span>Exercício</span><span>Carga</span><span>Velocidade média</span><span>Repetições</span></div><div class="analysis-row"><span>17 Dez 2026</span><span>Agachamento</span><span>100 kg</span><b>0,82 m/s</b><span>5</span></div><div class="analysis-row"><span>12 Dez 2026</span><span>Agachamento</span><span>95 kg</span><b>0,78 m/s</b><span>5</span></div></div>
+        <div class="state-note"><b>Estados:</b> sem dados → incentivar a primeira análise; sem correspondência → ajustar filtros; exportação indisponível → manter dados e permitir nova tentativa.</div>
+      </section>
+
+      <!-- 08 SETTINGS -->
+      <section class="screen" id="screen-settings">
+        <div class="page-head"><div><p class="eyebrow">Preferências</p><h1>Definições<span class="accent">.</span></h1><p class="muted">Configura a medição para o teu equipamento e a tua forma de treinar.</p></div></div>
+        <div class="settings-layout">
+          <div class="panel settings-panel"><div class="settings-heading"><div class="settings-icon">◎</div><div><h3>Calibração</h3><p>Referência física usada para converter pixels em distância real.</p></div></div><div class="setting-row"><div><b>Diâmetro do disco</b><small>Diâmetro de referência do disco olímpico.</small></div><div class="input-unit compact-input"><input value="45" type="number"><span>cm</span></div></div><div class="setting-row"><div><b>Deteção automática</b><small>Tentar identificar o disco ao importar o vídeo.</small></div><button class="toggle on"><i></i></button></div></div>
+          <div class="panel settings-panel"><div class="settings-heading"><div class="settings-icon">▣</div><div><h3>Vídeo e análise</h3><p>Qualidade de imagem e frequência de amostragem por defeito.</p></div></div><div class="setting-row"><div><b>Fotogramas por segundo</b><small>Valor usado quando a informação do vídeo não está disponível.</small></div><select class="inline-select"><option>60 fps</option><option>30 fps</option><option>120 fps</option><option>240 fps</option></select></div><div class="setting-row"><div><b>Precisão da trajetória</b><small>Equilíbrio entre detalhe e rapidez de processamento.</small></div><select class="inline-select"><option>Alta</option><option>Equilibrada</option><option>Rápida</option></select></div></div>
+        </div>
+        <div class="privacy-card"><span>▣</span><div><b>Os teus vídeos são teus.</b><p>A Velo processa os vídeos localmente. Não são enviados para servidores nem partilhados com outros atletas.</p></div><span class="privacy-check">✓</span></div>
+        <div class="state-note"><b>Estados:</b> preferências a carregar → skeletons; falha ao guardar → aviso junto à definição; repor valores → confirmação antes de aplicar.</div>
+      </section>
+    </div>
+
+    <nav class="mobile-nav">
+      <button class="active" data-screen="home"><span>⌂</span>Início</button><button data-screen="new"><span>＋</span>Analisar</button><button data-screen="sprint"><span>↝</span>Sprint</button><button data-screen="history"><span>◷</span>Histórico</button><button data-screen="settings"><span>⚙</span>Mais</button>
+    </nav>
+  </main>
+</div>
+<script>
+const screens = ['home','new','calibration','processing','results','sprint','history','settings'];
+const titles = {home:'Início',new:'Nova análise',calibration:'Nova análise · Calibração',processing:'Nova análise · A analisar',results:'Resultados',sprint:'Sprint',history:'Histórico',settings:'Definições'};
+function showScreen(name){
+  if(!screens.includes(name)) return;
+  document.querySelectorAll('.screen').forEach(el=>el.classList.toggle('active',el.id==='screen-'+name));
+  document.querySelectorAll('[data-screen]').forEach(el=>el.classList.toggle('active',el.dataset.screen===name));
+  document.getElementById('crumb-title').textContent=titles[name];
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+document.querySelectorAll('[data-screen]').forEach(el=>el.addEventListener('click',()=>showScreen(el.dataset.screen)));
+document.querySelectorAll('[data-go]').forEach(el=>el.addEventListener('click',()=>showScreen(el.dataset.go)));
+document.querySelector('.theme-toggle').addEventListener('click',()=>document.body.classList.toggle('dark'));
+document.querySelectorAll('[data-theme]').forEach(el=>el.addEventListener('click',()=>{
+  document.body.classList.toggle('dark',el.dataset.theme==='dark');
+  document.querySelectorAll('[data-theme]').forEach(b=>b.classList.toggle('active',b===el));
+}));
+document.querySelectorAll('.exercise').forEach(el=>el.addEventListener('click',()=>{
+  document.querySelectorAll('.exercise').forEach(b=>b.classList.remove('selected'));el.classList.add('selected');
+}));
+// VMP is the headline metric for squat/bench; Olympic lifts use peak velocity.
+const exerciseButtons=[...document.querySelectorAll('.exercise')];
+const primaryLabel=document.getElementById('primary-metric-label');
+const primaryValue=document.getElementById('primary-metric-value');
+exerciseButtons.forEach((button,index)=>button.addEventListener('click',()=>{
+  const olympic=index>=2;
+  if(primaryLabel && primaryValue){
+    primaryLabel.textContent=olympic?'Pico de velocidade':'VMP · Velocidade média propulsiva';
+    primaryValue.innerHTML=olympic?'1,94 <small>m/s</small>':'0,82 <small>m/s</small>' ;
+  }
+}));
+document.querySelectorAll('.seg:not([data-theme])').forEach(el=>el.addEventListener('click',()=>{
+  const group=el.parentElement;group.querySelectorAll('.seg').forEach(b=>b.classList.remove('active'));el.classList.add('active');
+}));
+document.querySelectorAll('.toggle').forEach(el=>el.addEventListener('click',()=>el.classList.toggle('on')));
+document.querySelector('.mark-btn')?.addEventListener('click',e=>{
+  e.currentTarget.textContent='Passagem marcada ✓';e.currentTarget.classList.add('marked');
+});
+</script>
+</body>
+</html>

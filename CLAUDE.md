@@ -10,32 +10,21 @@ App web (PWA) que mede a velocidade, a força e a potência da barra em levantam
 
 ## Estado atual
 
-- Projeto criado (Vite + TS strict + Vitest + vite-plugin-pwa), stack confirmada pelo Tiago a 2026-12-17. Repo: `TiagoSampaio05/Velo` (público); trabalho na branch `develop`, `main` só tem o esqueleto.
-- **Feito (lógica pura, 48 testes com respostas conhecidas, sem UI ainda):**
-  - `src/analysis`: `signal`, `trajectory`, `lift` (VM, VMP, pico, F, P, perda), `dropTest`, `sprint`, `profiles` (reta carga-velocidade e 1RM).
-  - `src/tracking`: `ncc`, `manager` (previsão, modelo original e atualizado, frames duvidosos, recuperação em área maior, confiança frame a frame), `disc` (deteção do disco com autocalibração).
-  - `src/video/timebase` (fps por timestamps), `src/storage` (modelo, CSV, repositório IndexedDB, pedido de armazenamento persistente).
-- **Interface (fluxo Nova análise → Calibração → A analisar → Resultados) feita e testada no Chrome de secretária com um vídeo sintético** (`src/ui`, `src/video/source.ts`, `src/tracking/{worker,client,protocol}.ts`). O seguimento e a deteção do disco correm num Web Worker; o vídeo é lido frame a frame por seek. Início lista as análises guardadas; Guardar grava no IndexedDB. Sprint, Histórico e Definições são só marcadores ("em desenvolvimento").
-- **Falta:** testar no iPhone; ecrãs Histórico e Definições; Sprint adiado até o ginásio estar validado (ver `PLANO.md`); vista de frente; teste de queda na interface; deploy no Pages (ativar Settings › Pages › GitHub Actions; o repo é público, por isso não precisa de plano pago); ícones definitivos.
+- Projeto criado (Vite + TS strict + Vitest + vite-plugin-pwa, stack confirmada a 2026-12-17). Repo: `TiagoSampaio05/Velo` (público); trabalho na `develop`, `main` é o que vai para o Pages.
+- **Lógica pura, com testes de resposta conhecida:**
+  - `src/analysis`: `signal`, `trajectory`, `lift` (VM, VMP, pico, F, P, perda de velocidade), `dropTest`, `sprint`, `profiles` (carga-velocidade e 1RM).
+  - `src/tracking`: `ncc`, `manager` (previsão, modelo original e atualizado, frames duvidosos, recuperação em área maior, confiança frame a frame), `disc` (deteção do disco e autocalibração).
+  - `src/video` (`timebase`, `source`) e `src/storage` (modelo, CSV, IndexedDB).
+- **Interface:** fluxo Nova análise → Calibração → A analisar → Resultados, mais o Início (últimas análises) e Guardar no IndexedDB. Seguimento e deteção do disco num Web Worker; vídeo lido frame a frame por seek. Testado no Chrome de secretária com o vídeo sintético. Histórico, Definições e Sprint são marcadores "em desenvolvimento".
+- **Falta:** teste no iPhone; ecrãs Histórico e Definições; vista de frente; teste de queda na interface; ícones definitivos. Sprint adiado até o ginásio estar validado (ver `docs/PLANO.md`).
 - Fase atual: entre a 0 e a 1 (ver `docs/PLANO.md`, secção Fases).
 
-### Problemas e pendentes para o Tiago ver
+### Problemas e pendentes
 
-- **Nada disto foi validado com vídeo real do iPhone.** Os limiares do `Tracker` (0,45 aceitar, 0,25 duvidoso, 0,6 recuperar) vêm da demo ou foram escolhidos sobre frames sintéticos. Precisam de vídeos reais (supino e agachamento no iPhone, 60 fps) antes de se dizer que o seguimento é fiável.
-- **Layout de telemóvel (390 px) não foi visto**: o Chrome de teste não deixou mudar a viewport. Rever no iPhone: vídeo a 55% da altura, controlos, recorte com as pegas, tabela de resultados com scroll horizontal.
-- **Pipeline completo com o vídeo sintético (`reference/gen_squat_video.py`, 60 fps):** picos 0,82 e 0,68 m/s (certo: 0,827 e 0,683); **VM 0,50 e 0,42 m/s (certo: 0,526 e 0,435, ~5% abaixo)**, igual à demo. Nos testes só com a trajetória ideal a VM dá 0,518 e 0,435, por isso o défice vem do ruído do seguimento e da escala (ver a seguir) a alargar a janela da subida. Por corrigir.
-- **Escala pelo disco com ~1,3% de erro** (152 px medidos para 150 reais), o que contamina todas as velocidades. Afinar o ajuste de círculo ou deixar corrigir o diâmetro à mão; validar com o teste de queda.
-- **Deteção do disco:** foi preciso trocar o limiar de contorno (percentil) e escolher o círculo concêntrico maior, senão apanhava o miolo. Só testada com discos sintéticos.
-- **Seguimento a ~1 s por vídeo de 5 s no Mac** (seek frame a frame + worker). No iPhone pode ser bem mais lento: medir.
-- **Tempo dos frames é nominal (k/fps)**; vídeos de fps variável do iPhone podem dar tempos errados. Rever com vídeo real.
-- O Vite recarrega a página a cada edição e perde o estado do fluxo: normal em desenvolvimento.
-- **Câmara lenta do iPhone (prioridade 6) por fazer:** só existe `fpsFromTimestamps`; o fator tem de ser perguntado ao utilizador ou validado com o teste de queda. O início e o fim do vídeo estão a velocidade normal, o que precisa de um vídeo real para se perceber.
-- **`detectDisc` demora ~0,6 s num frame de 720×540 no Mac** (corre uma vez, na calibração). No iPhone vai ser mais lento: medir, e se preciso reduzir o frame para metade ou correr no worker.
-- **Disco só testado com discos sintéticos** (cinzento escuro com anel). Discos reais têm logótipos, reflexos e cores diferentes; pode ser preciso afinar o limiar de contorno.
-- **Resta ~1,6% de défice na VM da 1.ª subida sintética** (a fronteira da subida fica ~0,02 s antes do início real, por causa do filtro). Não corrigido: o cruzamento por zero piora (ver `docs/PLANO.md`).
-- **Erro da demo v1 corrigido:** um alvo a menos de r px da borda gerava um modelo descentrado.
-- **Dependência com aviso do `npm audit`** (moderado, `glob` dentro do `workbox-build`, só no build). A correção forçada troca de versão do plugin PWA.
-- O `gh` ficou com a conta `TiagoSampaio05` ativa.
+- **Nada foi validado com vídeo real do iPhone:** limiares do `Tracker` (0,45 aceitar, 0,25 duvidoso, 0,6 recuperar), deteção do disco (só testada com discos sintéticos), layout a 390 px (o Chrome de teste não deixou mudar a viewport) e tempos de processamento (no Mac, 5 s de vídeo a 60 fps demoram ~1 s e a deteção do disco ~0,6 s; no iPhone vão ser maiores).
+- **VM ~5% abaixo no pipeline completo** com o vídeo sintético (VM 0,50 e 0,42 contra 0,526 e 0,435; picos certos). Com a trajetória ideal só falta ~1,6%, por isso o resto vem do ruído do seguimento e da escala. Cortar a subida pelo cruzamento por zero piora (ver `docs/PLANO.md`).
+- **Câmara lenta do iPhone por fazer:** o fator tem de ser perguntado ao utilizador ou validado com o teste de queda. O início e o fim do vídeo estão a velocidade normal, o que precisa de um vídeo real.
+- **`npm audit`:** aviso moderado em `glob`, dentro do `workbox-build` (só no build). A correção forçada troca de versão do plugin PWA.
 
 ## Stack proposta
 

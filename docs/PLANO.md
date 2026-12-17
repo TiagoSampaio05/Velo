@@ -15,6 +15,9 @@ A app mede a velocidade, a força e a potência da barra, e a velocidade no spri
 | Quem usa | Cada atleta no seu telemóvel e o treinador |
 | Histórico | Sim, por atleta; serve também para validar se as velocidades fazem sentido |
 | Tripé | Opcional: basta o telemóvel estar completamente parado |
+| Prioridade | Ginásio primeiro (supino, agachamento, olímpicos). Sprint adiado para depois de o ginásio estar validado (decidido a 2026-12-17) |
+| Discos | Todos os discos do ginásio parecem ser de 45 cm |
+| Referência | O clube tem células fotoelétricas, mas só disponíveis no próximo mês |
 | Marcador | Sem autocolante obrigatório: detetar o disco inteiro, com a ponta da barra como alternativa (ver "Resultados dos primeiros testes") |
 
 ## Utilizadores e plataforma
@@ -211,9 +214,9 @@ A demo (reference/demo-v1.html) funcionou bem no supino filmado no iPhone em vel
 
 ## Decisões em aberto
 
-- [ ] No sprint, o tempo começa no primeiro movimento do atleta ou num sinal de partida?
-- [ ] Que distâncias de sprint se testam (por exemplo 0–10–20–30 m)?
+- [ ] (Adiado com o sprint) No sprint, o tempo começa no primeiro movimento do atleta ou num sinal de partida?
+- [ ] (Adiado com o sprint) Que distâncias de sprint se testam (por exemplo 0–10–20–30 m)?
 - [ ] Quais são as cargas fixas de referência por exercício, para comparar ao longo da época?
-- [ ] O clube tem acesso a um encoder linear ou a células fotoelétricas para o teste de referência?
+- [x] Referência: há células fotoelétricas (sprint), disponíveis no próximo mês. Encoder linear: por confirmar.
 - [ ] Onde ficam os dados na fase 3 e quem gere as contas?
 - [x] Stack confirmada a 2026-12-17: a proposta do CLAUDE.md, com `vite-plugin-pwa` para o modo offline. Objetivo: a app corre toda no telemóvel, sem o PC.
