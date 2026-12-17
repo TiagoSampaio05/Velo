@@ -46,11 +46,24 @@ describe('regras das repetições (agachamento)', () => {
     expect(classifyAscents(q, [rep(30, 60, q.y)], MIN_D)[0]!.contada).not.toBe(false)
   })
 
-  test('amplitude abaixo de 50% da mediana das válidas: não conta', () => {
+  test('repetição falhada: abaixo de 80% da amplitude das outras não conta e leva o rótulo "falhada"', () => {
     const p = path([[-0.5, 0, 30], [0.5, 0, 30], [-0.2, 0, 15], [0.2, 0, 15], [-0.5, 0, 30], [0.5, 0, 30]])
     const r = classifyAscents(p, [rep(30, 60, p.y), rep(75, 90, p.y), rep(120, 150, p.y)], MIN_D)
     expect(r.map(a => a.contada !== false)).toEqual([true, false, true])
-    expect(r[1]!.motivo).toMatch(/Amplitude pequena/)
+    expect(r[1]!.motivo).toMatch(/Amplitude de 40% das outras/)
+    expect(r[1]!.rotulo).toBe('falhada')
+  })
+
+  test('limite dos 80%: 85% conta, 70% não (com 2 repetições compara com a outra)', () => {
+    const mk = (f: number) => path([[-0.5, 0, 30], [0.5, 0, 30], [-0.5, 0, 30], [0.5 * f, 0, 30]])
+    const run = (f: number) => classifyAscents(mk(f), [rep(30, 60, mk(f).y), rep(90, 120, mk(f).y)], MIN_D).map(a => a.contada !== false)
+    expect(run(0.85)).toEqual([true, true])
+    expect(run(0.7)).toEqual([true, false])
+  })
+
+  test('supino com pausa de 3 s parado no peito entre a descida e a subida: conta (a descida é a de antes da pausa)', () => {
+    const p = path([[-0.4, 0, 60], [0, 0, 180], [0.4, 0, 50]]) // 3 s a 60 fps
+    expect(classifyAscents(p, [rep(240, 290, p.y)], 0.08)[0]!.contada).not.toBe(false)
   })
 
   test('rótulos: tirar da barra, ajuste, pousar', () => {

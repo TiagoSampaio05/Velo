@@ -38,6 +38,10 @@ export interface Variant {
   rackEnd?: boolean
   /** Tirar e pousar com subidas de 15 cm em vez de 5 cm: passam o deslocamento mínimo, só as regras as apanham. */
   big?: boolean
+  /** Supino com pausa de 1,5 s parado no peito entre a descida e a subida. */
+  pauseS?: number
+  /** Repetição falhada no fim: desce e só sobe 60% da amplitude, voltando a descer. */
+  failed?: boolean
 }
 
 export type ExerciseName = 'agach' | 'supino'
@@ -59,11 +63,11 @@ export interface Motion {
 }
 
 /** Agachamento: 2 subidas de 50 cm em 0,95 s e 1,15 s. Supino: 2 subidas de 40 cm em 0,8 s e 1,0 s, com pausa no peito. */
-export function motionFor(ex: ExerciseName, v: Pick<Variant, 'unrack' | 'steps' | 'rackEnd' | 'big'> = {}): Motion {
+export function motionFor(ex: ExerciseName, v: Pick<Variant, 'unrack' | 'steps' | 'rackEnd' | 'big' | 'pauseS' | 'failed'> = {}): Motion {
   const depth = ex === 'agach' ? 0.5 : 0.4
   const ups = ex === 'agach' ? [0.95, 1.15] : [0.8, 1.0]
   const downDur = ex === 'agach' ? 0.85 : 1.1
-  const pause = ex === 'agach' ? 0.12 : 0.3
+  const pause = v.pauseS ?? (ex === 'agach' ? 0.12 : 0.3)
   const segments: Segment[] = [{ kind: 'still', dur: 0.5 }]
   if (v.unrack) segments.push({ kind: 'move', dur: 0.6, dx: v.big ? 0.25 : 0.15, dy: v.big ? 0.15 : 0.05 }, { kind: 'still', dur: 0.4 })
   if (v.steps && ex === 'agach') {
@@ -71,6 +75,7 @@ export function motionFor(ex: ExerciseName, v: Pick<Variant, 'unrack' | 'steps' 
     segments.push({ kind: 'still', dur: 0.6 })
   }
   for (const u of ups) segments.push({ kind: 'down', dur: downDur }, { kind: 'still', dur: pause }, { kind: 'up', dur: u }, { kind: 'still', dur: 0.4 })
+  if (v.failed) segments.push({ kind: 'down', dur: downDur }, { kind: 'still', dur: pause }, { kind: 'move', dur: 1.3, dy: 0.6 * depth }, { kind: 'still', dur: 0.3 }, { kind: 'move', dur: 0.9, dy: -0.6 * depth }, { kind: 'still', dur: 0.5 })
   if (v.rackEnd) segments.push({ kind: 'move', dur: 0.8, dx: v.big ? -0.3 : -0.2, dy: -0.03 }, { kind: 'move', dur: 0.5, dx: -0.04, dy: v.big ? 0.15 : 0.05 }, { kind: 'still', dur: 0.5 })
   const bounds: Array<{ t0: number; t1: number; y0: number; x0: number; seg: Segment }> = []
   let t = 0, y = 0, x = 0
@@ -283,6 +288,8 @@ export const VARIANTS: Variant[] = [
   { name: 'compressão forte', compress: true },
   { name: 'câmara inclinada 2,5°', tilt: 2.5 },
   { name: 'outro disco parado perto', otherDisc: true },
+  { name: 'supino com pausa de 1,5 s no peito', pauseS: 1.5 },
+  { name: 'repetição falhada (60% da amplitude)', failed: true },
   { name: 'tirar e pousar a barra', unrack: true, rackEnd: true },
   { name: 'tirar e pousar com subidas de 15 cm', unrack: true, rackEnd: true, big: true },
   { name: 'passos de saída e pousar (agachamento)', unrack: true, steps: true, rackEnd: true },

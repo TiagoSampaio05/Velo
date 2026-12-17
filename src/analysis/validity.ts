@@ -13,11 +13,11 @@ export const RULES = {
   descentFrac: 0.6,
   /** Deslocamento horizontal (máx − mín de x durante a subida) no máximo esta fração da amplitude vertical. */
   horizMax: 0.5,
-  /** Amplitude mínima face à mediana das subidas válidas da série. */
-  ampFrac: 0.5,
+  /** Uma subida que não chega a esta fração da amplitude das outras (mediana das outras válidas) é uma repetição falhada ou parcial. */
+  ampFrac: 0.8,
 }
 
-export type Label = 'tirar da barra' | 'pousar' | 'ajuste'
+export type Label = 'tirar da barra' | 'pousar' | 'ajuste' | 'falhada'
 
 const median = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b); const m = s.length >> 1; return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2 }
 
@@ -26,8 +26,10 @@ const median = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b); cons
  * 1. amplitude (`disp`) de pelo menos `minD` do exercício;
  * 2. uma descida imediatamente antes (desde o fim da subida anterior ou do início do vídeo), de pelo menos 60% da subida;
  * 3. sobretudo vertical: deslocamento horizontal até 50% do vertical;
- * 4. amplitude de pelo menos 50% da mediana das subidas que cumprem as três regras acima.
- * As não contadas levam um rótulo: a primeira, antes de qualquer contada, é "tirar da barra"; a última, depois de todas
+ * 4. amplitude de pelo menos 80% da mediana das *outras* subidas que cumprem as três regras acima; se não, é uma repetição
+ *    falhada ou parcial (rótulo "falhada": aparece no gráfico mas não entra na VMP, na perda de velocidade nem no perfil).
+ *    A descida antes pode ter qualquer duração (supino com pausa no peito): conta só a distância descida desde a subida anterior.
+ * As restantes não contadas levam um rótulo: a primeira, antes de qualquer contada, é "tirar da barra"; a última, depois de todas
  * as contadas, é "pousar"; as outras são "ajuste".
  */
 export function classifyAscents(tr: Pick<Trajectory, 'x' | 'y'>, reps: Rep[], minD: number): Rep[] {
@@ -46,13 +48,17 @@ export function classifyAscents(tr: Pick<Trajectory, 'x' | 'y'>, reps: Rep[], mi
     if (xmax - xmin > RULES.horizMax * r.disp) f.push('com movimento horizontal')
     ok1[i] = f.length === 0
   })
-  const med = median(reps.filter((_, i) => ok1[i]).map(r => r.disp))
-  reps.forEach((r, i) => { if (ok1[i] && Number.isFinite(med) && r.disp < RULES.ampFrac * med) fails[i]!.push('amplitude pequena face às outras') })
+  const failed: boolean[] = []
+  reps.forEach((r, i) => {
+    const others = reps.filter((_, k) => k !== i && ok1[k]).map(o => o.disp)
+    failed[i] = !!ok1[i] && others.length > 0 && r.disp < RULES.ampFrac * median(others)
+    if (failed[i]) fails[i]!.push(`amplitude de ${Math.round(100 * r.disp / median(others))}% das outras`)
+  })
   const counted = reps.map((_, i) => fails[i]!.length === 0)
   const first = counted.indexOf(true), last = counted.lastIndexOf(true)
   return reps.map((r, i) => {
     if (counted[i]) return { ...r }
-    const rotulo: Label = first < 0 ? 'ajuste' : i < first ? (i === 0 ? 'tirar da barra' : 'ajuste') : i > last ? (i === reps.length - 1 ? 'pousar' : 'ajuste') : 'ajuste'
+    const rotulo: Label = failed[i] ? 'falhada' : first < 0 ? 'ajuste' : i < first ? (i === 0 ? 'tirar da barra' : 'ajuste') : i > last ? (i === reps.length - 1 ? 'pousar' : 'ajuste') : 'ajuste'
     const m = fails[i]!.join(', ')
     return { ...r, contada: false, rotulo, motivo: m[0]!.toUpperCase() + m.slice(1) }
   })

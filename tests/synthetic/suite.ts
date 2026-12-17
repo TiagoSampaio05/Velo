@@ -13,7 +13,7 @@ const KNOWN_FAILING = new Set<string>([])
 export function defineVariantTests(ex: ExerciseName) {
   describe(`sintético difícil: ${ex}`, () => {
     for (const v of VARIANTS) {
-      if (v.steps && ex !== 'agach') continue // passos de saída só no agachamento
+      if ((v.steps || v.pauseS) && ex !== (v.steps ? 'agach' : 'supino')) continue // passos só no agachamento, pausa só no supino // passos de saída só no agachamento
       const run = KNOWN_FAILING.has(`${ex}|${v.name}`) ? test.fails : test
       run(v.name, () => {
         const clip = makeClip(ex, v)
@@ -30,7 +30,8 @@ export function defineVariantTests(ex: ExerciseName) {
         if (v.unrack) expect(skipped[0]?.rotulo, 'primeira não contada').toBe('tirar da barra')
         if (v.rackEnd) expect(skipped[skipped.length - 1]?.rotulo, 'última não contada').toBe('pousar')
         if (v.steps) expect(skipped.filter(a => a.rotulo === 'ajuste').length, 'passos de saída').toBeGreaterThanOrEqual(1)
-        if (!v.unrack && !v.rackEnd && !v.steps) expect(skipped, 'sem falsos positivos').toHaveLength(0)
+        if (v.failed) expect(skipped.map(a => a.rotulo), 'repetição falhada').toEqual(['falhada'])
+        if (!v.unrack && !v.rackEnd && !v.steps && !v.failed) expect(skipped, 'sem falsos positivos').toHaveLength(0)
         m.reps.forEach((r, i) => {
           expect(Math.abs(r.mv - exp[i]!.vm) / exp[i]!.vm, `VM rep ${i + 1}`).toBeLessThan(0.05)
           expect(Math.abs(r.pv - exp[i]!.peak) / exp[i]!.peak, `pico rep ${i + 1}`).toBeLessThan(0.05)

@@ -288,6 +288,7 @@ O uso principal do histórico é **uma semana de testes por mês**: comparar, ao
 - Por atleta e exercício, a evolução entre semanas de testes: carga máxima conseguida, velocidade nessa repetição (VMP, ou pico nos olímpicos), velocidade a cargas de referência iguais entre meses e 1RM estimado.
 - A velocidade da repetição máxima de cada atleta (a velocidade mínima individual) fica guardada: com ela, o 1RM estimado nos meses seguintes passa a ser pessoal em vez de usar os valores de referência da literatura.
 - Tentativas falhadas contam como tentativas (mostram-se), mas não como carga máxima.
+- **As semanas de testes são de 1RM real** (subir a carga até à repetição máxima). O número principal é a carga do 1RM conseguido e a velocidade dessa repetição. As séries de aquecimento da subida de cargas dão de graça o perfil carga-velocidade dessa semana: o 1RM estimado a partir delas, comparado com o 1RM real, mostra quão fiável é a estimativa para cada atleta (decidido a 2026-12-17).
 - Até à fase 3 não há servidor: o treinador junta os dados importando no seu telemóvel as cópias de segurança (JSON) dos atletas.
 
 ## Requisitos para a versão 1.0.0
