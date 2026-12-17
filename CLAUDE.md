@@ -10,13 +10,13 @@ App web (PWA) que mede a velocidade, a força e a potência da barra em levantam
 
 ## Estado atual
 
-- Projeto criado (Vite + TS strict + Vitest + vite-plugin-pwa), stack confirmada pelo Tiago a 2026-12-17. Repo: `TiagoSampaio05/Veto` (privado); trabalho na branch `develop`, `main` só tem o esqueleto.
+- Projeto criado (Vite + TS strict + Vitest + vite-plugin-pwa), stack confirmada pelo Tiago a 2026-12-17. Repo: `TiagoSampaio05/Velo` (público); trabalho na branch `develop`, `main` só tem o esqueleto.
 - **Feito (lógica pura, 48 testes com respostas conhecidas, sem UI ainda):**
   - `src/analysis`: `signal`, `trajectory`, `lift` (VM, VMP, pico, F, P, perda), `dropTest`, `sprint`, `profiles` (reta carga-velocidade e 1RM).
   - `src/tracking`: `ncc`, `manager` (previsão, modelo original e atualizado, frames duvidosos, recuperação em área maior, confiança frame a frame), `disc` (deteção do disco com autocalibração).
   - `src/video/timebase` (fps por timestamps), `src/storage` (modelo, CSV, repositório IndexedDB, pedido de armazenamento persistente).
 - **Interface (fluxo Nova análise → Calibração → A analisar → Resultados) feita e testada no Chrome de secretária com um vídeo sintético** (`src/ui`, `src/video/source.ts`, `src/tracking/{worker,client,protocol}.ts`). O seguimento e a deteção do disco correm num Web Worker; o vídeo é lido frame a frame por seek. Início lista as análises guardadas; Guardar grava no IndexedDB. Sprint, Histórico e Definições são só marcadores ("em desenvolvimento").
-- **Falta:** testar no iPhone; ecrãs Histórico, Definições e Sprint (sprint adiado, ver `PLANO.md`); vista de frente; teste de queda na interface; deploy no Pages (ativar Settings › Pages › GitHub Actions; repo privado precisa de plano pago); ícones definitivos.
+- **Falta:** testar no iPhone; ecrãs Histórico e Definições; Sprint adiado até o ginásio estar validado (ver `PLANO.md`); vista de frente; teste de queda na interface; deploy no Pages (ativar Settings › Pages › GitHub Actions; o repo é público, por isso não precisa de plano pago); ícones definitivos.
 - Fase atual: entre a 0 e a 1 (ver `docs/PLANO.md`, secção Fases).
 
 ### Problemas e pendentes para o Tiago ver
@@ -66,9 +66,11 @@ App web (PWA) que mede a velocidade, a força e a potência da barra em levantam
 4. ~~**Deteção do disco**~~ (feita em `src/tracking/disc`, só testada com sintéticos) **Deteção do disco** (contorno circular, centro = ponta da barra) com autocalibração pelo diâmetro (45 cm por defeito). Não depender de autocolantes: não é viável colá-los em todos os discos.
 5. Seguir a ponta metálica da manga como alternativa quando o disco estiver tapado. Evitar logótipos, que rodam com o disco.
 6. Câmara lenta do iPhone: detetar ou perguntar o fator e validar com o teste de queda. O início e o fim de um vídeo em câmara lenta do iPhone estão a velocidade normal.
-7. Resto da fase 1: ecrãs do plano, histórico em IndexedDB, exportação CSV, sprint por cones, vista de frente.
+7. Resto da fase 1: ecrãs do plano, histórico em IndexedDB, exportação CSV e vista de frente. **Sprint por cones adiado** para depois de o ginásio (supino, agachamento, olímpicos) estar validado.
 
 ## Regras do domínio (não mudar sem atualizar o plano)
+
+- Decisões de 2026-12-17 (ver `docs/PLANO.md`): prioridade ao ginásio, sprint adiado; todos os discos do ginásio parecem ser de 45 cm (o valor por defeito da calibração serve); o clube tem células fotoelétricas, mas só no próximo mês, e são para o sprint, por isso a validação do ginásio faz-se por enquanto com o teste de queda e a fita métrica (encoder linear por confirmar).
 
 - Unidades SI. g = 9,81 m/s². y positivo para cima. Massa = massa total da barra (barra + discos), em kg.
 - Tempo real = tempo do ficheiro / fator de câmara lenta.
@@ -107,4 +109,4 @@ App web (PWA) que mede a velocidade, a força e a potência da barra em levantam
 - `npm run dev -- --host`: servidor de desenvolvimento acessível no iPhone (mesma Wi-Fi).
 - `npm run build`: typecheck + build + service worker (`dist/`).
 - `npm test`: Vitest (`tests/**/*.test.ts`). `npm run typecheck`: só o tsc.
-- Deploy (GitHub Pages): `BASE=/Veto/ npm run build`. A app instalada no iPhone funciona offline, sem o PC.
+- Deploy (GitHub Pages): `BASE=/Velo/ npm run build`. A app instalada no iPhone funciona offline, sem o PC.

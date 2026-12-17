@@ -30,7 +30,7 @@ jobs:
       - run: npm test
       - run: npm run build
         env:
-          BASE: /Veto/
+          BASE: /Velo/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
