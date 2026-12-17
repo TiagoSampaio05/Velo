@@ -13,6 +13,10 @@ export interface Flow {
   massKg: number
   /** Fator de câmara lenta: fps da gravação ÷ fps do ficheiro (1 = velocidade normal). */
   slow: number
+  /** fps a que a câmara gravou (0 = não foi câmara lenta), como o utilizador respondeu; serve à "Próxima série". */
+  recFps: number
+  /** true na "Próxima série": atleta, exercício, disco e câmara lenta vêm da série anterior. */
+  repeat: boolean
   fileName: string
   src: VideoSource | null
   /** Início e fim da série, em segundos do ficheiro. O seguimento começa em trimStart, onde está o alvo. */
@@ -42,7 +46,7 @@ const defaultExercise = (): ExerciseKey => {
 }
 
 const fresh = (): Flow => ({
-  athleteId: getPref('velo.athlete') ?? '', athleteName: '', exercise: defaultExercise(), massKg: 60, slow: 1,
+  athleteId: getPref('velo.athlete') ?? '', athleteName: '', exercise: defaultExercise(), massKg: 60, slow: 1, recFps: 0, repeat: false,
   fileName: '', src: null, trimStart: 0, trimEnd: 0, trimMode: 'none', target: null, discR: 0, discFlat: null,
   diameterCm: Number(getPref('velo.diameter')) || 45, mPerPx: 0,
   refPts: [], refDistM: Number(getPref('velo.refdist')) || 1, samples: [], stats: null,
@@ -54,6 +58,13 @@ export const flow: Flow = fresh()
 export function resetFlow() {
   flow.src?.dispose()
   Object.assign(flow, fresh())
+}
+
+/** Próxima série: mesmo atleta, exercício, diâmetro do disco e câmara lenta; só falta o vídeo e a carga. */
+export function nextSeries() {
+  const keep = { athleteId: flow.athleteId, athleteName: flow.athleteName, exercise: flow.exercise, slow: flow.slow, recFps: flow.recFps, diameterCm: flow.diameterCm, massKg: flow.massKg }
+  resetFlow()
+  Object.assign(flow, keep, { repeat: true })
 }
 
 let client: TrackingClient | null = null

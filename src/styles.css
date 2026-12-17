@@ -269,3 +269,8 @@ body.dark .field-error{color:#ffb4a8}
 /* "A verificar" */
 .check-banner ul{margin:4px 0 0;padding-left:18px;color:var(--muted);font-size:13px}
 .check-tag{font-style:normal;font-size:11px;padding:2px 8px;border-radius:20px;border:1px solid var(--danger);color:var(--danger);margin-left:6px;white-space:nowrap}
+
+/* Carga: botões de passo; próxima série */
+.load-steps{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.load-steps .btn{min-height:44px;padding:0 14px}
+.repeat-note{margin:0 0 14px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--accent) 10%,var(--panel));font-size:14px}

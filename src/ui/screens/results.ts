@@ -12,7 +12,7 @@ import { db } from '../db'
 import { el, esc, q } from '../dom'
 import { fmt } from '../format'
 import { showMetric, type MetricKey } from '../metricHelp'
-import { flow } from '../state'
+import { flow, nextSeries, resetFlow } from '../state'
 import { dropResults } from './dropResults'
 
 const msg = (title: string, text: string, back: string) => ({
@@ -45,7 +45,7 @@ export function results(): Screen {
 
   const root = el(`<section>
     <div class="page-head"><div id="titleBox"></div>
-      <div class="head-actions"><button class="btn secondary" id="again">Nova análise</button><button class="btn primary" id="save">Guardar análise</button></div></div>
+      <div class="head-actions"><button class="btn secondary" id="again">Nova análise</button><button class="btn secondary" id="nextSet">Próxima série</button><button class="btn primary" id="save">Guardar análise</button></div></div>
     <p class="field-error hidden" id="saveErr" role="alert"></p>
     <div id="body"></div>
   </section>`)
@@ -120,7 +120,8 @@ export function results(): Screen {
   }
   root.addEventListener('click', e => { act(e.target) })
   root.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && (e.target as HTMLElement).closest('[data-metric], svg [data-asc]') && act(e.target)) e.preventDefault() })
-  q(root, '#again').addEventListener('click', () => void navigate('new'))
+  q(root, '#again').addEventListener('click', () => { resetFlow(); void navigate('new') })
+  q(root, '#nextSet').addEventListener('click', () => { nextSeries(); void navigate('new') })
 
   const save = q<HTMLButtonElement>(root, '#save')
   save.addEventListener('click', async () => {
