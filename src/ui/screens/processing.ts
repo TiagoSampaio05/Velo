@@ -1,0 +1,118 @@
+import { navigate, type Screen } from '../app'
+import { el, q } from '../dom'
+import { FrameCanvas, type Pt } from '../frameCanvas'
+import { fmtSec, fmtTime } from '../format'
+import { flow, tracking } from '../state'
+import type { TrackSample } from '../../tracking/manager'
+
+export function processing(): Screen {
+  const src = flow.src
+  if (!src || !flow.target || !(flow.mPerPx > 0)) { void navigate('new'); return { el: el('<section></section>') } }
+  const target = flow.target
+
+  const root = el(`<section class="processing-wrap">
+    <div class="processing-video">
+      <div class="video-top"><span>Análise em curso</span><span class="tag success" id="tag">A seguir o alvo</span></div>
+      <div class="video-view" id="view"></div>
+      <div class="video-controls"><span class="timeline"><i id="bar"></i></span><span class="mono" id="now">00:00.00</span></div>
+    </div>
+    <div class="processing-info"><div class="velo-spinner" id="spin"><span>V.</span></div>
+      <p class="eyebrow">A processar no dispositivo</p><h1>A medir<br>o movimento<span class="accent">.</span></h1>
+      <p class="muted">A acompanhar a barra frame a frame. Mantém a aplicação aberta.</p>
+      <div class="progress-label"><b>Trajetória da barra</b><span id="pct">0%</span></div><div class="progress"><i id="prog" style="width:0%"></i></div>
+      <div class="process-steps"><span class="done">✓ Vídeo preparado</span><span class="done">✓ Alvo calibrado</span><span class="current" id="stTrack">● A detetar trajetória</span><span id="stCalc">○ A calcular métricas</span></div>
+      <div class="privacy"><span>▣</span> O vídeo permanece neste dispositivo.</div>
+      <div class="side-actions" style="margin-top:18px"><button class="btn secondary" id="cancel">Cancelar</button></div>
+    </div>
+    <div class="error-demo hidden" id="lost" role="alert"><span class="error-icon">!</span><div><b id="lostTitle"></b><p>Toca no disco para voltar a acompanhar a barra.</p></div><button class="btn secondary" id="finish">Usar o que já foi medido</button></div>
+  </section>`)
+
+  const fc = new FrameCanvas(src)
+  q(root, '#view').append(fc.el)
+  const tag = q(root, '#tag')
+  let dead = false
+  let waiting: ((p: Pt) => void) | null = null
+
+  const samples: TrackSample[] = []
+  const dt = 1 / src.fps
+  const t0 = flow.trimStart
+  const n = Math.max(1, Math.floor((flow.trimEnd - t0) / dt))
+
+  const add = (s: TrackSample) => { samples.push(s); fc.path.push({ x: s.x, y: s.y }); fc.target = { x: s.x, y: s.y } }
+  const paint = (k: number) => {
+    const p = Math.round((k / n) * 100)
+    q(root, '#pct').textContent = `${p}%`
+    q(root, '#prog').style.width = `${p}%`
+    q(root, '#bar').style.width = `${p}%`
+    q(root, '#now').textContent = fmtTime(k * dt)
+    fc.render()
+  }
+
+  const finish = () => {
+    flow.samples = samples
+    q(root, '#stTrack').textContent = '✓ Trajetória detetada'; q(root, '#stTrack').className = 'done'
+    q(root, '#stCalc').textContent = '● A calcular métricas'; q(root, '#stCalc').className = 'current'
+    void navigate('results')
+  }
+  q(root, '#finish').addEventListener('click', () => { if (waiting) { waiting = null; fc.pick(null) } ; stop = 'finish' })
+  q(root, '#cancel').addEventListener('click', () => { dead = true; void navigate('calibration') })
+
+  let stop: 'finish' | null = null
+
+  /** Pausa e espera que o utilizador toque no disco (ou escolha usar o que já há). */
+  const askHelp = (t: number): Promise<Pt | null> => {
+    tag.textContent = 'Alvo perdido'; tag.classList.remove('success')
+    q(root, '#lostTitle').textContent = `Perdi o alvo aos ${fmtSec(t - t0)}`
+    q(root, '#lost').classList.remove('hidden')
+    q(root, '#spin').style.animationPlayState = 'paused'
+    return new Promise(res => {
+      waiting = p => res(p)
+      fc.pick(p => { fc.pick(null); waiting = null; res(p) })
+      const poll = setInterval(() => { if (stop || dead) { clearInterval(poll); fc.pick(null); res(null) } }, 100)
+    }).finally(() => {
+      q(root, '#lost').classList.add('hidden'); q(root, '#spin').style.animationPlayState = 'running'
+      tag.textContent = 'A seguir o alvo'; tag.classList.add('success')
+    }) as Promise<Pt | null>
+  }
+
+  void (async () => {
+    try {
+      const tr = tracking()
+      await src.seek(t0)
+      fc.path = []
+      const started = await tr.start(src.gray(), target.x, target.y, t0)
+      if (!started) throw new Error('O alvo está demasiado perto da borda do vídeo. Volta à calibração e marca-o mais ao centro.')
+      add({ t: t0, x: target.x, y: target.y, conf: 1, state: 'good' })
+      paint(0)
+      for (let k = 1; k <= n && !dead && !stop; k++) {
+        const t = t0 + k * dt
+        await src.seek(t)
+        const frame = src.gray()
+        const r = await tr.step(frame, t)
+        if (dead) return
+        if (r.status === 'ok' || r.status === 'doubtful' || r.status === 'recovered') add(r.sample)
+        else if (r.status === 'help') {
+          fc.render()
+          const p = await askHelp(t)
+          if (!p || dead) break
+          await src.seek(t)
+          const f2 = src.gray()
+          if (!(await tr.resume(f2, p.x, p.y, t))) { q(root, '#lostTitle').textContent = 'Alvo demasiado perto da borda'; continue }
+          add({ t, x: p.x, y: p.y, conf: 1, state: 'recovered' })
+        }
+        paint(k)
+      }
+      if (!dead) finish()
+    } catch (e) {
+      if (dead) return
+      tag.textContent = 'Erro'; tag.classList.remove('success')
+      q(root, '#lostTitle').textContent = e instanceof Error ? e.message : String(e)
+      q(root, '#lost').classList.remove('hidden')
+      q(root, '#finish').textContent = samples.length > 8 ? 'Usar o que já foi medido' : 'Voltar à calibração'
+      q(root, '#finish').onclick = () => { if (samples.length > 8) finish(); else void navigate('calibration') }
+    }
+  })()
+
+  return { el: root, destroy: () => { dead = true; fc.pick(null) } }
+}
+

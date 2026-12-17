@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { detectDisc, scaleFromDisc } from '../../src/tracking/disc'
+import { detectDisc, findDisc, scaleFromDisc } from '../../src/tracking/disc'
 import type { GrayFrame } from '../../src/tracking/manager'
 import { rng } from './synth'
 
@@ -28,6 +28,13 @@ describe('detectDisc', () => {
     expect(Math.hypot(d.x - 230, d.y - 170)).toBeLessThan(1.5)
     expect(Math.abs(d.r / 75 - 1)).toBeLessThan(0.02)
     expect(d.coverage).toBeLessThan(0.85)
+  })
+  test('findDisc (duas passagens) dá o mesmo resultado, também com o disco tapado', () => {
+    const d = findDisc(plate(230.3, 170.6, 75), 40, 110)!
+    expect(Math.hypot(d.x - 230.3, d.y - 170.6)).toBeLessThan(1)
+    expect(Math.abs(d.r / 75 - 1)).toBeLessThan(0.01)
+    const o = findDisc(plate(230, 170, 75, [230, 320, 80, 175]), 40, 110)!
+    expect(Math.hypot(o.x - 230, o.y - 170)).toBeLessThan(2)
   })
   test('autocalibração: 150 px de diâmetro = 45 cm → 0,003 m/px', () => {
     expect(scaleFromDisc(75)).toBeCloseTo(0.003, 9)

@@ -1,0 +1,95 @@
+import type { VideoSource } from '../video/source'
+
+export interface Pt { x: number; y: number }
+
+/**
+ * Canvas que mostra o frame atual do vídeo com sobreposições (disco, alvo, trajetória) e uma lupa
+ * para escolher pontos com o dedo: carregar mostra a lupa, arrastar afina, largar confirma.
+ */
+export class FrameCanvas {
+  readonly el = document.createElement('canvas')
+  private cx = this.el.getContext('2d')!
+  disc: (Pt & { r: number }) | null = null
+  /** Marca o alvo (centro do modelo de seguimento). */
+  target: Pt | null = null
+  path: Pt[] = []
+  private loupe: Pt | null = null
+  private pickCb: ((p: Pt) => void) | null = null
+  /** Largura de linha em px de canvas, proporcional ao tamanho do vídeo. */
+  private get lw() { return Math.max(2, this.el.width / 300) }
+
+  private src: VideoSource
+
+  constructor(src: VideoSource) {
+    this.src = src
+    this.el.width = src.w
+    this.el.height = src.h
+    this.el.addEventListener('pointerdown', e => {
+      if (!this.pickCb) return
+      e.preventDefault()
+      this.el.setPointerCapture(e.pointerId)
+      this.loupe = this.pt(e)
+      this.render()
+    })
+    this.el.addEventListener('pointermove', e => { if (this.loupe) { this.loupe = this.pt(e); this.render() } })
+    this.el.addEventListener('pointerup', () => {
+      if (!this.loupe) return
+      const p = this.loupe
+      this.loupe = null
+      this.render()
+      this.pickCb?.(p)
+    })
+    this.el.addEventListener('pointercancel', () => { this.loupe = null; this.render() })
+  }
+
+  /** Liga ou desliga a escolha de um ponto por toque. */
+  pick(cb: ((p: Pt) => void) | null) {
+    this.pickCb = cb
+    this.el.parentElement?.classList.toggle('picking', cb !== null)
+  }
+
+  private pt(e: PointerEvent): Pt {
+    const b = this.el.getBoundingClientRect()
+    return { x: ((e.clientX - b.left) * this.el.width) / b.width, y: ((e.clientY - b.top) * this.el.height) / b.height }
+  }
+
+  render() {
+    const { cx, el, lw } = this
+    cx.drawImage(this.src.canvas, 0, 0)
+    if (this.path.length > 1) {
+      cx.strokeStyle = '#c5f36b'; cx.lineWidth = lw; cx.lineJoin = 'round'; cx.beginPath()
+      this.path.forEach((p, i) => (i ? cx.lineTo(p.x, p.y) : cx.moveTo(p.x, p.y)))
+      cx.stroke()
+    }
+    if (this.disc) {
+      const d = this.disc
+      cx.strokeStyle = '#c5f36b'; cx.lineWidth = lw * 1.5
+      cx.beginPath(); cx.arc(d.x, d.y, d.r, 0, 7); cx.stroke()
+      this.cross(d.x, d.y, Math.max(8, d.r * 0.15))
+    }
+    if (this.target) {
+      cx.fillStyle = '#c5f36b'; cx.strokeStyle = '#1e261e'; cx.lineWidth = lw
+      cx.beginPath(); cx.arc(this.target.x, this.target.y, lw * 3.5, 0, 7); cx.fill(); cx.stroke()
+    }
+    if (this.loupe) this.drawLoupe(this.loupe, el)
+  }
+
+  private cross(x: number, y: number, s: number) {
+    const { cx, lw } = this
+    cx.strokeStyle = '#c5f36b'; cx.lineWidth = lw
+    cx.beginPath(); cx.moveTo(x - s, y); cx.lineTo(x + s, y); cx.moveTo(x, y - s); cx.lineTo(x, y + s); cx.stroke()
+  }
+
+  private drawLoupe(p: Pt, el: HTMLCanvasElement) {
+    const { cx } = this
+    const r = Math.round(Math.min(el.width, el.height) * 0.2), z = 3
+    const lx = p.x < el.width / 2 ? el.width - r - 10 : r + 10, ly = r + 10
+    cx.save(); cx.beginPath(); cx.arc(lx, ly, r, 0, 7); cx.clip()
+    cx.imageSmoothingEnabled = false
+    cx.drawImage(this.src.canvas, p.x - r / z, p.y - r / z, (2 * r) / z, (2 * r) / z, lx - r, ly - r, 2 * r, 2 * r)
+    cx.restore()
+    cx.strokeStyle = '#fff'; cx.lineWidth = 3; cx.beginPath(); cx.arc(lx, ly, r, 0, 7); cx.stroke()
+    cx.strokeStyle = '#e01f26'; cx.lineWidth = 2; cx.beginPath()
+    cx.moveTo(lx - r * 0.35, ly); cx.lineTo(lx + r * 0.35, ly); cx.moveTo(lx, ly - r * 0.35); cx.lineTo(lx, ly + r * 0.35); cx.stroke()
+  }
+}

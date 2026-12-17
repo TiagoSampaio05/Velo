@@ -15,12 +15,20 @@ App web (PWA) que mede a velocidade, a força e a potência da barra em levantam
   - `src/analysis`: `signal`, `trajectory`, `lift` (VM, VMP, pico, F, P, perda), `dropTest`, `sprint`, `profiles` (reta carga-velocidade e 1RM).
   - `src/tracking`: `ncc`, `manager` (previsão, modelo original e atualizado, frames duvidosos, recuperação em área maior, confiança frame a frame), `disc` (deteção do disco com autocalibração).
   - `src/video/timebase` (fps por timestamps), `src/storage` (modelo, CSV, repositório IndexedDB, pedido de armazenamento persistente).
-- **Falta:** ecrãs (`src/ui`), ligar o vídeo ao `Tracker` num Web Worker, histórico na interface, sprint por cones (UI), vista de frente, deploy no Pages (ativar Settings › Pages › GitHub Actions; repo privado precisa de plano pago), ícones definitivos.
+- **Interface (fluxo Nova análise → Calibração → A analisar → Resultados) feita e testada no Chrome de secretária com um vídeo sintético** (`src/ui`, `src/video/source.ts`, `src/tracking/{worker,client,protocol}.ts`). O seguimento e a deteção do disco correm num Web Worker; o vídeo é lido frame a frame por seek. Início lista as análises guardadas; Guardar grava no IndexedDB. Sprint, Histórico e Definições são só marcadores ("em desenvolvimento").
+- **Falta:** testar no iPhone; ecrãs Histórico, Definições e Sprint (sprint adiado, ver `PLANO.md`); vista de frente; teste de queda na interface; deploy no Pages (ativar Settings › Pages › GitHub Actions; repo privado precisa de plano pago); ícones definitivos.
 - Fase atual: entre a 0 e a 1 (ver `docs/PLANO.md`, secção Fases).
 
 ### Problemas e pendentes para o Tiago ver
 
-- **Nada disto foi validado com vídeo real.** Os limiares do `Tracker` (0,45 aceitar, 0,25 duvidoso, 0,6 recuperar) vêm da demo ou foram escolhidos sobre frames sintéticos. Precisam de vídeos reais (supino e agachamento no iPhone, 60 fps) antes de se dizer que o seguimento é fiável.
+- **Nada disto foi validado com vídeo real do iPhone.** Os limiares do `Tracker` (0,45 aceitar, 0,25 duvidoso, 0,6 recuperar) vêm da demo ou foram escolhidos sobre frames sintéticos. Precisam de vídeos reais (supino e agachamento no iPhone, 60 fps) antes de se dizer que o seguimento é fiável.
+- **Layout de telemóvel (390 px) não foi visto**: o Chrome de teste não deixou mudar a viewport. Rever no iPhone: vídeo a 55% da altura, controlos, recorte com as pegas, tabela de resultados com scroll horizontal.
+- **Pipeline completo com o vídeo sintético (`reference/gen_squat_video.py`, 60 fps):** picos 0,82 e 0,68 m/s (certo: 0,827 e 0,683); **VM 0,50 e 0,42 m/s (certo: 0,526 e 0,435, ~5% abaixo)**, igual à demo. Nos testes só com a trajetória ideal a VM dá 0,518 e 0,435, por isso o défice vem do ruído do seguimento e da escala (ver a seguir) a alargar a janela da subida. Por corrigir.
+- **Escala pelo disco com ~1,3% de erro** (152 px medidos para 150 reais), o que contamina todas as velocidades. Afinar o ajuste de círculo ou deixar corrigir o diâmetro à mão; validar com o teste de queda.
+- **Deteção do disco:** foi preciso trocar o limiar de contorno (percentil) e escolher o círculo concêntrico maior, senão apanhava o miolo. Só testada com discos sintéticos.
+- **Seguimento a ~1 s por vídeo de 5 s no Mac** (seek frame a frame + worker). No iPhone pode ser bem mais lento: medir.
+- **Tempo dos frames é nominal (k/fps)**; vídeos de fps variável do iPhone podem dar tempos errados. Rever com vídeo real.
+- O Vite recarrega a página a cada edição e perde o estado do fluxo: normal em desenvolvimento.
 - **Câmara lenta do iPhone (prioridade 6) por fazer:** só existe `fpsFromTimestamps`; o fator tem de ser perguntado ao utilizador ou validado com o teste de queda. O início e o fim do vídeo estão a velocidade normal, o que precisa de um vídeo real para se perceber.
 - **`detectDisc` demora ~0,6 s num frame de 720×540 no Mac** (corre uma vez, na calibração). No iPhone vai ser mais lento: medir, e se preciso reduzir o frame para metade ou correr no worker.
 - **Disco só testado com discos sintéticos** (cinzento escuro com anel). Discos reais têm logótipos, reflexos e cores diferentes; pode ser preciso afinar o limiar de contorno.

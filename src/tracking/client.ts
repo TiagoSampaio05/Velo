@@ -1,0 +1,48 @@
+import type { Disc } from './disc'
+import type { GrayFrame, StepResult } from './manager'
+import type { Req, Res, ValueMap } from './protocol'
+
+type Body<T extends Req['type']> = Omit<Extract<Req, { type: T }>, 'id'>
+
+/** Fala com o worker de seguimento. O buffer do frame é transferido (o frame deixa de ser usável aqui). */
+export class TrackingClient {
+  private worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
+  private n = 0
+  private pending = new Map<number, { ok: (v: unknown) => void; ko: (e: Error) => void }>()
+
+  constructor() {
+    this.worker.onmessage = (e: MessageEvent<Res>) => {
+      const p = this.pending.get(e.data.id)
+      if (!p) return
+      this.pending.delete(e.data.id)
+      if ('error' in e.data) p.ko(new Error(e.data.error))
+      else p.ok(e.data.value)
+    }
+    this.worker.onerror = e => {
+      for (const p of this.pending.values()) p.ko(new Error(e.message || 'Erro no worker de seguimento'))
+      this.pending.clear()
+    }
+  }
+
+  private call<T extends Req['type']>(body: Body<T> & { type: T }): Promise<ValueMap[T]> {
+    const id = ++this.n
+    return new Promise((ok, ko) => {
+      this.pending.set(id, { ok: ok as (v: unknown) => void, ko })
+      this.worker.postMessage({ ...body, id }, [body.frame.g.buffer])
+    })
+  }
+
+  findDisc(frame: GrayFrame, rMin: number, rMax: number): Promise<Disc | null> {
+    return this.call<'findDisc'>({ type: 'findDisc', frame, rMin, rMax })
+  }
+  start(frame: GrayFrame, x: number, y: number, t: number): Promise<boolean> {
+    return this.call<'start'>({ type: 'start', frame, x, y, t })
+  }
+  step(frame: GrayFrame, t: number): Promise<StepResult> {
+    return this.call<'step'>({ type: 'step', frame, t })
+  }
+  resume(frame: GrayFrame, x: number, y: number, t: number): Promise<boolean> {
+    return this.call<'resume'>({ type: 'resume', frame, x, y, t })
+  }
+  dispose() { this.worker.terminate(); this.pending.clear() }
+}

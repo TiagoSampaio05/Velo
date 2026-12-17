@@ -7,6 +7,8 @@ export default defineConfig({
   plugins: [
     VitePWA({
       registerType: 'autoUpdate',
+      // por defeito o Workbox não guarda fontes: sem isto a app ficaria sem letra offline
+      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest}'] },
       includeAssets: ['favicon.svg', 'icon-192.png'],
       manifest: {
         name: 'Velo',

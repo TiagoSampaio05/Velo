@@ -1,0 +1,76 @@
+import type { LiftResult } from '../analysis/lift'
+import { fmt } from './format'
+
+/** Escolhe um passo "redondo" (1, 2, 2,5, 5 × 10ⁿ) para cerca de n divisões em span. */
+export function niceStep(span: number, n = 4): number {
+  const raw = span / n
+  const p = 10 ** Math.floor(Math.log10(raw))
+  const f = raw / p
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p
+}
+
+/** Redesenha `draw(w, h)` no contentor sempre que a largura muda (gráficos em px reais, sem distorção). */
+export function responsive(box: HTMLElement, h: number, draw: (w: number, h: number) => string): void {
+  const paint = () => { const w = box.clientWidth; if (w > 0) box.innerHTML = draw(w, h) }
+  paint()
+  new ResizeObserver(paint).observe(box)
+}
+
+const AX = 'fill="var(--muted)" font-family="DM Mono,ui-monospace,monospace" font-size="12"'
+
+/** Velocidade vertical ao longo do tempo; subidas sombreadas e pico de cada repetição assinalado. */
+export function velocityChart(r: LiftResult, w: number, h: number): string {
+  const L = 46, B = 28, T = 8, R = 10
+  const pw = w - L - R, ph = h - T - B
+  const tMax = r.t[r.t.length - 1] || 1
+  const vAbs = Math.max(0.5, ...r.v.map(Math.abs))
+  const step = niceStep(vAbs * 2, 4)
+  const top = Math.ceil(vAbs / step) * step
+  const X = (t: number) => L + (t / tMax) * pw
+  const Y = (v: number) => T + ((top - v) / (2 * top)) * ph
+  let s = `<svg width="${w}" height="${h}" role="img" aria-label="Velocidade vertical da barra ao longo do tempo, com as subidas assinaladas">`
+  for (let v = -top; v <= top + 1e-9; v += step)
+    s += `<line x1="${L}" x2="${w - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end" ${AX}>${fmt(v, 1)}</text>`
+  for (const p of r.reps) s += `<rect x="${X(r.t[p.s]!)}" y="${T}" width="${Math.max(2, X(r.t[p.e]!) - X(r.t[p.s]!))}" height="${ph}" fill="var(--accent)" opacity=".18"/>`
+  s += `<line x1="${L}" x2="${w - R}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--ink)" stroke-opacity=".6"/>`
+  const stride = Math.max(1, Math.floor(r.v.length / pw))
+  let d = ''
+  for (let i = 0; i < r.v.length; i += stride) d += `${d ? 'L' : 'M'}${X(r.t[i]!).toFixed(1)} ${Y(r.v[i]!).toFixed(1)}`
+  s += `<path d="${d}" fill="none" stroke="var(--chart-line)" stroke-width="2.5" stroke-linejoin="round"/>`
+  for (const p of r.reps) s += `<circle cx="${X(r.t[p.pk]!)}" cy="${Y(r.v[p.pk]!)}" r="5" fill="var(--accent-strong)" stroke="var(--panel)" stroke-width="2"/>`
+  const xs = niceStep(tMax, 5)
+  for (let t = 0; t <= tMax + 1e-9; t += xs) s += `<text x="${X(t)}" y="${h - 6}" text-anchor="${t === 0 ? 'start' : 'middle'}" ${AX}>${fmt(t, xs < 1 ? 1 : 0)} s</text>`
+  return s + '</svg>'
+}
+
+/** Trajetória da barra em cm, com a mesma escala nos dois eixos. A melhor repetição a cheio, as outras ao fundo. */
+export function pathChart(r: LiftResult, best: number, w: number, h: number): string {
+  const L = 46, B = 8, T = 8, R = 10
+  const pw = w - L - R, ph = h - T - B
+  const cm = (a: number) => a * 100
+  const paths = r.reps.map(p => {
+    const pts: Array<[number, number]> = []
+    for (let i = p.s; i <= p.e; i++) pts.push([cm(r.x[i]! - r.x[p.s]!), cm(r.y[i]! - r.y[p.s]!)])
+    return pts
+  })
+  const all = paths.flat()
+  if (!all.length) return ''
+  const xmin = Math.min(...all.map(p => p[0])), xmax = Math.max(...all.map(p => p[0]))
+  const ymax = Math.max(...all.map(p => p[1])), ymin = Math.min(0, ...all.map(p => p[1]))
+  const spanY = Math.max(10, ymax - ymin), spanX = Math.max(10, xmax - xmin)
+  const k = Math.min(pw / spanX, ph / spanY)
+  const x0 = L + pw / 2 - ((xmin + xmax) / 2) * k
+  const X = (x: number) => x0 + x * k
+  const Y = (y: number) => T + ph - (y - ymin) * k
+  let s = `<svg width="${w}" height="${h}" role="img" aria-label="Trajetória da barra em centímetros, com a mesma escala na vertical e na horizontal">`
+  const step = niceStep(spanY, 4)
+  for (let v = Math.ceil(ymin / step) * step; v <= ymax + 1e-9; v += step)
+    s += `<line x1="${L}" x2="${w - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end" ${AX}>${fmt(v, 0)}</text>`
+  const line = (pts: Array<[number, number]>, sw: number, o: number) =>
+    `<path d="${pts.map((p, i) => `${i ? 'L' : 'M'}${X(p[0]).toFixed(1)} ${Y(p[1]).toFixed(1)}`).join('')}" fill="none" stroke="var(--chart-line)" stroke-width="${sw}" stroke-opacity="${o}" stroke-linecap="round" stroke-linejoin="round"/>`
+  paths.forEach((p, i) => { if (i !== best) s += line(p, 2, 0.35) })
+  const b = paths[best]!
+  s += line(b, 3.5, 1)
+  s += `<circle cx="${X(b[0]![0])}" cy="${Y(b[0]![1])}" r="5" fill="var(--accent-strong)"/><circle cx="${X(b[b.length - 1]![0])}" cy="${Y(b[b.length - 1]![1])}" r="5" fill="var(--accent-strong)"/>`
+  return s + '</svg>'
+}
