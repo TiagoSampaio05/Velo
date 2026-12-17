@@ -28,7 +28,7 @@ export interface Flow {
   refDistM: number
   samples: TrackSample[]
   /** Tempos da última análise (ms), para saber onde o tempo vai: ler o frame (seek), converter a cinzento e seguir. */
-  stats: { frames: number; totalMs: number; seekMs: number; grayMs: number; trackMs: number } | null
+  stats: { frames: number; videoS: number; totalMs: number; seekMs: number; grayMs: number; trackMs: number } | null
 }
 
 /** Exercício por defeito da Nova análise (Definições); supino se não houver ou for inválido. */

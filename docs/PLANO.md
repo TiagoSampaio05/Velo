@@ -19,6 +19,8 @@ A app mede a velocidade, a força e a potência da barra, e a velocidade no spri
 | Discos | Todos os discos do ginásio parecem ser de 45 cm |
 | Referência | O clube tem células fotoelétricas, mas só disponíveis no próximo mês |
 | Marcador | Sem autocolante obrigatório: detetar o disco inteiro, com a ponta da barra como alternativa (ver "Resultados dos primeiros testes") |
+| Início e fim de cada subida (VM) | Fica o limiar de 0,01 m/s (decidido a 2026-12-17). O cruzamento por zero piora a VM em 4% a 10%. Uma fronteira relativa ao pico (~3%) só se decide com vídeos do ginásio ou um encoder |
+| Seguimento em frame reduzido | Não entra (2026-12-17): mudou o pico em 1% a 8% no vídeo real, ver "Seguimento em frame reduzido" |
 
 ## Utilizadores e plataforma
 
@@ -227,6 +229,25 @@ Repetida a experiência com o banco sintético (16 casos, 2 subidas cada) e o v�
 - **O cruzamento por zero piora, com ou sem interpolação** (o mesmo que já se tinha medido). A causa: o filtro de 6 Hz espalha a velocidade ~0,03 s para cada lado, e o início de uma subida em cosseno é muito lento (v ≈ 0 durante uns frames). O zero do sinal filtrado cai a meio da pausa, antes do início real: a duração sai 0,95 → 1,06 s (+11%) e a VM desce na mesma proporção. Com a trajetória ideal e sem ruído acontece o mesmo; não é ruído do seguimento.
 - Nenhuma das duas variantes pedidas entrou no código. A VM continua `deslocamento ÷ tempo` com o limiar de 0,01 m/s (−4% a 0% no banco sintético).
 - A opção C (fronteira a uma fração do pico) fica centrada em 0 com uma fração de ~3%: C2 dá −1% a −3% e C5 +1% a +2,5% (sinal trocado), mas só se mediu no sintético e num vídeo real sem verdade de terreno. Fica por decidir se compensa trocar um limiar absoluto por um relativo ao pico antes de haver vídeos de ginásio com encoder.
+
+### Seguimento em frame reduzido (2026-12-17)
+
+Ideia: seguir o disco num frame reduzido (~130 px de diâmetro) e converter as coordenadas de volta ao tamanho real, sem mudar a escala dos resultados. Critério: só fica se VM, pico e deslocamento mudarem menos de 1%. **Não passou e não entrou na app.** O código da experiência está em `tests/synthetic/scaledTracker.ts` (`VELO_EXPERIMENTS=1 npx vitest run tests/synthetic/scaleCompare`).
+
+- **Banco sintético** (disco de 150 px, fator 0,87 → 130 px): mudança máxima de 0,16% em VM, pico e deslocamento (passa), mas o seguimento fica **mais lento** (614 contra 537 ms por segundo de vídeo): reduzir o frame custa quase o que poupa. A 0,5× (75 px) o seguimento fica 58% mais rápido (228 ms/s), mas os discos com logótipo mudam a VM em 3% a 8% e o pico em 0,7% a 2,5%.
+- **Vídeo real da barra falsa** (disco de 175 px, 333 frames, Mac): tempo de seguimento e mudança do pico, por fator:
+
+| Fator (diâmetro) | ms de seguimento por s de vídeo | VM rep. 1 / 2 | Pico rep. 1 / 2 | Deslocamento rep. 1 / 2 |
+| --- | --- | --- | --- | --- |
+| 1 (175 px) | 783 | referência | referência | referência |
+| 0,9 (158 px) | 862 | +0,1% / +0,4% | −6,0% / +0,5% | +0,1% / +0,4% |
+| 0,857 (150 px) | 770 | +0,3% / +0,5% | −7,2% / +1,7% | +0,3% / +0,5% |
+| 0,8 (140 px) | 675 | +0,3% / −0,1% | +0,9% / −1,7% | +0,3% / −0,1% |
+| 0,74 (130 px) | 575 | +0,5% / +1,9% | −0,1% / +5,8% | +0,5% / 0,0% |
+| 0,6 (105 px) | 387 | +0,7% / +2,0% | −8,2% / +1,1% | +0,7% / +0,1% |
+
+- VM e deslocamento mexem menos de 1% na maior parte dos fatores, mas **o pico muda 1% a 8%, sem relação com o fator**: perturbações de décimas de píxel no seguimento chegam para o mexer. Isto diz algo sobre o pico em vídeo real: é sensível ao ruído do seguimento, mais do que a VM (no banco sintético, sem esse ruído, o pico era certo). Fica por medir quanto varia o pico entre duas análises do mesmo vídeo com ruído de seguimento diferente.
+- A 60 fps e discos de ~150 px o seguimento (13 ms por frame no Mac) já não é o passo mais lento: ler o vídeo (~29 ms) é. Reduzir o frame só ajuda se no iPhone o seguimento passar a ser o gargalo; os Resultados mostram agora o tempo por segundo de vídeo e onde vai, para o saber.
 
 **Ainda por testar:** o agachamento e os olímpicos reais, o sprint, o seguimento sem autocolante e a comparação com um encoder ou células fotoelétricas.
 

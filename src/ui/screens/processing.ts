@@ -53,6 +53,7 @@ export function processing(): Screen {
 
   const finish = () => {
     stats.totalMs = performance.now() - runStart
+    stats.videoS = stats.frames * dt
     flow.stats = { ...stats }
     flow.samples = samples
     q(root, '#stTrack').textContent = '✓ Trajetória detetada'; q(root, '#stTrack').className = 'done'
@@ -80,7 +81,7 @@ export function processing(): Screen {
     }) as Promise<Pt | null>
   }
 
-  const stats = { frames: 0, totalMs: 0, seekMs: 0, grayMs: 0, trackMs: 0 }
+  const stats = { frames: 0, videoS: 0, totalMs: 0, seekMs: 0, grayMs: 0, trackMs: 0 }
   const timed = async <T>(k: 'seekMs' | 'grayMs' | 'trackMs', f: () => T | Promise<T>): Promise<T> => {
     const t = performance.now()
     try { return await f() } finally { stats[k] += performance.now() - t }

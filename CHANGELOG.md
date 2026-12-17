@@ -9,7 +9,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e 
 - **Definições:** atletas (acrescentar, renomear, apagar com confirmação e o número de análises que leva), exercício e diâmetro do disco por defeito, estado do armazenamento persistente.
 - **Cópia de segurança:** guardar e restaurar um ficheiro JSON com atletas, análises e testes de queda (valida o ficheiro, mostra o que acrescenta e substitui, nunca apaga).
 - **Corte automático** do início e do fim da série na calibração (movimento à volta do disco, 0,5 s de margem).
-- Os Resultados mostram quanto demorou a análise e onde foi o tempo.
+- Os Resultados mostram quanto demorou a análise, por segundo de vídeo, e onde foi o tempo.
 - **Testes de robustez:** banco de vídeos sintéticos difíceis (8 variantes em agachamento e supino) e testes ponta a ponta com Playwright, por localhost e por http num IP da rede (contexto não seguro), com job `e2e` no CI.
 - **Histórico:** análises guardadas agrupadas por atleta e exercício (filtros por atleta e exercício; testes de queda quando não há filtro), cartões com nº de análises, melhor velocidade e carga máxima, e o gráfico carga–velocidade (melhor VMP por carga, ou pico nos olímpicos) com reta de mínimos quadrados, R² e contagem de inversões. O R² só aparece com 3 cargas diferentes. **Copiar CSV** copia as análises filtradas (se a área de transferência não estiver disponível, mostra o texto para copiar à mão).
 - **Guia de filmagem** em 4 ecrãs curtos, mostrado na primeira utilização e que se pode rever em "Mais". O texto está em `docs/guia/*.md` (a mesma fonte servirá ao README da 1.0.0).
