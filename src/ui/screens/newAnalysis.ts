@@ -88,6 +88,7 @@ export async function newAnalysis(): Promise<Screen> {
       flow.fileName = f.name
       flow.trimStart = 0
       flow.trimEnd = src.duration
+      flow.trimMode = 'none'
       flow.target = null
       flow.refPts = []
       q(root, '#uptitle').textContent = f.name

@@ -74,6 +74,25 @@ A força calculada assim é a que o atleta aplica na barra, não a força no ch�
 v(t) = v_max · (1 − e^(−t/τ))
 ```
 
+### Subidas que não são repetições (supino e agachamento; decidido a 2026-12-17)
+
+Tirar a barra dos suportes, os passos de saída do agachamento, os ajustes e pousar a barra no fim também são subidas. Regras (`src/analysis/validity.ts`, só para supino e agachamento):
+
+1. **Candidatas:** subidas de pelo menos 3 cm (as repetições continuam a exigir o mínimo do exercício: 12 cm agachamento, 8 cm supino). A junção de subidas separadas por menos de 0,2 s continua a usar o mínimo do exercício.
+2. **Descida antes:** a descida entre o fim da subida anterior (ou o início) e o início desta tem de ser pelo menos 60% da subida.
+3. **Vertical:** o deslocamento horizontal (máx − mín de x durante a subida) é no máximo 50% do vertical.
+4. **Amplitude:** pelo menos 50% da mediana das subidas que cumprem as regras 2 e 3 (e o mínimo do exercício).
+
+As que falham ficam marcadas com o motivo e um rótulo ("tirar da barra" = a primeira, antes de todas as contadas; "pousar" = a última, depois de todas; "ajuste" = as outras). Não entram na VM, no melhor valor, na perda de velocidade, no histórico nem no CSV. O utilizador pode incluir ou excluir qualquer subida nos Resultados; a escolha guarda-se com a análise (`Series.naoContadas`; as contadas ficam em `reps`).
+
+- **Limiares são palpites**, a afinar com vídeos reais de ginásio (supino com os suportes, agachamento com saída). Validado **só com vídeos sintéticos** (variantes de tirar e pousar com subidas de 5 e 15 cm, passos de saída) e testes de resposta conhecida; nenhum vídeo real com estes movimentos.
+- **Olímpicos fora:** no arranque, na metida e no arremesso a barra sai do chão e a primeira subida não tem descida antes; as regras não se aplicam sem testar com vídeos desses exercícios.
+- Com a série sem nenhuma repetição que cumpra as regras (ex.: vídeo cortado a meio), nada conta e o utilizador pode incluir à mão.
+
+### Corte automático por defeito
+
+Depois de o disco ser confirmado, o corte automático corre sozinho uma vez (se o utilizador ainda não cortou) e mostra "Proposto automaticamente" nas pegas. Mexer nas pegas, "Início aqui", "Fim aqui" ou "Usar o vídeo inteiro" fixa o corte: nunca mais muda sozinho (o botão "Corte automático" volta a propor, por pedido).
+
 ## Protocolo de filmagem
 
 A regra que não tem exceções é o telemóvel estar completamente parado: num tripé ou encostado a algo firme, nunca na mão. Qualquer movimento da câmara aparece nos resultados como velocidade da barra.
@@ -260,6 +279,16 @@ Ideia: seguir o disco num frame reduzido (~130 px de diâmetro) e converter as c
 | 2 · Uso real no ginásio | Algumas semanas com o grupo; afinar algoritmos | Os atletas usam sozinhos e os números são estáveis |
 | 3 · Versão partilhada | Contas, histórico sincronizado, perfil carga-velocidade, 1RM, perfil força-velocidade no sprint | Só se fizer falta |
 | 4 · Opcional: app nativa | Tempo real e acesso direto à câmara lenta | – |
+
+## Como o histórico vai ser usado (decidido a 2026-12-17)
+
+O uso principal do histórico é **uma semana de testes por mês**: comparar, ao longo do ciclo, a repetição com a carga máxima de cada atleta em cada exercício. O dia a dia (séries de treino) é secundário.
+
+- Cada análise pode ser marcada como **teste** e pertence a uma **semana de testes** (por exemplo "Testes · janeiro 2027").
+- Por atleta e exercício, a evolução entre semanas de testes: carga máxima conseguida, velocidade nessa repetição (VMP, ou pico nos olímpicos), velocidade a cargas de referência iguais entre meses e 1RM estimado.
+- A velocidade da repetição máxima de cada atleta (a velocidade mínima individual) fica guardada: com ela, o 1RM estimado nos meses seguintes passa a ser pessoal em vez de usar os valores de referência da literatura.
+- Tentativas falhadas contam como tentativas (mostram-se), mas não como carga máxima.
+- Até à fase 3 não há servidor: o treinador junta os dados importando no seu telemóvel as cópias de segurança (JSON) dos atletas.
 
 ## Requisitos para a versão 1.0.0
 

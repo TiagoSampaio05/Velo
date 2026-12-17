@@ -254,3 +254,14 @@ body.dark .field-error{color:#ffb4a8}
 .athlete-row>div{flex:1;min-width:0}.athlete-row b{display:block;overflow:hidden;text-overflow:ellipsis}.athlete-row small{color:var(--muted)}
 .athlete-row .text-btn{min-height:44px;padding:0 10px}.danger-text{color:#a8392b}
 .inline-add{display:flex;gap:10px;margin-top:14px}.inline-add .text-input{flex:1;min-width:0}
+
+/* Subidas contadas e não contadas (Resultados) */
+.asc-list{display:grid}
+.asc-row{display:grid;grid-template-columns:34px 130px 1fr auto;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.asc-row.off{color:var(--muted)}
+.asc-row.off b{font-weight:500}
+.asc-why{font-size:13px;color:var(--muted)}
+.asc-row .text-btn{min-height:44px;padding:0 10px}
+.legend-off i{background:var(--muted)!important}
+.rep-legend{display:flex;flex-wrap:wrap;gap:6px 18px}
+@media(max-width:760px){.asc-row{grid-template-columns:30px 1fr auto}.asc-why{grid-column:2/3;grid-row:2}.asc-row .text-btn{grid-row:1/3;grid-column:3}}

@@ -18,6 +18,8 @@ export interface Flow {
   /** Início e fim da série, em segundos do ficheiro. O seguimento começa em trimStart, onde está o alvo. */
   trimStart: number
   trimEnd: number
+  /** Como o corte foi decidido: 'none' = ainda não, 'auto' = proposto automaticamente, 'tried' = o automático não achou movimento, 'manual' = o utilizador mexeu (nunca se muda sozinho). */
+  trimMode: 'none' | 'auto' | 'tried' | 'manual'
   target: { x: number; y: number } | null
   /** Raio do disco em px de trabalho e diâmetro real em cm. */
   discR: number
@@ -39,7 +41,7 @@ const defaultExercise = (): ExerciseKey => {
 
 const fresh = (): Flow => ({
   athleteId: getPref('velo.athlete') ?? '', athleteName: '', exercise: defaultExercise(), massKg: 60, slow: 1,
-  fileName: '', src: null, trimStart: 0, trimEnd: 0, target: null, discR: 0,
+  fileName: '', src: null, trimStart: 0, trimEnd: 0, trimMode: 'none', target: null, discR: 0,
   diameterCm: Number(getPref('velo.diameter')) || 45, mPerPx: 0,
   refPts: [], refDistM: Number(getPref('velo.refdist')) || 1, samples: [], stats: null,
 })

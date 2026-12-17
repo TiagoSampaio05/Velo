@@ -6,6 +6,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e 
 ## [Por lançar]
 
 ### Adicionado
+- **Tirar, pousar e ajustar a barra não contam como repetições** (supino e agachamento): uma subida só conta com uma descida mesmo antes (≥ 60%), sobretudo vertical e com amplitude ≥ 50% da mediana. As outras ficam a cinzento nos gráficos, com o motivo e o rótulo ("tirar da barra", "pousar", "ajuste"); tocar numa subida (gráfico ou lista) inclui ou exclui, as métricas e a perda de velocidade recalculam e a escolha guarda-se com a análise. Só testado com vídeos sintéticos; os olímpicos não mudam.
+- **Corte automático por defeito** ("Proposto automaticamente"), com o botão "Usar o vídeo inteiro"; se mexeres no corte, nunca mais muda sozinho.
 - **Definições:** atletas (acrescentar, renomear, apagar com confirmação e o número de análises que leva), exercício e diâmetro do disco por defeito, estado do armazenamento persistente.
 - **Cópia de segurança:** guardar e restaurar um ficheiro JSON com atletas, análises e testes de queda (valida o ficheiro, mostra o que acrescenta e substitui, nunca apaga).
 - **Corte automático** do início e do fim da série na calibração (movimento à volta do disco, 0,5 s de margem).

@@ -19,7 +19,10 @@ export interface Series {
   metrosPorPixel: number
   versaoAlgoritmo: number
   trajetoria: RawTrajectory
+  /** Repetições contadas. */
   reps: Rep[]
+  /** Subidas detetadas que não contam (tirar e pousar a barra, ajustes, ou excluídas pelo utilizador), com o motivo. */
+  naoContadas?: Rep[]
 }
 
 export interface SprintRecord {

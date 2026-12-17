@@ -11,10 +11,8 @@ test('corte automático propõe início e fim à volta do movimento', async ({ p
   await page.fill('#load', '100')
   await page.setInputFiles('#file', process.env.VELO_E2E_VIDEO_PAD!)
   await page.click('#next')
-  await expect(page.locator('#ok')).toBeEnabled({ timeout: 90_000 })
-  await expect(page.locator('#trimLabel')).toContainText('00:00.00')
-
-  await page.click('#autoTrim')
+  // sem tocar em nada: o corte automático corre sozinho depois de o disco ser detetado e fica assinalado
+  await expect(page.locator('#trimTag')).toBeVisible({ timeout: 180_000 })
   // o movimento vai de 3,5 s (3 s de lead + 0,5 s parado do próprio clip) a 7,94 s; com 0,5 s de margem: ~3,0 a ~8,44
   await expect(page.locator('#autoTrim')).toHaveText('Corte automático', { timeout: 120_000 })
   const label = (await page.locator('#trimLabel').textContent())!
@@ -26,6 +24,16 @@ test('corte automático propõe início e fim à volta do movimento', async ({ p
   expect(b, 'fim').toBeLessThan(8.7)
 
   await expect(page.locator('#ok')).toBeEnabled({ timeout: 60_000 }) // o disco foi procurado outra vez no novo início
+
+  // mexer no corte à mão tira a etiqueta e o corte nunca mais muda sozinho; "Usar o vídeo inteiro" também
+  await page.click('#useAll')
+  await expect(page.locator('#trimTag')).toBeHidden()
+  await expect(page.locator('#trimLabel')).toContainText('00:00.00')
+  await page.waitForTimeout(1500)
+  await expect(page.locator('#trimLabel')).toContainText('00:00.00')
+  await page.click('#autoTrim') // o botão volta a propor, por pedido
+  await expect(page.locator('#trimTag')).toBeVisible({ timeout: 180_000 })
+  await expect(page.locator('#ok')).toBeEnabled({ timeout: 60_000 })
   await page.click('#ok')
   await expect(page.locator('.metric-grid')).toBeVisible({ timeout: 200_000 })
   const rows = page.locator('.rep-row:not(.rep-head)')
