@@ -36,3 +36,18 @@ export function openModal(content: HTMLElement, label: string, onClose?: () => v
   ;(box.querySelector<HTMLElement>('[data-autofocus]') ?? box.querySelector<HTMLElement>(FOCUSABLE) ?? box).focus()
   return close
 }
+
+/** Pergunta de sim/não numa janela modal. Resolve true só se o utilizador confirmar (Esc ou fora = não). */
+export function confirmDialog(title: string, bodyHtml: string, confirmLabel: string, danger = false): Promise<boolean> {
+  return new Promise(res => {
+    const c = el(`<div class="modal-body"><h2></h2><div class="confirm-text">${bodyHtml}</div>
+      <div class="guide-actions"><button class="btn secondary" data-no>Cancelar</button><button class="btn ${danger ? 'danger' : 'primary'}" data-yes></button></div></div>`)
+    c.querySelector('h2')!.textContent = title
+    c.querySelector('[data-yes]')!.textContent = confirmLabel
+    let answer = false
+    const close = openModal(c, title, () => res(answer))
+    c.querySelector('[data-no]')!.addEventListener('click', close)
+    c.querySelector('[data-yes]')!.addEventListener('click', () => { answer = true; close() })
+    ;(c.querySelector('[data-no]') as HTMLElement).setAttribute('data-autofocus', '')
+  })
+}
