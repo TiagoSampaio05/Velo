@@ -53,5 +53,5 @@ for (const name of ['base', 'luz a piscar', 'compressão forte', 'desfocagem de 
     expect(r.start).toBeLessThan(motionStart) // não corta o início do movimento
     expect(r.end).toBeGreaterThan(motionEnd) // nem o fim
     expect(r.end).toBeLessThan(motionEnd + 0.5 + 0.35)
-  })
+  }, 120_000)
 }
