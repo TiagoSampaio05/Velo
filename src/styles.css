@@ -250,3 +250,7 @@ body.dark .field-error{color:#ffb4a8}
 .estimate small+small{margin-top:6px}
 .confirm-text p{margin:8px 0}
 .btn.danger{background:var(--danger);color:#fff;border-color:var(--danger)}
+.athlete-row{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.athlete-row>div{flex:1;min-width:0}.athlete-row b{display:block;overflow:hidden;text-overflow:ellipsis}.athlete-row small{color:var(--muted)}
+.athlete-row .text-btn{min-height:44px;padding:0 10px}.danger-text{color:#a8392b}
+.inline-add{display:flex;gap:10px;margin-top:14px}.inline-add .text-input{flex:1;min-width:0}
