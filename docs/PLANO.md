@@ -213,6 +213,18 @@ A demo (reference/demo-v1.html) funcionou bem no supino filmado no iPhone em vel
 | 3 · Versão partilhada | Contas, histórico sincronizado, perfil carga-velocidade, 1RM, perfil força-velocidade no sprint | Só se fizer falta |
 | 4 · Opcional: app nativa | Tempo real e acesso direto à câmara lenta | – |
 
+## Requisitos para a versão 1.0.0
+
+Decidido a 2026-12-17: a 1.0.0 só sai com documentação e ajuda para quem nunca usou a app.
+
+- **README com guia de utilização:** o que a app faz, como filmar (com imagens), passo a passo de uma análise, o que significa cada métrica, limitações conhecidas e estado da validação.
+- **Ajuda dentro da app:**
+  - primeira utilização: 3 ou 4 ecrãs curtos sobre como filmar (telemóvel parado, de lado, disco visível, câmara lenta);
+  - botão de ajuda (?) em cada ecrã, com explicação desse passo;
+  - explicação de cada métrica ao tocar nela (VM, VMP, pico, perda de velocidade, força e potência);
+  - mensagens de erro que dizem o que fazer (por exemplo, "Perdi o disco aos 2,3 s: toca nele outra vez ou filma mais de lado").
+- **Uma só fonte de texto:** o guia do README e a ajuda da app vêm dos mesmos ficheiros (por exemplo `docs/guia/*.md`), para não ficarem desatualizados um em relação ao outro.
+
 ## Riscos
 
 | Risco | O que pode acontecer | Como se reduz |
