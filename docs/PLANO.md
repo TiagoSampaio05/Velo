@@ -165,6 +165,7 @@ A demo (reference/demo-v1.html) funcionou bem no supino filmado no iPhone em vel
 | Teste | Condições | Resultado |
 | --- | --- | --- |
 | Vídeo simulado de agachamento | Velocidades conhecidas à partida, 60 fps | Picos certos (0,83 e 0,69 m/s); velocidade média cerca de 5% abaixo do valor real |
+| Reprodução em TypeScript (`src/analysis`), agachamento sintético | Trajetória sintética, 60 fps, subidas de 0,95 s e 1,15 s | Pico dentro de 0,01 m/s. VM com média das amostras: 0,509 e 0,429 (esperado 0,526 e 0,435). VM = deslocamento/tempo: 0,518 e 0,435. Cortar pelo cruzamento por zero: 0,469 e 0,395 (pior) |
 | Supino real | iPhone, de lado, velocidade normal, com autocolante | Resultados com sentido; marcador perdido de vez em quando, sem causa aparente |
 
 **Causas prováveis do marcador perdido:**
@@ -183,7 +184,7 @@ A demo (reference/demo-v1.html) funcionou bem no supino filmado no iPhone em vel
 - Antes de pedir ajuda, procurar sozinho numa área maior durante alguns frames.
 - Guardar a semelhança frame a frame, para perceber onde e porquê se perde.
 - Recomendar gravação a 60 fps, que reduz o arrastamento e não traz o problema dos tempos da câmara lenta.
-- Corrigir o desvio de cerca de 5% na velocidade média, cortando o início e o fim de cada subida pelo ponto em que a velocidade passa por zero.
+- ~~Corrigir o desvio de cerca de 5% na velocidade média cortando pelo cruzamento por zero~~ Feito de outra forma (2026-12-17): ver a tabela abaixo.
 
 **Ainda por testar:** o teste de queda com câmara lenta, o agachamento e os olímpicos reais, o sprint, o seguimento sem autocolante e a comparação com um encoder ou células fotoelétricas.
 

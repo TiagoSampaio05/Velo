@@ -34,7 +34,7 @@ App web (PWA) que mede a velocidade, a força e a potência da barra em levantam
 ## Prioridades
 
 1. Criar o projeto com a stack (depois de confirmada) e portar as funções da demo para `src/analysis` e `src/tracking/ncc`, com testes que reproduzam os números de referência.
-2. Corrigir a VM, que sai cerca de 5% abaixo do real: cortar cada subida pelo ponto em que a velocidade passa por zero, em vez do limiar de 0,01 m/s.
+2. ~~Corrigir a VM~~ Feito a 2026-12-17: a causa era a média das amostras (divide por n em vez de n−1 intervalos); a VM é agora deslocamento/tempo. Cortar pelo cruzamento por zero foi medido e **piora** (−9 a −11% no agachamento sintético), por isso mantém-se o limiar de 0,01 m/s. Resta ~1,6% na 1.ª subida sintética (fronteira ~0,02 s antes do início real, por causa do filtro).
 3. Robustez do seguimento:
    - comparar com o modelo original e com o atualizado e ficar com o melhor;
    - aceitar frames duvidosos que batem com a previsão;

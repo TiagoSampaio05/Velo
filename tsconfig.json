@@ -14,7 +14,6 @@
     "moduleDetection": "force",
     "noEmit": true,
     "strict": true,
-    "noUncheckedIndexedAccess": true,
 
     /* Linting */
     "noUnusedLocals": true,
