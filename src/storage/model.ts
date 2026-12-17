@@ -2,6 +2,8 @@ import type { LiftKey } from '../analysis/exercises'
 import type { Rep } from '../analysis/lift'
 
 export interface Athlete { id: string; nome: string; massaCorporalKg?: number; alturaCm?: number; grupo?: string }
+/** Semana de testes (normalmente uma por mês): o conjunto das séries de teste de um mês, para comparar a repetição máxima ao longo do ciclo. */
+export interface TestWeek { id: string; nome: string; /** Mês, AAAA-MM. */ mes: string }
 export interface Session { id: string; data: string; local?: string; notas?: string }
 
 /** Trajetória bruta (px de vídeo, t em segundos do ficheiro) guardada para se poder recalcular. */
@@ -25,6 +27,10 @@ export interface Series {
   naoContadas?: Rep[]
   /** Motivos pelos quais a análise está "a verificar" (valores implausíveis, muitos frames incertos, disco achatado); ausente ou vazio = nada a assinalar. */
   verificar?: string[]
+  /** Semana de testes a que a análise pertence (ausente = análise de treino). */
+  semanaId?: string
+  /** Tentativa falhada numa semana de testes: aparece, mas nunca conta como carga máxima. */
+  falhada?: boolean
 }
 
 export interface SprintRecord {

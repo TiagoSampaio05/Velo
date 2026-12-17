@@ -1,15 +1,15 @@
-import type { Athlete, DropRecord, Series, Session, SprintRecord } from './model'
+import type { Athlete, DropRecord, Series, Session, SprintRecord, TestWeek } from './model'
 
-const STORES = ['athletes', 'sessions', 'series', 'sprints', 'drops'] as const
+const STORES = ['athletes', 'sessions', 'series', 'sprints', 'drops', 'weeks'] as const
 type Store = (typeof STORES)[number]
-interface Map_ { athletes: Athlete; sessions: Session; series: Series; sprints: SprintRecord; drops: DropRecord }
+interface Map_ { athletes: Athlete; sessions: Session; series: Series; sprints: SprintRecord; drops: DropRecord; weeks: TestWeek }
 
 const wrap = <T>(r: IDBRequest<T>) => new Promise<T>((ok, ko) => { r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error) })
 
 /** Repositório local em IndexedDB. Cada objeto tem `id` (chave). */
 export async function openRepo(name = 'velo', idb: IDBFactory = indexedDB) {
-  // v1: athletes, sessions, series, sprints. v2: + drops. Só cria as lojas que faltam, para não perder dados.
-  const req = idb.open(name, 2)
+  // v1: athletes, sessions, series, sprints. v2: + drops. v3: + weeks (semanas de testes). Só cria as lojas que faltam, para não perder dados.
+  const req = idb.open(name, 3)
   req.onupgradeneeded = () => {
     for (const s of STORES) if (!req.result.objectStoreNames.contains(s)) req.result.createObjectStore(s, { keyPath: 'id' })
   }

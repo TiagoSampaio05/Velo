@@ -28,7 +28,7 @@ test('cópia: exportar e restaurar numa base vazia devolve exatamente os mesmos 
   expect(rep.series).toEqual({ novos: 2, substituidos: 0 })
   expect(await b.all('series')).toEqual(await a.all('series'))
   expect(await b.all('athletes')).toEqual([{ id: 'a1', nome: 'Ana' }])
-  expect(JSON.parse(text)).toMatchObject({ formato: 'velo-backup', versao: 1, appVersao: '0.2.0', exportadoEm: '2026-12-17T10:00:00.000Z' })
+  expect(JSON.parse(text)).toMatchObject({ formato: 'velo-backup', versao: 2, appVersao: '0.2.0', exportadoEm: '2026-12-17T10:00:00.000Z' })
 })
 
 test('cópia: restaurar junta (novos acrescentados, mesmo id substituído) e nunca apaga', async () => {

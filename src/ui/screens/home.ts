@@ -1,3 +1,4 @@
+import { bestVelocity } from '../../analysis/history'
 import { LIFTS } from '../../analysis/exercises'
 import { navigate, type Screen } from '../app'
 import { db } from '../db'
@@ -14,9 +15,9 @@ export async function home(): Promise<Screen> {
   const items: Item[] = [
     ...series.map(s => {
       const ex = LIFTS[s.exercicio]
-      const best = ex.kind === 'oly' ? Math.max(...s.reps.map(r => r.pv)) : Math.max(...s.reps.map(r => r.mpv))
+      const best = s.reps.length ? bestVelocity(s) : null
       const date = date_.get(s.sessaoId) ?? ''
-      return { date, row: `<div class="analysis-row"><span><b>${ex.nome}</b><small class="row-sub">${esc(name.get(s.atletaId) ?? '')} · ${s.reps.length} rep.${s.verificar?.length ? ' · a verificar' : ''}</small></span><span>${fmt(s.cargaKg, 1)} kg</span><strong>${fmt(best)} m/s</strong><span>${esc(date)}</span></div>` }
+      return { date, row: `<div class="analysis-row"><span><b>${ex.nome}</b><small class="row-sub">${esc(name.get(s.atletaId) ?? '')} · ${s.reps.length} rep.${s.semanaId ? (s.falhada ? ' · teste falhado' : ' · teste') : ''}${s.verificar?.length ? ' · a verificar' : ''}</small></span><span>${fmt(s.cargaKg, 1)} kg</span><strong>${best === null ? '—' : `${fmt(best)} m/s`}</strong><span>${esc(date)}</span></div>` }
     }),
     ...drops.map(d => ({ date: d.data.slice(0, 10), row: `<div class="analysis-row"><span><b>Teste de queda</b><small class="row-sub">Câmara lenta ${d.fatorCamaraLenta}× · erro ${fmt(d.erroPct, 1)}%</small></span><span>—</span><strong>${fmt(d.gMs2)} m/s²</strong><span>${esc(d.data.slice(0, 10))}</span></div>` })),
   ]

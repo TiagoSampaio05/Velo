@@ -11,7 +11,7 @@ import { flow } from '../state'
 import { showGuide } from '../guide'
 import { confirmDialog, openModal } from '../overlay'
 
-const NOMES = { athletes: 'atletas', sessions: 'sessões', series: 'análises', sprints: 'sprints', drops: 'testes de queda' } as const
+const NOMES = { athletes: 'atletas', sessions: 'sessões', series: 'análises', sprints: 'sprints', drops: 'testes de queda', weeks: 'semanas de testes' } as const
 const resumo = (r: ImportReport, campo: 'novos' | 'substituidos') =>
   (Object.keys(NOMES) as Array<keyof typeof NOMES>).filter(k => r[k][campo] > 0).map(k => `${r[k][campo]} ${NOMES[k]}`).join(', ') || 'nada'
 

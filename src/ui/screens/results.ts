@@ -1,5 +1,6 @@
 import { analyseLift, isCounted, velocityLoss, type LiftResult, type Rep } from '../../analysis/lift'
 import { plausibilityIssues } from '../../analysis/plausibility'
+import { findWeek, monthOf, weekNameFor } from '../../analysis/testWeeks'
 import { RULES } from '../../analysis/validity'
 import { DROP, LIFTS } from '../../analysis/exercises'
 import { ALGORITHM_VERSION } from '../../analysis/version'
@@ -47,8 +48,32 @@ export function results(): Screen {
     <div class="page-head"><div id="titleBox"></div>
       <div class="head-actions"><button class="btn secondary" id="again">Nova análise</button><button class="btn secondary" id="nextSet">Próxima série</button><button class="btn primary" id="save">Guardar análise</button></div></div>
     <p class="field-error hidden" id="saveErr" role="alert"></p>
+    <div class="panel form-panel test-box" id="testBox">
+      <label class="check"><input type="checkbox" id="isTest"> <b>É um teste</b> <span class="muted">(entra numa semana de testes, para comparar entre meses)</span></label>
+      <div class="test-fields hidden" id="testFields">
+        <div class="field"><label for="weekMonth">Mês</label><input id="weekMonth" class="text-input" type="month"></div>
+        <div class="field"><label for="weekName">Semana de testes</label><input id="weekName" class="text-input" type="text" list="weekList" maxlength="60" autocomplete="off"><datalist id="weekList"></datalist>
+          <small class="hint">Proposta pelo mês; escreve outro nome para criar outra semana, ou escolhe uma que já existe.</small></div>
+        <label class="check"><input type="checkbox" id="failedAttempt"> <b>Tentativa falhada</b> <span class="muted">(aparece, mas não conta como carga máxima)</span></label>
+      </div>
+    </div>
     <div id="body"></div>
   </section>`)
+
+  // semana de testes: o mês proposto é o de hoje e o nome acompanha o mês enquanto não for editado à mão
+  const isTest = q<HTMLInputElement>(root, '#isTest'), weekMonth = q<HTMLInputElement>(root, '#weekMonth'), weekName = q<HTMLInputElement>(root, '#weekName')
+  const failedAttempt = q<HTMLInputElement>(root, '#failedAttempt')
+  let nameEdited = false
+  weekMonth.value = monthOf(new Date())
+  weekName.value = weekNameFor(weekMonth.value)
+  void db().then(r => r.all('weeks')).then(ws => {
+    q(root, '#weekList').innerHTML = ws.map(w => `<option value="${esc(w.nome)}"></option>`).join('')
+  }).catch(() => { /* sem lista: continua a poder escrever o nome */ })
+  weekMonth.addEventListener('input', () => { if (!nameEdited && weekMonth.value) weekName.value = weekNameFor(weekMonth.value) })
+  weekName.addEventListener('input', () => { nameEdited = true })
+  const dirty = () => { const sv = q<HTMLButtonElement>(root, '#save'); sv.disabled = false; sv.textContent = savedId ? 'Atualizar análise guardada' : 'Guardar análise' }
+  isTest.addEventListener('change', () => { q(root, '#testFields').classList.toggle('hidden', !isTest.checked); dirty() })
+  for (const i of [weekMonth, weekName, failedAttempt]) i.addEventListener('input', dirty)
 
   const label = (a: Rep) => a.rotulo ?? 'excluída'
   const paint = () => {
@@ -128,7 +153,9 @@ export function results(): Screen {
     const reps = ascents.filter(isCounted)
     const err = q(root, '#saveErr')
     err.classList.add('hidden')
-    if (!reps.length) { err.textContent = 'Inclui pelo menos uma repetição para guardar.'; err.classList.remove('hidden'); return }
+    const test = isTest.checked
+    if (!reps.length && !(test && failedAttempt.checked)) { err.textContent = 'Inclui pelo menos uma repetição para guardar (ou marca "Tentativa falhada" num teste).'; err.classList.remove('hidden'); return }
+    if (test && (!weekName.value.trim() || !/^\d{4}-\d{2}$/.test(weekMonth.value))) { err.textContent = 'Escolhe o mês e o nome da semana de testes.'; err.classList.remove('hidden'); return }
     save.disabled = true; save.textContent = 'A guardar…'
     try {
       const repo = await db()
@@ -142,6 +169,12 @@ export function results(): Screen {
         // as subidas não contadas (e as decisões do utilizador) guardam-se com a análise
         naoContadas: ascents.filter(a => !isCounted(a)),
         verificar: plausibilityIssues(key, reps, flow.samples.length ? lowConf / flow.samples.length : 0, flow.discFlat),
+      }
+      if (test) {
+        const weeks = await repo.all('weeks')
+        const w = findWeek(weeks, weekName.value) ?? await repo.put('weeks', { id: newId(), nome: weekName.value.trim().replace(/\s+/g, ' '), mes: weekMonth.value })
+        s.semanaId = w.id
+        if (failedAttempt.checked) s.falhada = true
       }
       await repo.put('series', s)
       savedId = s.id

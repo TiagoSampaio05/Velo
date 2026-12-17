@@ -1,20 +1,21 @@
 import type { openRepo } from './repo'
-import type { Athlete, DropRecord, Series, Session, SprintRecord } from './model'
+import type { Athlete, DropRecord, Series, Session, SprintRecord, TestWeek } from './model'
 
 type Repo = Awaited<ReturnType<typeof openRepo>>
 
 export const BACKUP_FORMAT = 'velo-backup'
-export const BACKUP_VERSION = 1
+/** v2: + semanas de testes (`weeks`). Cópias v1 abrem-se na mesma (sem semanas). */
+export const BACKUP_VERSION = 2
 
-export interface BackupData { athletes: Athlete[]; sessions: Session[]; series: Series[]; sprints: SprintRecord[]; drops: DropRecord[] }
+export interface BackupData { athletes: Athlete[]; sessions: Session[]; series: Series[]; sprints: SprintRecord[]; drops: DropRecord[]; weeks: TestWeek[] }
 export interface Backup { formato: typeof BACKUP_FORMAT; versao: number; exportadoEm: string; appVersao: string; dados: BackupData }
 
-const KEYS = ['athletes', 'sessions', 'series', 'sprints', 'drops'] as const
+const KEYS = ['athletes', 'sessions', 'series', 'sprints', 'drops', 'weeks'] as const
 
 /** Tudo o que está no dispositivo, num objeto que se guarda como JSON. Os vídeos nunca são guardados (não ficam na app). */
 export async function exportBackup(repo: Repo, appVersao: string, now = new Date()): Promise<Backup> {
-  const [athletes, sessions, series, sprints, drops] = await Promise.all(KEYS.map(k => repo.all(k))) as [Athlete[], Session[], Series[], SprintRecord[], DropRecord[]]
-  return { formato: BACKUP_FORMAT, versao: BACKUP_VERSION, exportadoEm: now.toISOString(), appVersao, dados: { athletes, sessions, series, sprints, drops } }
+  const [athletes, sessions, series, sprints, drops, weeks] = await Promise.all(KEYS.map(k => repo.all(k))) as [Athlete[], Session[], Series[], SprintRecord[], DropRecord[], TestWeek[]]
+  return { formato: BACKUP_FORMAT, versao: BACKUP_VERSION, exportadoEm: now.toISOString(), appVersao, dados: { athletes, sessions, series, sprints, drops, weeks } }
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
