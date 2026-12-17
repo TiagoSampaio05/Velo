@@ -1,6 +1,7 @@
 import { DROP, exerciseName } from '../../analysis/exercises'
 import { scaleFromDisc } from '../../tracking/disc'
 import { navigate, type Screen } from '../app'
+import { autoTrim, frameActivity } from '../../analysis/autotrim'
 import { el, q } from '../dom'
 import { FrameCanvas, type Pt } from '../frameCanvas'
 import { fmt, fmtTime } from '../format'
@@ -43,7 +44,8 @@ export function calibration(): Screen {
     <div class="trim-panel panel"><div><span class="eyebrow">2 · Intervalo da série</span><b>Recorta o início e o fim</b></div>
       <div class="trim-track" id="trim"><i id="trimFill"></i><span class="trim-handle left" id="hL" role="slider" aria-label="Início da série"></span><span class="trim-handle right" id="hR" role="slider" aria-label="Fim da série"></span></div>
       <span class="mono" id="trimLabel"></span>
-      <div class="trim-actions"><button class="btn secondary" id="setL">Início aqui</button><button class="btn secondary" id="setR">Fim aqui</button></div></div>
+      <div class="trim-actions"><button class="btn secondary" id="setL">Início aqui</button><button class="btn secondary" id="setR">Fim aqui</button></div>
+      <button class="btn secondary ${drop ? 'hidden' : ''}" id="autoTrim">Corte automático</button></div>
   </section>`)
 
   const fc = new FrameCanvas(src)
@@ -189,6 +191,44 @@ export function calibration(): Screen {
 
   q(root, '#setL').addEventListener('click', () => { flow.trimStart = Math.min(cur, flow.trimEnd - MIN_GAP); paintTrim(); void show(flow.trimStart).then(startChanged) })
   q(root, '#setR').addEventListener('click', () => { flow.trimEnd = Math.max(cur, flow.trimStart + MIN_GAP); paintTrim() })
+
+  // corte automático: percorre o vídeo a 10 amostras/s, mede o movimento à volta do disco e propõe início e fim
+  let scanning = false
+  const autoBtn = q<HTMLButtonElement>(root, '#autoTrim')
+  autoBtn.addEventListener('click', async () => {
+    if (scanning) { scanning = false; return } // segundo toque cancela
+    scanning = true
+    autoBtn.textContent = 'Cancelar corte'
+    try {
+      const step = 0.1
+      const n = Math.floor(dur / step) + 1
+      const x0 = flow.target && flow.discR > 0 ? flow.target.x - 1.3 * flow.discR : 0
+      const x1 = flow.target && flow.discR > 0 ? flow.target.x + 1.3 * flow.discR : src.w
+      const times: number[] = [], act: number[] = []
+      let prev: ReturnType<typeof src.gray> | null = null
+      for (let i = 0; i < n && scanning && !dead; i++) {
+        const t = await src.seek(i * step)
+        const g = src.gray()
+        times.push(t); act.push(prev ? frameActivity(prev, g, x0, x1) : 0)
+        prev = g
+        if (i % 5 === 0) setText('#trimLabel', `A procurar o movimento… ${Math.round((i / n) * 100)}%`)
+      }
+      if (dead) return
+      if (!scanning) { paintTrim(); return }
+      const r = autoTrim(times, act, dur)
+      if (!r) { paintTrim(); setText('#help', 'Não encontrei um movimento claro neste vídeo. Corta à mão com “Início aqui” e “Fim aqui”.'); return }
+      flow.trimStart = r.start; flow.trimEnd = Math.max(r.end, r.start + MIN_GAP)
+      paintTrim()
+      await show(flow.trimStart)
+      await startChanged()
+    } catch (e) {
+      setText('#help', `Não consegui cortar sozinho: ${e instanceof Error ? e.message : e}`)
+      paintTrim()
+    } finally {
+      scanning = false
+      autoBtn.textContent = 'Corte automático'
+    }
+  })
   const step = (d: number) => void show(cur + d / src.fps)
   q(root, '#back').addEventListener('click', () => step(-1))
   q(root, '#fwd').addEventListener('click', () => step(1))

@@ -16,13 +16,18 @@ export function playwrightFfmpeg(): string {
 }
 
 /** Escreve um vídeo WebM (VP9, todos os frames chave para os seeks serem exatos) do clip sintético. Devolve o caminho. */
-export function writeVideo(outDir: string, ex: ExerciseName, v: Variant): { path: string; expected: ReturnType<typeof makeClip>['motion']['expected'] } {
+export function writeVideo(outDir: string, ex: ExerciseName, v: Variant, pad: { leadS: number; tailS: number } = { leadS: 0, tailS: 0 }): { path: string; expected: ReturnType<typeof makeClip>['motion']['expected'] } {
   mkdirSync(outDir, { recursive: true })
-  const path = join(outDir, `${ex}-${v.name.replace(/\W+/g, '_')}.webm`)
+  const path = join(outDir, `${ex}-${v.name.replace(/\W+/g, '_')}${pad.leadS || pad.tailS ? `-pad${pad.leadS}-${pad.tailS}` : ''}.webm`)
   const clip = makeClip(ex, v)
   if (!existsSync(path)) {
     const jpgs: Buffer[] = []
-    for (let i = 0; i < clip.n; i++) jpgs.push(Buffer.from(encodeJpeg(clip.frame(i))))
+    // parado antes e depois da série: repete os frames do início e do fim (o ruído do sensor muda de frame para frame)
+    const seq: number[] = []
+    for (let k = 0; k < Math.round(pad.leadS * FS); k++) seq.push(k % 30)
+    for (let i = 0; i < clip.n; i++) seq.push(i)
+    for (let k = 0; k < Math.round(pad.tailS * FS); k++) seq.push(clip.n - 24 + (k % 24))
+    for (const i of seq) jpgs.push(Buffer.from(encodeJpeg(clip.frame(i))))
     execFileSync(playwrightFfmpeg(), ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', String(FS), '-i', 'pipe:0',
       '-c:v', 'libvpx-vp9', '-pix_fmt', 'yuv420p', '-b:v', '0', '-crf', '15', '-g', '1', '-deadline', 'realtime', '-cpu-used', '8', path],
     { input: Buffer.concat(jpgs), maxBuffer: 1 << 28 })
