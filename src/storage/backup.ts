@@ -1,4 +1,5 @@
 import type { openRepo } from './repo'
+import { findWeek } from '../analysis/testWeeks'
 import type { Athlete, DropRecord, Series, Session, SprintRecord, TestWeek } from './model'
 
 type Repo = Awaited<ReturnType<typeof openRepo>>
@@ -50,21 +51,75 @@ export function parseBackup(text: string): Backup {
 export interface ImportCount { novos: number; substituidos: number }
 export type ImportReport = Record<(typeof KEYS)[number], ImportCount>
 
+/**
+ * Prepara a cópia para juntar ao que existe. Os atletas juntam-se pelo id, nunca pelo nome. As semanas de testes têm ids
+ * aleatórios em cada telemóvel, por isso uma semana com o mesmo nome (ex. "Testes · dezembro 2026") junta-se à que já existe e
+ * as séries passam a apontar para ela.
+ */
+async function prepare(repo: Repo, b: Backup): Promise<BackupData> {
+  const have = await repo.all('weeks')
+  const remap = new Map<string, string>()
+  const weeks: TestWeek[] = []
+  for (const w of b.dados.weeks) {
+    if (have.some(x => x.id === w.id)) { weeks.push(w); continue }
+    const same = findWeek([...have, ...weeks], w.nome)
+    if (same) remap.set(w.id, same.id); else weeks.push(w)
+  }
+  const series = b.dados.series.map(s => (s.semanaId && remap.has(s.semanaId) ? { ...s, semanaId: remap.get(s.semanaId) } : s))
+  return { ...b.dados, weeks, series }
+}
+
 /** Quantos registos a restauração acrescenta e quantos substitui (mesmo id), sem escrever nada. */
 export async function previewImport(repo: Repo, b: Backup): Promise<ImportReport> {
+  const d = await prepare(repo, b)
   const rep = {} as ImportReport
   for (const k of KEYS) {
     const have = new Set((await repo.all(k)).map(x => x.id))
-    const list = b.dados[k]
+    const list = d[k]
     rep[k] = { novos: list.filter(x => !have.has(x.id)).length, substituidos: list.filter(x => have.has(x.id)).length }
   }
   return rep
 }
 
+export interface AthleteImport {
+  id: string
+  nome: string
+  /** O atleta ainda não existe neste dispositivo. */
+  novo: boolean
+  /** Já existe outro atleta, com outro id, com o mesmo nome: ficam separados. */
+  mesmoNomeOutroId: boolean
+  novas: number
+  substituidas: number
+  /** Das análises que entram, quantas são de teste (de uma semana de testes), e as semanas. */
+  testes: number
+  semanas: string[]
+}
+
+/** O que a cópia traz, atleta a atleta (nada é escrito). Serve ao treinador para ver o que entrou de cada telemóvel. */
+export async function summarizeImport(repo: Repo, b: Backup): Promise<AthleteImport[]> {
+  const d = await prepare(repo, b)
+  const [haveA, haveS, haveW] = await Promise.all([repo.all('athletes'), repo.all('series'), repo.all('weeks')])
+  const haveIds = new Set(haveS.map(s => s.id)), weekName = new Map([...haveW, ...d.weeks].map(w => [w.id, w.nome]))
+  const ids = [...new Set([...d.athletes.map(a => a.id), ...d.series.map(s => s.atletaId)])]
+  return ids.map(id => {
+    const a = d.athletes.find(x => x.id === id) ?? haveA.find(x => x.id === id)
+    const mine = d.series.filter(s => s.atletaId === id)
+    const nome = a?.nome ?? 'Sem nome'
+    return {
+      id, nome, novo: !haveA.some(x => x.id === id),
+      mesmoNomeOutroId: haveA.some(x => x.id !== id && x.nome.trim().localeCompare(nome.trim(), 'pt', { sensitivity: 'base' }) === 0),
+      novas: mine.filter(s => !haveIds.has(s.id)).length, substituidas: mine.filter(s => haveIds.has(s.id)).length,
+      testes: mine.filter(s => s.semanaId).length,
+      semanas: [...new Set(mine.filter(s => s.semanaId).map(s => weekName.get(s.semanaId!) ?? '?'))],
+    }
+  }).sort((x, y) => x.nome.localeCompare(y.nome, 'pt'))
+}
+
 /** Junta a cópia ao que já existe: o que não existe é acrescentado e o que tem o mesmo id é substituído. Nunca apaga nada. */
 export async function importBackup(repo: Repo, b: Backup): Promise<ImportReport> {
   const rep = await previewImport(repo, b)
-  for (const k of KEYS) for (const it of b.dados[k]) await repo.put(k, it as never)
+  const d = await prepare(repo, b)
+  for (const k of KEYS) for (const it of d[k]) await repo.put(k, it as never)
   return rep
 }
 

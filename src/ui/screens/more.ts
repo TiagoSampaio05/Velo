@@ -2,7 +2,7 @@ import { addAthlete, deleteAthlete, renameAthlete, summarize } from '../../stora
 import { newId } from '../../storage/id'
 import { requestPersistence } from '../../storage/repo'
 import { LIFTS, type LiftKey } from '../../analysis/exercises'
-import { backupFileName, exportBackup, importBackup, parseBackup, previewImport, type ImportReport } from '../../storage/backup'
+import { backupFileName, exportBackup, importBackup, parseBackup, previewImport, summarizeImport, type AthleteImport, type ImportReport } from '../../storage/backup'
 import type { Screen } from '../app'
 import { db } from '../db'
 import { el, esc, q } from '../dom'
@@ -14,6 +14,9 @@ import { confirmDialog, openModal } from '../overlay'
 const NOMES = { athletes: 'atletas', sessions: 'sessões', series: 'análises', sprints: 'sprints', drops: 'testes de queda', weeks: 'semanas de testes' } as const
 const resumo = (r: ImportReport, campo: 'novos' | 'substituidos') =>
   (Object.keys(NOMES) as Array<keyof typeof NOMES>).filter(k => r[k][campo] > 0).map(k => `${r[k][campo]} ${NOMES[k]}`).join(', ') || 'nada'
+
+/** Uma linha por atleta do que a cópia traz (HTML). */
+const athleteLines = (xs: AthleteImport[]) => xs.length ? `<ul class="import-athletes">${xs.map(a => `<li><b>${esc(a.nome)}</b> · ${a.novo ? 'atleta novo' : 'já existe (mesmo id)'}${a.mesmoNomeOutroId ? ' <em class="check-tag">outro atleta com o mesmo nome: fica separado</em>' : ''}<br><small>${a.novas} ${a.novas === 1 ? 'análise nova' : 'análises novas'}${a.substituidas ? `, ${a.substituidas} a substituir` : ''}${a.testes ? `, ${a.testes} de teste (${esc(a.semanas.join('; '))})` : ''}</small></li>`).join('')}</ul>` : ''
 
 /** "Mais" (Definições): guia, cópia de segurança e, por fazer, as definições de medição. */
 export async function more(): Promise<Screen> {
@@ -47,7 +50,7 @@ export async function more(): Promise<Screen> {
   const paintAthletes = async () => {
     athErr.classList.add('hidden')
     const rows = summarize(await repo.all('athletes'), await repo.all('series'))
-    list.innerHTML = rows.length ? rows.map(a => `<div class="athlete-row" data-id="${esc(a.id)}"><div><b>${esc(a.nome)}</b><small>${a.analises} ${a.analises === 1 ? 'análise' : 'análises'}</small></div>
+    list.innerHTML = rows.length ? rows.map(a => `<div class="athlete-row" data-id="${esc(a.id)}"><div><b>${esc(a.rotulo)}</b><small>${a.analises} ${a.analises === 1 ? 'análise' : 'análises'}</small></div>
         <button class="text-btn" data-act="rename" aria-label="Renomear ${esc(a.nome)}">Renomear</button><button class="text-btn danger-text" data-act="delete" aria-label="Apagar ${esc(a.nome)}">Apagar</button></div>`).join('')
       : '<p class="muted">Ainda não há atletas. Acrescenta um aqui ou na Nova análise.</p>'
   }
@@ -118,8 +121,9 @@ export async function more(): Promise<Screen> {
     try {
       const b = parseBackup(await f.text())
       const r = await previewImport(repo, b)
+      const por = await summarizeImport(repo, b)
       const sim = await confirmDialog('Restaurar esta cópia?',
-        `<p>Cópia de ${b.exportadoEm ? b.exportadoEm.slice(0, 10) : 'data desconhecida'}.</p><p>Vai acrescentar: <b>${resumo(r, 'novos')}</b>.</p><p>Vai substituir (mesmo id): <b>${resumo(r, 'substituidos')}</b>.</p><p class="muted">Não apaga nada do que já tens.</p>`, 'Restaurar')
+        `<p>Cópia de ${b.exportadoEm ? b.exportadoEm.slice(0, 10) : 'data desconhecida'}.</p><p>Vai acrescentar: <b>${resumo(r, 'novos')}</b>.</p><p>Vai substituir (mesmo id): <b>${resumo(r, 'substituidos')}</b>.</p>${athleteLines(por)}<p class="muted">Os atletas juntam-se pelo id, não pelo nome. Não apaga nada do que já tens.</p>`, 'Restaurar')
       if (!sim) return
       await importBackup(repo, b)
       await paintAthletes()

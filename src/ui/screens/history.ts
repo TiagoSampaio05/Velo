@@ -1,6 +1,7 @@
 import { bestByLoad, bestVelocity, inversions, loadVelocityFit } from '../../analysis/history'
 import { LIFTS, type LiftKey } from '../../analysis/exercises'
 import { personalMvt, referenceLoads, weekResults, type WeekResult } from '../../analysis/testWeeks'
+import { athleteLabels } from '../../storage/athletes'
 import { seriesToCsv, weekToCsv } from '../../storage/csv'
 import type { Series } from '../../storage/model'
 import { navigate, type Screen } from '../app'
@@ -54,7 +55,7 @@ function testesHtml(res: WeekResult[], mine: Series[], lift: LiftKey): string {
 export async function history(): Promise<Screen> {
   const repo = await db()
   const [series, athletes, sessions, drops, weeks] = await Promise.all([repo.all('series'), repo.all('athletes'), repo.all('sessions'), repo.all('drops'), repo.all('weeks')])
-  const nome = new Map(athletes.map(a => [a.id, a.nome]))
+  const nome = athleteLabels(athletes)
   const dia = new Map(sessions.map(s => [s.id, s.data]))
   const dateOf = (s: { sessaoId: string }) => dia.get(s.sessaoId) ?? s.sessaoId
 

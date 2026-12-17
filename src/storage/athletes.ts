@@ -3,13 +3,24 @@ import type { Athlete, Series } from './model'
 
 type Repo = Awaited<ReturnType<typeof openRepo>>
 
-export interface AthleteSummary { id: string; nome: string; analises: number }
+export interface AthleteSummary { id: string; nome: string; analises: number; /** Nome para mostrar: igual ao nome, ou com uma referência do id quando há outro atleta com o mesmo nome. */ rotulo: string }
+
+const sameName = (a: string, b: string) => a.trim().localeCompare(b.trim(), 'pt', { sensitivity: 'base' }) === 0
+
+/**
+ * Nome para mostrar de cada atleta (por id). Dois atletas com o mesmo nome (por exemplo dois "João" vindos de telemóveis diferentes,
+ * que se juntam pelo id e nunca pelo nome) distinguem-se por uma referência de 4 letras do id.
+ */
+export function athleteLabels(athletes: Array<Pick<Athlete, 'id' | 'nome'>>): Map<string, string> {
+  return new Map(athletes.map(a => [a.id, athletes.some(o => o.id !== a.id && sameName(o.nome, a.nome)) ? `${a.nome} · ref. ${a.id.replace(/[^a-z0-9]/gi, '').slice(-4)}` : a.nome]))
+}
 
 /** Atletas por ordem alfabética, cada um com o nº de análises guardadas. */
 export function summarize(athletes: Athlete[], series: Array<Pick<Series, 'atletaId'>>): AthleteSummary[] {
   const n = new Map<string, number>()
   for (const s of series) n.set(s.atletaId, (n.get(s.atletaId) ?? 0) + 1)
-  return athletes.map(a => ({ id: a.id, nome: a.nome, analises: n.get(a.id) ?? 0 })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'))
+  const lab = athleteLabels(athletes)
+  return athletes.map(a => ({ id: a.id, nome: a.nome, analises: n.get(a.id) ?? 0, rotulo: lab.get(a.id)! })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'))
 }
 
 /** Valida um nome de atleta: devolve o nome limpo ou lança um Error com a razão. `others` são os nomes dos outros atletas. */

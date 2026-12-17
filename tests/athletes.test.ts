@@ -11,7 +11,7 @@ const s = (id: string, atletaId: string): Series => ({
 
 test('resumo: análises por atleta, por ordem alfabética (com acentos)', () => {
   const r = summarize([{ id: '2', nome: 'Óscar' }, { id: '1', nome: 'Ana' }, { id: '3', nome: 'Zé' }], [s('a', '1'), s('b', '1'), s('c', '2')])
-  expect(r).toEqual([{ id: '1', nome: 'Ana', analises: 2 }, { id: '2', nome: 'Óscar', analises: 1 }, { id: '3', nome: 'Zé', analises: 0 }])
+  expect(r).toEqual([{ id: '1', nome: 'Ana', analises: 2, rotulo: 'Ana' }, { id: '2', nome: 'Óscar', analises: 1, rotulo: 'Óscar' }, { id: '3', nome: 'Zé', analises: 0, rotulo: 'Zé' }])
 })
 
 test('nome: limpa espaços e recusa vazio, comprido e repetido (sem distinguir maiúsculas nem acentos)', () => {

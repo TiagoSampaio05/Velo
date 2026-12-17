@@ -1,3 +1,4 @@
+import { athleteLabels } from './athletes'
 import type { Athlete, Session, Series, TestWeek } from './model'
 
 /** Escapa um campo CSV (separador ';'). */
@@ -9,7 +10,7 @@ const HEADER = ['atleta', 'data', 'exercicio', 'carga_kg', 'repeticao', 'vm_ms',
 
 /** Uma linha por repetição. Separador ';', decimais com vírgula, BOM no início para o Excel ler UTF-8. */
 export function seriesToCsv(series: Series[], athletes: Athlete[], sessions: Session[]): string {
-  const nome = new Map(athletes.map(a => [a.id, a.nome]))
+  const nome = athleteLabels(athletes)
   const data = new Map(sessions.map(s => [s.id, s.data]))
   const rows = [HEADER.join(';')]
   for (const s of series)
@@ -28,7 +29,7 @@ const WEEK_HEADER = ['semana', 'mes', 'atleta', 'data', 'exercicio', 'carga_kg',
  * Mesmo formato do CSV geral (';', decimais com vírgula, BOM).
  */
 export function weekToCsv(week: TestWeek, series: Series[], athletes: Athlete[], sessions: Session[], maxRep: { seriesId: string; repIndex: number } | null): string {
-  const nome = new Map(athletes.map(a => [a.id, a.nome]))
+  const nome = athleteLabels(athletes)
   const data = new Map(sessions.map(s => [s.id, s.data]))
   const rows = [WEEK_HEADER.join(';')]
   for (const s of [...series].sort((a, b) => (nome.get(a.atletaId) ?? '').localeCompare(nome.get(b.atletaId) ?? '', 'pt') || a.exercicio.localeCompare(b.exercicio) || a.cargaKg - b.cargaKg)) {

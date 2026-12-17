@@ -1,6 +1,7 @@
 import { DROP, LIFTS, type ExerciseKey, type LiftKey } from '../../analysis/exercises'
 import { VideoSource } from '../../video/source'
 import { DEFAULT_REC_FPS, isUhd, slowFactor } from '../../video/timebase'
+import { athleteLabels } from '../../storage/athletes'
 import { newId } from '../../storage/id'
 import { navigate, type Screen } from '../app'
 import { db } from '../db'
@@ -18,13 +19,14 @@ export async function newAnalysis(): Promise<Screen> {
   /** fps a que a câmara gravou (120 ou 240) ou 0 se não foi câmara lenta. */
   let recFps = flow.recFps || (flow.slow > 1 ? 240 : DEFAULT_REC_FPS)
 
+  const labels = athleteLabels(athletes)
   const root = el(`<section>
     <div class="page-head"><div><p class="eyebrow">Passo 1 de 4</p><h1>Nova análise<span class="accent">.</span></h1><p class="muted">Define os detalhes da série antes de escolher o vídeo.</p></div></div>
     <div class="form-layout">
       <div class="panel form-panel">
         <p class="repeat-note hidden" id="repeatNote"></p>
         <div class="field" id="fAthlete"><label for="athlete">Atleta</label><div class="select-wrap"><select id="athlete">
-          ${athletes.map(a => `<option value="${esc(a.id)}">${esc(a.nome)}</option>`).join('')}<option value="${NEW}">＋ Novo atleta…</option></select><span>⌄</span></div>
+          ${athletes.map(a => `<option value="${esc(a.id)}">${esc(labels.get(a.id)!)}</option>`).join('')}<option value="${NEW}">＋ Novo atleta…</option></select><span>⌄</span></div>
           <input id="aname" class="text-input" type="text" placeholder="Nome do atleta" autocomplete="off" maxlength="60"></div>
         <div class="field" id="fEx"><label>Exercício</label><div class="exercise-grid">
           ${(Object.keys(LIFTS) as LiftKey[]).map(k => `<button class="exercise" data-ex="${k}"><span aria-hidden="true">${ICONS[k]}</span><b>${LIFTS[k].nome}</b></button>`).join('')}
