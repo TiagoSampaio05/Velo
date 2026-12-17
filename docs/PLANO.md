@@ -213,6 +213,21 @@ Gerador em TypeScript (`tests/synthetic/`, corre no CI): agachamento (2 subidas 
 
 Testes ponta a ponta (Playwright, Chromium headless, `npm run test:e2e`): o mesmo fluxo completo, com um vídeo sintético, por localhost e pelo IP da rede em http. Reintroduzir `crypto.randomUUID` direto faz o teste em http falhar. Limite: o Chromium não é o Safari do iPhone (WebKit, HEVC, layout a 390 px, tempos).
 
+### Viés da VM: fronteiras pelo cruzamento por zero (2026-12-17)
+
+Repetida a experiência com o banco sintético (16 casos, 2 subidas cada) e o vídeo real da barra falsa. Erro da VM face ao valor certo (D/T), no pipeline completo (`VELO_EXPERIMENTS=1 npx vitest run tests/synthetic/vmBias`):
+
+| Fronteiras da subida | Agachamento (8 variantes × 2 subidas) | Supino (8 × 2) | Barra falsa real (VM, m/s) |
+| --- | --- | --- | --- |
+| **Atual**: v acima de 0,01 m/s | −1,7% a 0,0% | −3,9% a 0,0% | 0,741 e 0,848 |
+| **A**: cruzamento por zero, índices inteiros | −9,5% a −6,7% | −5,7% a −3,1% | 0,741 e 0,832 |
+| **B**: cruzamento por zero, interpolado, VM = deslocamento ÷ duração entre os dois cruzamentos | −10,3% a −8,5% | −7,7% a −5,8% | 0,724 e 0,818 |
+| C (extra): v cruza 5% do pico, interpolado | +1,5% a +2,5% | +0,9% a +1,9% | 0,761 e 0,903 |
+
+- **O cruzamento por zero piora, com ou sem interpolação** (o mesmo que já se tinha medido). A causa: o filtro de 6 Hz espalha a velocidade ~0,03 s para cada lado, e o início de uma subida em cosseno é muito lento (v ≈ 0 durante uns frames). O zero do sinal filtrado cai a meio da pausa, antes do início real: a duração sai 0,95 → 1,06 s (+11%) e a VM desce na mesma proporção. Com a trajetória ideal e sem ruído acontece o mesmo; não é ruído do seguimento.
+- Nenhuma das duas variantes pedidas entrou no código. A VM continua `deslocamento ÷ tempo` com o limiar de 0,01 m/s (−4% a 0% no banco sintético).
+- A opção C (fronteira a uma fração do pico) fica centrada em 0 com uma fração de ~3%: C2 dá −1% a −3% e C5 +1% a +2,5% (sinal trocado), mas só se mediu no sintético e num vídeo real sem verdade de terreno. Fica por decidir se compensa trocar um limiar absoluto por um relativo ao pico antes de haver vídeos de ginásio com encoder.
+
 **Ainda por testar:** o agachamento e os olímpicos reais, o sprint, o seguimento sem autocolante e a comparação com um encoder ou células fotoelétricas.
 
 ## Fases
