@@ -1,0 +1,13 @@
+import { expect, test } from 'vitest'
+import { fpsFromTimestamps, realTime } from '../src/video/timebase'
+
+test('fps a partir de timestamps, ignorando uma pausa', () => {
+  const ts = [0, 1 / 60, 2 / 60, 3 / 60, 1.5, 1.5 + 1 / 60, 1.5 + 2 / 60, 1.5 + 3 / 60]
+  expect(fpsFromTimestamps(ts)).toBe(60)
+})
+test('sem intervalos válidos assume 30 fps', () => {
+  expect(fpsFromTimestamps([0])).toBe(30)
+})
+test('tempo real = tempo do ficheiro / fator', () => {
+  expect(realTime(8, 8)).toBe(1)
+})
