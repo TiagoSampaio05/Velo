@@ -5,6 +5,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e 
 
 ## [Por lançar]
 
+## [0.1.1] - 2026-12-17
+
+Continua a ser um **pré-lançamento: ainda não foi validada com vídeos reais do iPhone.**
+
 ### Alterado
 
 - **Tempo real de cada frame:** depois de cada seek usa-se o `mediaTime` do `requestVideoFrameCallback` em vez do instante nominal k/fps. Vídeos de fps variável (iPhone) deixam de dar velocidades erradas; um frame repetido é ignorado. Teste com um troço a 40 fps no meio de um vídeo a 60.
@@ -34,5 +38,6 @@ Primeira versão. **Pré-lançamento: ainda não foi validada com vídeos reais 
 - **Câmara lenta do iPhone:** o fator é escolhido à mão e ainda não foi validado com o teste de queda.
 - **Por fazer:** Sprint (adiado até o ginásio estar validado), Histórico, Definições, vista de frente e teste de queda na interface.
 
-[Por lançar]: https://github.com/TiagoSampaio05/Velo/compare/v0.1.0...HEAD
+[Por lançar]: https://github.com/TiagoSampaio05/Velo/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/TiagoSampaio05/Velo/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/TiagoSampaio05/Velo/releases/tag/v0.1.0
