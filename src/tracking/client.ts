@@ -1,5 +1,5 @@
 import type { Disc } from './disc'
-import type { GrayFrame, StepResult } from './manager'
+import type { GrayFrame, StepResult, TrackSample } from './manager'
 import type { Req, Res, ValueMap } from './protocol'
 
 type Body<T extends Req['type']> = Omit<Extract<Req, { type: T }>, 'id'>
@@ -35,8 +35,9 @@ export class TrackingClient {
   findDisc(frame: GrayFrame, rMin: number, rMax: number): Promise<Disc | null> {
     return this.call<'findDisc'>({ type: 'findDisc', frame, rMin, rMax })
   }
-  start(frame: GrayFrame, x: number, y: number, t: number): Promise<boolean> {
-    return this.call<'start'>({ type: 'start', frame, x, y, t })
+  /** `discRadius` (px) segue o disco pelo contorno; `templateRadius` segue por modelo (bola, sem disco). */
+  start(frame: GrayFrame, x: number, y: number, t: number, opts: { templateRadius?: number; discRadius?: number } = {}): Promise<TrackSample | null> {
+    return this.call<'start'>({ type: 'start', frame, x, y, t, ...opts })
   }
   step(frame: GrayFrame, t: number): Promise<StepResult> {
     return this.call<'step'>({ type: 'step', frame, t })

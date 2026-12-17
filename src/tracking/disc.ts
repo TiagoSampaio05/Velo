@@ -1,5 +1,5 @@
 import { solve3 } from '../analysis/linalg'
-import type { GrayFrame } from './manager'
+import { regionOf, type GrayFrame } from './frame'
 
 export interface Disc {
   /** Centro (px) e raio (px) refinados por ajuste de círculo. */
@@ -17,8 +17,9 @@ export const scaleFromDisc = (rPx: number, diameterM = PLATE_DIAMETER_M) => diam
  * Deteta o disco (contorno circular) por transformada de Hough com votos ao longo do gradiente,
  * e refina centro e raio com um ajuste de círculo aos pontos de contorno. Sem DOM.
  * @param rMin raio mínimo e rMax máximo a procurar, em px
+ * @param near se dado, só aceita centros a menos de `maxDist` px de (x, y) (seguimento: procura só perto da previsão)
  */
-export function detectDisc(f: GrayFrame, rMin: number, rMax: number): Disc | null {
+export function detectDisc(f: GrayFrame, rMin: number, rMax: number, near?: { x: number; y: number; maxDist: number }): Disc | null {
   const { g, w, h } = f
   const mag = new Float32Array(w * h), ux = new Float32Array(w * h), uy = new Float32Array(w * h)
   let mx = 0
@@ -71,6 +72,7 @@ export function detectDisc(f: GrayFrame, rMin: number, rMax: number): Disc | nul
   for (let k = 0; k < nr; k++)
     for (let cy = 1; cy < ah - 1; cy++)
       for (let cx = 1; cx < aw - 1; cx++) {
+        if (near && Math.hypot(cx * B - near.x, cy * B - near.y) > near.maxDist) continue
         const s = cell(k, cx, cy)
         if (s > best) { best = s; bk = k; bx = cx; by = cy }
       }
@@ -133,4 +135,16 @@ export function findDisc(f: GrayFrame, rMin: number, rMax: number): Disc | null 
   if (!c) return null
   const fine = detectDisc(f, c.r * 2 * 0.9, c.r * 2 * 1.1)
   return fine ?? { x: c.x * 2 + 0.5, y: c.y * 2 + 0.5, r: c.r * 2, coverage: c.coverage }
+}
+
+/**
+ * Disco de raio conhecido `r` (±8%) com o centro a menos de `S` px de (px, py): para seguir o disco frame a frame.
+ * Só olha para o recorte à volta da previsão, por isso é barato, e o contorno circular não depende da rotação do disco.
+ */
+export function trackDisc(f: GrayFrame, px: number, py: number, r: number, S: number): Disc | null {
+  const half = Math.ceil(r * 1.1 + S + 6)
+  const reg = regionOf(f, px - half, py - half, 2 * half + 1, 2 * half + 1)
+  if (!reg || reg.w < 2 * r || reg.h < 2 * r) return null
+  const d = detectDisc({ g: reg.g, w: reg.w, h: reg.h }, r * 0.92, r * 1.08, { x: px - reg.x0, y: py - reg.y0, maxDist: S })
+  return d && { ...d, x: d.x + reg.x0, y: d.y + reg.y0 }
 }

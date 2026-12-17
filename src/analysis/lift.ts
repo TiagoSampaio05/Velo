@@ -1,4 +1,4 @@
-import { G, LIFTS, type LiftKey } from './exercises'
+import { G, LIFTS, MERGE_GAP_S, type LiftKey } from './exercises'
 import { buildTrajectory, MIN_SAMPLES, type Sample, type Trajectory } from './trajectory'
 
 export interface Rep {
@@ -19,9 +19,22 @@ export type LiftResult = Trajectory & { exKey: LiftKey; reps: Rep[]; loss: numbe
 /** Velocidade média entre os índices s e e = deslocamento / tempo (a média das amostras dá −1,7% por contar n em vez de n−1 intervalos). */
 const meanV = (y: number[], t: number[], s: number, e: number) => (e > s ? (y[e]! - y[s]!) / (t[e]! - t[s]!) : 0)
 
-/** Subidas (fase concêntrica): intervalos [s, e] de velocidade positiva com deslocamento mínimo minD. */
-export function findAscents(y: number[], v: number[], minD: number): Array<[number, number]> {
-  const out: Array<[number, number]> = []
+export interface AscentRules {
+  /** Tempos (s) de cada amostra. */
+  t: number[]
+  /** Duração mínima de uma subida, em s. */
+  minDur: number
+  /** Subidas separadas por menos de isto, sem descerem mais de metade de minD, juntam-se. */
+  mergeGap: number
+}
+
+/**
+ * Subidas (fase concêntrica): intervalos [s, e] de velocidade positiva com deslocamento mínimo minD.
+ * Com `rules`, junta subidas separadas por quebras de velocidade muito curtas e descarta as mais curtas que `minDur`:
+ * ruído do seguimento a oscilar (±2 m/s) dava 6 "repetições" de 14 cm num vídeo com 2 subidas reais.
+ */
+export function findAscents(y: number[], v: number[], minD: number, rules?: AscentRules): Array<[number, number]> {
+  const runs: Array<[number, number]> = []
   const n = v.length
   let i = 0
   while (i < n) {
@@ -30,13 +43,21 @@ export function findAscents(y: number[], v: number[], minD: number): Array<[numb
       while (s > 0 && v[s - 1]! > 0.01) s--
       let e = i
       while (e < n - 1 && v[e + 1]! > 0.01) e++
-      let ymax = -Infinity
-      for (let k = s; k <= e; k++) ymax = Math.max(ymax, y[k]!)
-      if (ymax - y[s]! >= minD) out.push([s, e])
+      runs.push([s, e])
       i = e + 1
     } else i++
   }
-  return out
+  const merged: Array<[number, number]> = []
+  for (const [s, e] of runs) {
+    const prev = merged[merged.length - 1]
+    if (rules && prev && rules.t[s]! - rules.t[prev[1]]! <= rules.mergeGap && y[prev[1]]! - y[s]! < 0.5 * minD) prev[1] = e
+    else merged.push([s, e])
+  }
+  return merged.filter(([s, e]) => {
+    let ymax = -Infinity
+    for (let k = s; k <= e; k++) ymax = Math.max(ymax, y[k]!)
+    return ymax - y[s]! >= minD && (!rules || rules.t[e]! - rules.t[s]! >= rules.minDur)
+  })
 }
 
 export function repMetrics(tr: Trajectory, s: number, e: number, mass: number): Rep {
@@ -81,6 +102,6 @@ export function analyseLift(
   }
   const ex = LIFTS[exKey]
   const tr = buildTrajectory(samples, mPerPx, slow, ex.fc)
-  const reps = findAscents(tr.y, tr.v, ex.minD).map(([s, e]) => repMetrics(tr, s, e, mass))
+  const reps = findAscents(tr.y, tr.v, ex.minD, { t: tr.t, minDur: ex.minDur, mergeGap: MERGE_GAP_S }).map(([s, e]) => repMetrics(tr, s, e, mass))
   return { ...tr, exKey, reps, loss: ex.kind === 'slow' ? velocityLoss(reps) : null }
 }

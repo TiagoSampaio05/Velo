@@ -1,17 +1,7 @@
+import { regionOf, type GrayFrame } from './frame'
 import { nccSearch, norm, patchAt, type Match, type Region, type Template } from './ncc'
 
-/** Frame em tons de cinzento. */
-export interface GrayFrame { g: Float32Array; w: number; h: number }
-
-/** Recorte com limites (como getImageData só da região de procura). null se vazio. */
-export function regionOf(f: GrayFrame, x0: number, y0: number, w: number, h: number): Region | null {
-  x0 = Math.max(0, Math.floor(x0)); y0 = Math.max(0, Math.floor(y0))
-  w = Math.min(f.w - x0, Math.ceil(w)); h = Math.min(f.h - y0, Math.ceil(h))
-  if (w <= 0 || h <= 0) return null
-  const g = new Float32Array(w * h)
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) g[j * w + i] = f.g[(y0 + j) * f.w + x0 + i]!
-  return { g, w, h, x0, y0 }
-}
+export { regionOf, type GrayFrame } from './frame'
 
 /** Modelo de lado 2r+1 centrado em (x, y); null se não couber inteiro no frame (a demo v1 aceitava um modelo descentrado). */
 function templateAt(f: GrayFrame, x: number, y: number, r: number): Template | null {
@@ -48,6 +38,13 @@ export interface TrackerOptions {
   /** Fração do frame que dá o raio de procura normal. */
   searchFrac: number
 }
+
+/**
+ * Raio do modelo (px, vídeo ≤ 720 px) no teste de queda. A bola é pequena (~8 px de raio) e com o raio por defeito (12)
+ * o modelo apanha a mão e o fundo: no vídeo real de queda o seguimento recuperava para a mão e dava g = 1,1 m/s².
+ * Medido num só vídeo (iPhone 12, bola de ~6 cm): raios 5, 7 e 9 deram g = 10,00, 10,07 e 10,25 m/s²; 12 falhou.
+ */
+export const DROP_TEMPLATE_RADIUS = 6
 
 export const DEFAULT_OPTIONS: TrackerOptions = {
   templateRadius: 12, acceptScore: 0.45, doubtScore: 0.25, doubtDist: 0.35, recoverScore: 0.6,
