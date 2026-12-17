@@ -30,18 +30,28 @@ export interface Variant {
   tilt?: number
   /** Outro disco parado perto do que se move. */
   otherDisc?: boolean
+  /** Tirar a barra dos suportes no início: movimento horizontal de 15 cm com uma subida de 5 cm. */
+  unrack?: boolean
+  /** Passos de saída (só agachamento): três passos para trás, com a barra a subir e descer ~4 cm. */
+  steps?: boolean
+  /** Pousar a barra no fim: desce 3 cm e anda 20 cm para o suporte, sobe 5 cm e fica. */
+  rackEnd?: boolean
+  /** Tirar e pousar com subidas de 15 cm em vez de 5 cm: passam o deslocamento mínimo, só as regras as apanham. */
+  big?: boolean
 }
 
 export type ExerciseName = 'agach' | 'supino'
 
-export interface Segment { kind: 'still' | 'down' | 'up'; dur: number }
+/** `move` desloca a barra (dx, dy em m) com perfil cosseno; `down` e `up` são as descidas e subidas das repetições (as únicas que contam). */
+export interface Segment { kind: 'still' | 'down' | 'up' | 'move'; dur: number; dx?: number; dy?: number }
 export interface Expected { vm: number; peak: number; disp: number; dur: number }
 
 export interface Motion {
   segments: Segment[]
   depth: number
-  /** Posição da barra (m, para cima) no instante t. */
+  /** Posição vertical da barra (m, para cima) e horizontal (m, para a direita) no instante t. */
   posAt(t: number): number
+  xAt(t: number): number
   duration: number
   expected: Expected[]
   /** Centro do disco no frame 0 (px). */
@@ -49,29 +59,37 @@ export interface Motion {
 }
 
 /** Agachamento: 2 subidas de 50 cm em 0,95 s e 1,15 s. Supino: 2 subidas de 40 cm em 0,8 s e 1,0 s, com pausa no peito. */
-export function motionFor(ex: ExerciseName): Motion {
+export function motionFor(ex: ExerciseName, v: Pick<Variant, 'unrack' | 'steps' | 'rackEnd' | 'big'> = {}): Motion {
   const depth = ex === 'agach' ? 0.5 : 0.4
   const ups = ex === 'agach' ? [0.95, 1.15] : [0.8, 1.0]
   const downDur = ex === 'agach' ? 0.85 : 1.1
   const pause = ex === 'agach' ? 0.12 : 0.3
   const segments: Segment[] = [{ kind: 'still', dur: 0.5 }]
+  if (v.unrack) segments.push({ kind: 'move', dur: 0.6, dx: v.big ? 0.25 : 0.15, dy: v.big ? 0.15 : 0.05 }, { kind: 'still', dur: 0.4 })
+  if (v.steps && ex === 'agach') {
+    for (let i = 0; i < 3; i++) segments.push({ kind: 'move', dur: 0.5, dx: -0.08, dy: 0.04 }, { kind: 'move', dur: 0.5, dy: -0.04 })
+    segments.push({ kind: 'still', dur: 0.6 })
+  }
   for (const u of ups) segments.push({ kind: 'down', dur: downDur }, { kind: 'still', dur: pause }, { kind: 'up', dur: u }, { kind: 'still', dur: 0.4 })
-  const bounds: Array<{ t0: number; t1: number; y0: number; kind: Segment['kind'] }> = []
-  let t = 0, y = 0
+  if (v.rackEnd) segments.push({ kind: 'move', dur: 0.8, dx: v.big ? -0.3 : -0.2, dy: -0.03 }, { kind: 'move', dur: 0.5, dx: -0.04, dy: v.big ? 0.15 : 0.05 }, { kind: 'still', dur: 0.5 })
+  const bounds: Array<{ t0: number; t1: number; y0: number; x0: number; seg: Segment }> = []
+  let t = 0, y = 0, x = 0
   for (const s of segments) {
-    bounds.push({ t0: t, t1: t + s.dur, y0: y, kind: s.kind })
+    bounds.push({ t0: t, t1: t + s.dur, y0: y, x0: x, seg: s })
     t += s.dur
     if (s.kind === 'down') y -= depth
     if (s.kind === 'up') y += depth
+    if (s.kind === 'move') { y += s.dy ?? 0; x += s.dx ?? 0 }
   }
-  const posAt = (tt: number) => {
-    const b = bounds.find(x => tt < x.t1) ?? bounds[bounds.length - 1]!
+  const at = (tt: number) => {
+    const b = bounds.find(q => tt < q.t1) ?? bounds[bounds.length - 1]!
     const u = Math.min(1, Math.max(0, (tt - b.t0) / (b.t1 - b.t0)))
-    return b.kind === 'down' ? b.y0 - depth * (1 - Math.cos(Math.PI * u)) / 2
-      : b.kind === 'up' ? b.y0 + depth * (1 - Math.cos(Math.PI * u)) / 2 : b.y0
+    const e = (1 - Math.cos(Math.PI * u)) / 2
+    const k = b.seg.kind
+    return { y: k === 'down' ? b.y0 - depth * e : k === 'up' ? b.y0 + depth * e : k === 'move' ? b.y0 + (b.seg.dy ?? 0) * e : b.y0, x: k === 'move' ? b.x0 + (b.seg.dx ?? 0) * e : b.x0 }
   }
   return {
-    segments, depth, posAt, duration: t,
+    segments, depth, posAt: tt => at(tt).y, xAt: tt => at(tt).x, duration: t,
     expected: ups.map(T => ({ vm: depth / T, peak: depth * Math.PI / (2 * T), disp: depth, dur: T })),
     start: { x: 250, y: ex === 'agach' ? 150 : 170 },
   }
@@ -153,7 +171,7 @@ export interface Clip {
 }
 
 export function makeClip(ex: ExerciseName, v: Variant, seed = 1): Clip {
-  const motion = motionFor(ex)
+  const motion = motionFor(ex, v)
   const n = Math.round(motion.duration * FS)
   const th = ((v.tilt ?? 0) * Math.PI) / 180, cs = Math.cos(th), sn = Math.sin(th)
   const mx = W / 2, my = H / 2
@@ -192,7 +210,7 @@ export function makeClip(ex: ExerciseName, v: Variant, seed = 1): Clip {
     const sub: Array<{ cx: number; cy: number; ang: number }> = []
     for (let k = 0; k < K; k++) {
       const tk = K === 1 ? t : t - (k / (K - 1)) / FS
-      sub.push({ cx: motion.start.x, cy: motion.start.y - motion.posAt(Math.max(0, tk)) / MPP, ang: v.logo ? 2 * Math.PI * 1.5 * tk : 0 })
+      sub.push({ cx: motion.start.x + motion.xAt(Math.max(0, tk)) / MPP, cy: motion.start.y - motion.posAt(Math.max(0, tk)) / MPP, ang: v.logo ? 2 * Math.PI * 1.5 * tk : 0 })
     }
     const occ = occluded(i)
     const [icx, icy] = toImage(sub[0]!.cx, sub[0]!.cy)
@@ -265,4 +283,7 @@ export const VARIANTS: Variant[] = [
   { name: 'compressão forte', compress: true },
   { name: 'câmara inclinada 2,5°', tilt: 2.5 },
   { name: 'outro disco parado perto', otherDisc: true },
+  { name: 'tirar e pousar a barra', unrack: true, rackEnd: true },
+  { name: 'tirar e pousar com subidas de 15 cm', unrack: true, rackEnd: true, big: true },
+  { name: 'passos de saída e pousar (agachamento)', unrack: true, steps: true, rackEnd: true },
 ]

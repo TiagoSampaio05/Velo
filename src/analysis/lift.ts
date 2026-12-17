@@ -1,5 +1,6 @@
 import { G, LIFTS, MERGE_GAP_S, type LiftKey } from './exercises'
 import { buildTrajectory, MIN_SAMPLES, type Sample, type Trajectory } from './trajectory'
+import { classifyAscents, RULES } from './validity'
 
 export interface Rep {
   /** Índices (na trajetória) do início, do fim, do pico e do fim da fase propulsiva. */
@@ -12,9 +13,20 @@ export interface Rep {
   disp: number
   /** Força média (fase propulsiva) e de pico, em N; potência média e de pico, em W. */
   fm: number; fp: number; pm: number; pp: number
+  /** false = subida detetada mas não contada (ver `classifyAscents`). Ausente = contada. */
+  contada?: boolean
+  /** Porque é que as regras não a contaram, e o rótulo que se mostra ("tirar da barra", "pousar", "ajuste"). */
+  motivo?: string
+  rotulo?: string
+  /** true se o utilizador decidiu incluir ou excluir esta subida, por cima das regras. */
+  manual?: boolean
 }
 
-export type LiftResult = Trajectory & { exKey: LiftKey; reps: Rep[]; loss: number | null }
+/** Uma repetição conta se não foi marcada como não contada. */
+export const isCounted = (r: Pick<Rep, 'contada'>) => r.contada !== false
+
+/** `reps` são as subidas contadas; `ascents` todas as detetadas (com as não contadas marcadas), por ordem. */
+export type LiftResult = Trajectory & { exKey: LiftKey; reps: Rep[]; ascents: Rep[]; loss: number | null }
 
 /** Velocidade média entre os índices s e e = deslocamento / tempo (a média das amostras dá −1,7% por contar n em vez de n−1 intervalos). */
 const meanV = (y: number[], t: number[], s: number, e: number) => (e > s ? (y[e]! - y[s]!) / (t[e]! - t[s]!) : 0)
@@ -32,8 +44,9 @@ export interface AscentRules {
  * Subidas (fase concêntrica): intervalos [s, e] de velocidade positiva com deslocamento mínimo minD.
  * Com `rules`, junta subidas separadas por quebras de velocidade muito curtas e descarta as mais curtas que `minDur`:
  * ruído do seguimento a oscilar (±2 m/s) dava 6 "repetições" de 14 cm num vídeo com 2 subidas reais.
+ * `minD` manda na junção de subidas; `keepD` (≤ minD) é o deslocamento mínimo para a subida ser devolvida de todo.
  */
-export function findAscents(y: number[], v: number[], minD: number, rules?: AscentRules): Array<[number, number]> {
+export function findAscents(y: number[], v: number[], minD: number, rules?: AscentRules, keepD = minD): Array<[number, number]> {
   const runs: Array<[number, number]> = []
   const n = v.length
   let i = 0
@@ -56,7 +69,7 @@ export function findAscents(y: number[], v: number[], minD: number, rules?: Asce
   return merged.filter(([s, e]) => {
     let ymax = -Infinity
     for (let k = s; k <= e; k++) ymax = Math.max(ymax, y[k]!)
-    return ymax - y[s]! >= minD && (!rules || rules.t[e]! - rules.t[s]! >= rules.minDur)
+    return ymax - y[s]! >= keepD && (!rules || rules.t[e]! - rules.t[s]! >= rules.minDur)
   })
 }
 
@@ -102,6 +115,11 @@ export function analyseLift(
   }
   const ex = LIFTS[exKey]
   const tr = buildTrajectory(samples, mPerPx, slow, ex.fc)
-  const reps = findAscents(tr.y, tr.v, ex.minD, { t: tr.t, minDur: ex.minDur, mergeGap: MERGE_GAP_S }).map(([s, e]) => repMetrics(tr, s, e, mass))
-  return { ...tr, exKey, reps, loss: ex.kind === 'slow' ? velocityLoss(reps) : null }
+  const slowLift = ex.kind === 'slow'
+  // supino e agachamento: devolve também as subidas curtas (tirar e pousar a barra, ajustes) para as marcar como não contadas
+  const found = findAscents(tr.y, tr.v, ex.minD, { t: tr.t, minDur: ex.minDur, mergeGap: MERGE_GAP_S }, slowLift ? RULES.candidateMinD : ex.minD)
+    .map(([s, e]) => repMetrics(tr, s, e, mass))
+  const ascents = slowLift ? classifyAscents(tr, found, ex.minD) : found
+  const reps = ascents.filter(isCounted)
+  return { ...tr, exKey, reps, ascents, loss: slowLift ? velocityLoss(reps) : null }
 }

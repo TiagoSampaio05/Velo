@@ -13,6 +13,7 @@ const KNOWN_FAILING = new Set<string>([])
 export function defineVariantTests(ex: ExerciseName) {
   describe(`sintético difícil: ${ex}`, () => {
     for (const v of VARIANTS) {
+      if (v.steps && ex !== 'agach') continue // passos de saída só no agachamento
       const run = KNOWN_FAILING.has(`${ex}|${v.name}`) ? test.fails : test
       run(v.name, () => {
         const clip = makeClip(ex, v)
@@ -22,7 +23,14 @@ export function defineVariantTests(ex: ExerciseName) {
         expect(m.helpAt, 'pediu ajuda').toBeNull()
         // dois discos iguais: a deteção automática pode apanhar o parado e o utilizador toca no certo; nas outras variantes tem de acertar sozinha
         if (!v.otherDisc) expect(m.autoCalibrated, 'deteção automática do disco').toBe(true)
-        expect(m.reps).toHaveLength(exp.length)
+        expect(m.reps, 'só as repetições verdadeiras contam').toHaveLength(exp.length)
+        // as subidas que não são repetições aparecem como não contadas, com o rótulo certo; sem falsos positivos nas outras variantes
+        const skipped = m.ascents.filter(a => a.contada === false)
+        console.log(`   não contadas: ${skipped.map(a => `${a.rotulo} (${(a.disp * 100).toFixed(1)} cm: ${a.motivo})`).join(' | ') || '—'}`)
+        if (v.unrack) expect(skipped[0]?.rotulo, 'primeira não contada').toBe('tirar da barra')
+        if (v.rackEnd) expect(skipped[skipped.length - 1]?.rotulo, 'última não contada').toBe('pousar')
+        if (v.steps) expect(skipped.filter(a => a.rotulo === 'ajuste').length, 'passos de saída').toBeGreaterThanOrEqual(1)
+        if (!v.unrack && !v.rackEnd && !v.steps) expect(skipped, 'sem falsos positivos').toHaveLength(0)
         m.reps.forEach((r, i) => {
           expect(Math.abs(r.mv - exp[i]!.vm) / exp[i]!.vm, `VM rep ${i + 1}`).toBeLessThan(0.05)
           expect(Math.abs(r.pv - exp[i]!.peak) / exp[i]!.peak, `pico rep ${i + 1}`).toBeLessThan(0.05)

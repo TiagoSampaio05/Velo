@@ -7,7 +7,10 @@ import { ScaledDiscTracker } from './scaledTracker'
 import type { Clip } from './render'
 
 export interface Measured {
+  /** Repetições contadas. */
   reps: Rep[]
+  /** Todas as subidas detetadas, com as não contadas marcadas. */
+  ascents: Rep[]
   track: TrackSample[]
   /** true se a deteção automática apanhou o disco certo; false se foi preciso "tocar" (calibração manual). */
   autoCalibrated: boolean
@@ -45,5 +48,5 @@ export function measure(clip: Clip, ex: LiftKey, load = 100, scale = 1): Measure
   }
   const res = analyseLift(track.map(p => ({ t: p.t, x: p.x, y: p.y })), mPerPx, 1, ex, load)
   if ('err' in res) throw new Error(res.err)
-  return { reps: res.reps, track, autoCalibrated, mPerPx, helpAt, trackMs }
+  return { reps: res.reps, ascents: res.ascents, track, autoCalibrated, mPerPx, helpAt, trackMs }
 }
