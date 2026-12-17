@@ -5,6 +5,22 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e 
 
 ## [Por lançar]
 
+### Corrigido
+- No iPhone, através do servidor de desenvolvimento em http (contexto não seguro), o "Continuar" da Nova análise não fazia nada: `crypto.randomUUID` não existe aí. Os ids vêm agora de `newId()` (`src/storage/id.ts`), que usa `getRandomValues` quando não há `randomUUID`. O acesso a `localStorage` também já não pode partir a app, e `navigator.storage` falha para `false`.
+- Erros que escapavam de um botão passam a aparecer no ecrã (aviso global com "Fechar"), e o "Continuar" mostra a mensagem em vez de falhar em silêncio.
+- Seguimento do disco invariante à rotação: o disco é seguido pelo contorno circular em cada frame, só perto da posição prevista (`DiscTracker`), com um anel do rebordo como apoio quando o disco está tapado. A confiança baixa quando a posição salta mais do que é plausível (acima de 0,05 raios do disco; acima de 0,25 raios é rejeitada). Com o vídeo real da "barra falsa" (sinal de 70 cm, 60 fps) o seguimento por modelo dava repetições falsas e velocidades de ±3 m/s; agora dá 2 subidas, 68 e 73 cm, VM 0,74 e 0,85 m/s (referência 0,79 e 0,89).
+- Segmentação das repetições: duração mínima por subida (por exercício) e junção de subidas separadas por quebras de velocidade com menos de 0,2 s, para que o ruído do seguimento não conte como repetição.
+- Calibração: a pega direita do corte já não sai do cartão "Intervalo da série", "Início aqui" e "Fim aqui" ficam dentro do cartão, há espaço em baixo para a barra de navegação (`env(safe-area-inset-bottom)`) e "Mais" deixa de usar o emoji da roda dentada.
+- Teste de queda: o modelo de seguimento da bola usa 6 px de raio (o de 12 px recuperava para a mão e dava g ≈ 1 m/s² no vídeo real).
+
+### Adicionado
+- Scripts `dev:https` e `preview:https` (`@vitejs/plugin-basic-ssl`, só em desenvolvimento) para testar no iPhone em HTTPS, com certificado autoassinado.
+- Teste de queda (validação) na Nova análise: calibração por dois pontos com distância real (por defeito 1,00 m), bola escolhida à mão, resultado com a gravidade medida, o erro face a 9,81 m/s² e o fator de câmara lenta sugerido (1, 2, 4 ou 8). Fica guardado no histórico como teste de queda e aparece no Início.
+- Nova análise: pergunta única "Gravado em câmara lenta?" (Não / 120 fps / 240 fps), com a lembrança de que no iPhone a câmara lenta chega a ~30 fps com o tempo esticado (fator 4 ou 8). Por defeito é "Não": não se tenta adivinhar pelos metadados do `.mov`, porque `full-frame-rate-playback-intent = 0` também aparece em vídeos normais de 60 fps do iPhone.
+- Teste de integração com o vídeo real da barra falsa (2 subidas, 65–85 cm, VM a menos de 15% da referência) e testes com discos sintéticos a rodar. Salta sem o vídeo ou sem OpenCV.
+- Teste de integração com o vídeo real de queda em câmara lenta (g = 10,06 m/s², +2,6%, com fator 8 e 0,891 m). Salta sozinho sem o vídeo (`test-videos/` não está no repositório) ou sem Python com OpenCV.
+- Base de dados local passa à versão 2 (loja `drops`); as bases antigas migram sem perder dados.
+
 ## [0.1.1] - 2026-12-17
 
 Continua a ser um **pré-lançamento: ainda não foi validada com vídeos reais do iPhone.**

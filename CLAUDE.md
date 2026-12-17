@@ -11,12 +11,14 @@ App web (PWA) que mede a velocidade, a força e a potência da barra em levantam
 ## Estado atual
 
 - Projeto criado (Vite + TS strict + Vitest + vite-plugin-pwa, stack confirmada a 2026-12-17). Repo: `TiagoSampaio05/Velo` (público); trabalho na `develop`, `main` é o que vai para o Pages.
+- **Seguimento do disco:** `src/tracking/discTracker` (contorno circular local, invariante à rotação, anel de apoio, confiança que baixa com saltos) é o usado nos levantamentos; o `Tracker` por modelo fica para a bola (teste de queda) e como alternativa. Validado só com o vídeo da barra falsa (sinal de 70 cm, 60 fps): 2 subidas, 68 e 73 cm, VM 0,74 e 0,85 m/s. Falta vídeo real de ginásio com disco de 45 cm.
+- **Seguimento do disco:** `src/tracking/discTracker` (contorno circular local perto da previsão, invariante à rotação, anel do rebordo como apoio, confiança que baixa com saltos) é o usado nos levantamentos; o `Tracker` por modelo fica para a bola (teste de queda). Validado só com o vídeo da barra falsa (sinal de 70 cm, 60 fps): 2 subidas, 68 e 73 cm, VM 0,74 e 0,85 m/s. Falta vídeo real de ginásio com disco de 45 cm. A segmentação tem duração mínima por exercício (`minDur`, valores por afinar).
 - **Lógica pura, com testes de resposta conhecida:**
   - `src/analysis`: `signal`, `trajectory`, `lift` (VM, VMP, pico, F, P, perda de velocidade), `dropTest`, `sprint`, `profiles` (carga-velocidade e 1RM).
   - `src/tracking`: `ncc`, `manager` (previsão, modelo original e atualizado, frames duvidosos, recuperação em área maior, confiança frame a frame), `disc` (deteção do disco e autocalibração).
   - `src/video` (`timebase`, `source`) e `src/storage` (modelo, CSV, IndexedDB).
-- **Interface:** fluxo Nova análise → Calibração → A analisar → Resultados, mais o Início (últimas análises) e Guardar no IndexedDB. Seguimento e deteção do disco num Web Worker; vídeo lido frame a frame por seek. Testado no Chrome de secretária com o vídeo sintético. Histórico, Definições e Sprint são marcadores "em desenvolvimento".
-- **Falta:** teste no iPhone; ecrãs Histórico e Definições; vista de frente; teste de queda na interface; ícones definitivos. Sprint adiado até o ginásio estar validado (ver `docs/PLANO.md`).
+- **Interface:** fluxo Nova análise → Calibração → A analisar → Resultados, mais o Início (últimas análises) e Guardar no IndexedDB. Seguimento e deteção do disco num Web Worker; vídeo lido frame a frame por seek. Testado no Chrome de secretária com o vídeo sintético. Teste de queda na interface (por defeito 1,00 m entre dois pontos; guardado em `drops`, IndexedDB v2), testado com um vídeo sintético (g = 9,78, erro −0,3%, fator 8) e com um vídeo real de câmara lenta do iPhone 12 no seguimento e na análise (teste de integração: g = 10,06, +2,6%, fator 8; só funciona com o modelo de 6 px, o de 12 px falha). A câmara lenta pergunta-se na Nova análise (Não/120/240 fps) e o valor por defeito é "Não" (os metadados do .mov não servem para detetar câmara lenta, ver `docs/PLANO.md`); falta confirmar no Safari do iPhone. Histórico, Definições e Sprint são marcadores "em desenvolvimento".
+- **Falta:** teste no iPhone; ecrãs Histórico e Definições; vista de frente; ícones definitivos. Sprint adiado até o ginásio estar validado (ver `docs/PLANO.md`).
 - Fase atual: entre a 0 e a 1 (ver `docs/PLANO.md`, secção Fases).
 
 ### Problemas e pendentes
@@ -24,7 +26,7 @@ App web (PWA) que mede a velocidade, a força e a potência da barra em levantam
 - **Nada foi validado com vídeo real do iPhone:** limiares do `Tracker` (0,45 aceitar, 0,25 duvidoso, 0,6 recuperar), deteção do disco (só testada com discos sintéticos), layout a 390 px (o Chrome de teste não deixou mudar a viewport) e tempos de processamento (no Mac, 5 s de vídeo a 60 fps demoram ~1 s e a deteção do disco ~0,6 s; no iPhone vão ser maiores).
 - **VM ainda ~3% abaixo no pipeline completo** com o vídeo sintético (VM 0,51 e 0,43 contra 0,526 e 0,435; picos 0,83 e 0,68, certos). Com a trajetória ideal só falta ~1,6%; o resto é ruído do seguimento e 1% da escala (o disco desenhado mede ~151 px, não os 150 nominais do gerador; o detetor dá 151). Cortar a subida pelo cruzamento por zero piora (ver `docs/PLANO.md`).
 - **Tempo dos frames:** usa o `mediaTime` real do `requestVideoFrameCallback` (testado com fps variável simulado). Falta confirmar com um vídeo de fps variável real do iPhone, e o Safari pode não devolver o `mediaTime` depois de um seek (nesse caso cai no instante nominal).
-- **Câmara lenta do iPhone por fazer:** o fator tem de ser perguntado ao utilizador ou validado com o teste de queda. O início e o fim do vídeo estão a velocidade normal, o que precisa de um vídeo real.
+- **Câmara lenta do iPhone:** o fator é perguntado ao utilizador (por defeito "Não"; sem deteção automática); falta validar no Safari e com os vídeos de ginásio. O início e o fim do vídeo estão a velocidade normal, o que precisa de um vídeo real.
 - **`npm audit`:** aviso moderado em `glob`, dentro do `workbox-build` (só no build). A correção forçada troca de versão do plugin PWA.
 
 ## Stack proposta
@@ -104,5 +106,6 @@ App web (PWA) que mede a velocidade, a força e a potência da barra em levantam
 
 - `npm run dev -- --host`: servidor de desenvolvimento acessível no iPhone (mesma Wi-Fi).
 - `npm run build`: typecheck + build + service worker (`dist/`).
+- `npm run dev:https`: igual, mas em HTTPS com certificado autoassinado (contexto seguro no iPhone: `crypto.randomUUID`, `navigator.storage`). O Safari avisa do certificado; o service worker pode não registar sem o certificado confiado. `npm run preview:https` serve o build.
 - `npm test`: Vitest (`tests/**/*.test.ts`). `npm run typecheck`: só o tsc.
 - Deploy (GitHub Pages): `BASE=/Velo/ npm run build`. A app instalada no iPhone funciona offline, sem o PC.
