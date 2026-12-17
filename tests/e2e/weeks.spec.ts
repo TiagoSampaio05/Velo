@@ -65,6 +65,8 @@ test('semanas de testes: guardar, evolução entre meses e tentativa falhada', a
   const ref = page.locator('.ref-row:not(.table-head)')
   await expect(ref).toHaveCount(1)
   await expect(ref.first()).toContainText('100,0 kg')
+  // 1RM real contra estimado (só 1 carga abaixo: sem perfil, mas a tabela existe e diz porquê)
+  await expect(page.locator('.vs-row:not(.table-head)')).toHaveCount(2)
   // tentativas: a de 110 kg aparece como falhada
   await page.locator('.week-details summary', { hasText: 'dezembro 2026' }).click()
   await expect(page.locator('.week-details[open]')).toContainText('110,0 kg')

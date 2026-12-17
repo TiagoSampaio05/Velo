@@ -1,10 +1,12 @@
 import type { Series, TestWeek } from '../storage/model'
 import { LIFTS } from './exercises'
 import { bestByLoad, bestVelocity, type LoadPoint } from './history'
-import { loadVelocityProfile } from './profiles'
+import { loadVelocityProfile, type Fit } from './profiles'
 
 /**
  * Semanas de testes (uso principal do histórico): por atleta e exercício, a repetição máxima de cada semana e como evolui.
+ * - As semanas são de 1RM real: o 1RM real é a carga mais alta conseguida (a última tentativa conseguida da subida de cargas) e a
+ *   velocidade dessa repetição. Não há data/hora por série, por isso "última conseguida" = a de carga mais alta válida.
  * - Repetição máxima da semana = a melhor repetição (VMP; pico nos olímpicos) da série com a carga mais alta conseguida.
  *   Tentativas falhadas (marcadas, ou sem nenhuma repetição contada) aparecem, mas nunca contam como máximo.
  * - 1RM estimado da semana = reta carga–velocidade das séries válidas *abaixo* da carga máxima (a subida de cargas), levada até à
@@ -21,6 +23,10 @@ export interface WeekResult {
   /** Pontos (carga, melhor velocidade) da subida de cargas usados no 1RM estimado. */
   warmups: LoadPoint[]
   oneRMEstimado: number | null
+  /** Reta carga–velocidade das séries abaixo do 1RM (só se há 3 cargas). */
+  perfil: Fit | null
+  /** 1RM estimado − 1RM real: em kg e em % do real (positivo = a estimativa passa o real). Só com as duas coisas. */
+  diff: { kg: number; pct: number } | null
   /** Velocidade mínima usada e de onde veio; `semanas` = quantas semanas anteriores deram a pessoal. */
   mvt: { valor: number; origem: 'pessoal' | 'referencia'; semanas: number } | null
 }
@@ -64,7 +70,9 @@ export function weekResults(series: Series[], weeks: TestWeek[], atletaId: strin
     const pers = personalMvt(out.map(r => r.max))
     const mvt = ref === undefined ? null : pers ? { valor: pers.valor, origem: 'pessoal' as const, semanas: pers.semanas } : { valor: ref, origem: 'referencia' as const, semanas: 0 }
     const prof = mvt ? loadVelocityProfile(warmups.map(p => p.load), warmups.map(p => p.v), mvt.valor) : null
-    out.push({ week, attempts, max, warmups, oneRMEstimado: prof?.oneRM ?? null, mvt })
+    const est = prof?.oneRM ?? null
+    out.push({ week, attempts, max, warmups, oneRMEstimado: est, perfil: prof ? { a: prof.a, b: prof.b, r2: prof.r2 } : null,
+      diff: est !== null && max ? { kg: est - max.load, pct: (100 * (est - max.load)) / max.load } : null, mvt })
   }
   return out
 }
@@ -106,4 +114,15 @@ export function weekNameFor(mes: string): string {
 export const findWeek = (weeks: TestWeek[], nome: string): TestWeek | undefined => {
   const norm = (x: string) => x.trim().replace(/\s+/g, ' ').toLocaleLowerCase('pt')
   return weeks.find(w => norm(w.nome) === norm(nome))
+}
+
+/** Evolução da diferença estimado − real: para cada semana com diferença, a variação (em pontos percentuais) face à semana anterior com diferença. */
+export function diffTrend(results: WeekResult[]): Array<number | null> {
+  let prev: number | null = null
+  return results.map(r => {
+    if (!r.diff) return null
+    const d = prev === null ? null : r.diff.pct - prev
+    prev = r.diff.pct
+    return d
+  })
 }

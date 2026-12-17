@@ -1,6 +1,6 @@
 import { bestByLoad, bestVelocity, inversions, loadVelocityFit } from '../../analysis/history'
 import { LIFTS, type LiftKey } from '../../analysis/exercises'
-import { personalMvt, referenceLoads, weekResults, type WeekResult } from '../../analysis/testWeeks'
+import { diffTrend, personalMvt, referenceLoads, weekResults, type WeekResult } from '../../analysis/testWeeks'
 import { athleteLabels } from '../../storage/athletes'
 import { seriesToCsv, weekToCsv } from '../../storage/csv'
 import type { Series } from '../../storage/model'
@@ -36,6 +36,11 @@ function testesHtml(res: WeekResult[], mine: Series[], lift: LiftKey): string {
   const table = `<div class="panel table-panel history-group"><div class="table-title"><div><span class="eyebrow">Semana a semana</span><h3>Repetição máxima e 1RM estimado</h3></div><span class="chart-unit">${res.length} ${res.length === 1 ? 'semana' : 'semanas'}</span></div>
     <div class="analysis-row week-row table-head"><span>Semana</span><span>Carga máxima</span><span>${vName}</span><span>1RM estimado</span><span>Velocidade mínima usada</span></div>${res.map(weekRow).join('')}
     <p class="muted note">1RM estimado: reta carga–velocidade das séries abaixo da carga máxima, até à velocidade mínima. Usa a velocidade mínima pessoal (a da repetição máxima das semanas anteriores) quando existe, senão a de referência do exercício.</p></div>`
+  const trend = diffTrend(res)
+  const vsTable = LIFTS[lift].mvt === undefined ? '' : `<div class="panel table-panel history-group"><div class="table-title"><div><span class="eyebrow">Fiabilidade da estimativa</span><h3>1RM real e estimado</h3></div><span class="chart-unit">kg</span></div>
+    <div class="analysis-row vs-row table-head"><span>Semana</span><span>1RM real</span><span>Estimado</span><span>Diferença</span><span>Face ao mês anterior</span></div>
+    ${res.map((r, i) => `<div class="analysis-row vs-row"><span><b>${esc(r.week.nome)}</b></span><span>${r.max ? `${fmt(r.max.load, 1)} <small>(${fmt(r.max.v)} m/s)</small>` : '—'}</span><span>${r.oneRMEstimado ? fmt(r.oneRMEstimado, 1) : '—'}</span><span>${r.diff ? `${sign(r.diff.kg, 1)} kg (${sign(r.diff.pct, 1)}%)` : '—'}</span><span>${trend[i] === null || trend[i] === undefined ? '—' : `${sign(trend[i]!, 1)} pontos`}</span></div>`).join('')}
+    <p class="muted note">Diferença = estimado − real. Perto de 0 quer dizer que o perfil carga–velocidade dos aquecimentos previu bem o 1RM; positivo, que passou o real. Cada semana tem o seu perfil nos detalhes abaixo.</p></div>`
   const refMvt = LIFTS[lift].mvt
   const pers = personalMvt(res.map(r => r.max))
   const mvtCard = refMvt === undefined ? '' : `<div class="panel form-panel mvt-card"><span class="eyebrow">Velocidade mínima pessoal</span>
@@ -48,8 +53,9 @@ function testesHtml(res: WeekResult[], mine: Series[], lift: LiftKey): string {
   const attempts = `<div class="panel table-panel history-group"><div class="table-title"><div><span class="eyebrow">Detalhe</span><h3>Tentativas de cada semana</h3></div></div>
     ${[...res].reverse().map(r => `<details class="week-details"><summary><b>${esc(r.week.nome)}</b> <span class="muted">${r.attempts.length} ${r.attempts.length === 1 ? 'série' : 'séries'}</span></summary>
       ${r.attempts.map(a => `<div class="analysis-row"><span>${fmt(a.load, 1)} kg${a.seriesId === r.max?.seriesId ? ' <i class="max-tag">máxima</i>' : ''}</span><b>${a.v === null ? '—' : `${fmt(a.v)} m/s`}</b><span>${a.falhada ? '<em class="check-tag">falhada</em>' : 'válida'}${a.verificar ? ' <em class="check-tag">a verificar</em>' : ''}</span></div>`).join('')}
+      ${r.perfil ? `<div class="week-profile"><div class="muted">Perfil dos aquecimentos (${r.warmups.length} cargas, R² ${fmt(r.perfil.r2, 2)}): 1RM real ${r.max ? fmt(r.max.load, 1) : '—'} kg, estimado ${r.oneRMEstimado ? fmt(r.oneRMEstimado, 1) : '—'} kg${r.diff ? ` (${sign(r.diff.kg, 1)} kg, ${sign(r.diff.pct, 1)}%)` : ''}.</div><div class="chart-box" data-profile="${esc(r.week.id)}"></div></div>` : '<p class="muted">Sem perfil: precisa de 3 cargas abaixo do 1RM, todas filmadas.</p>'}
       <button class="btn secondary" data-weekcsv="${esc(r.week.id)}">Copiar CSV da semana</button></details>`).join('')}</div>`
-  return `${kpis}${mvtCard}<div class="panel chart-panel"><div class="chart-heading"><div><span class="eyebrow">Evolução</span><h3>Carga máxima e velocidade da repetição máxima</h3></div><span class="chart-unit">kg · m/s</span></div><div class="chart-box" id="wk"></div></div>${table}${refTable}${attempts}`
+  return `${kpis}${mvtCard}<div class="panel chart-panel"><div class="chart-heading"><div><span class="eyebrow">Evolução</span><h3>Carga máxima e velocidade da repetição máxima</h3></div><span class="chart-unit">kg · m/s</span></div><div class="chart-box" id="wk"></div></div>${table}${vsTable}${refTable}${attempts}`
 }
 
 /** Histórico: análises guardadas por atleta e exercício, relação carga-velocidade e cópia do CSV. */
@@ -154,6 +160,10 @@ export async function history(): Promise<Screen> {
     body.innerHTML = testesHtml(res, mine, lift)
     const box = body.querySelector<HTMLElement>('#wk')
     if (box) responsive(box, 230, (w, h) => weeksChart(res.map(r => ({ label: monthLabel(r.week.mes), load: r.max?.load ?? null, v: r.max?.v ?? null })), w, h))
+    body.querySelectorAll<HTMLElement>('[data-profile]').forEach(b => {
+      const r = res.find(x => x.week.id === b.dataset.profile)!
+      responsive(b, 200, (w, h) => loadVelocityChart(r.warmups, r.perfil, w, h))
+    })
     body.querySelectorAll<HTMLButtonElement>('[data-weekcsv]').forEach(b => b.addEventListener('click', async () => {
       const w = weeks.find(x => x.id === b.dataset.weekcsv)!
       const wr = res.find(r => r.week.id === w.id)

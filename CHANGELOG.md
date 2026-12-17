@@ -6,6 +6,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e 
 ## [Por lançar]
 
 ### Adicionado
+- **1RM real contra estimado** por semana de testes: 1RM real e a velocidade dessa repetição, perfil carga–velocidade dos aquecimentos (só as séries abaixo do 1RM), 1RM estimado, diferença em kg e % e a sua evolução de mês para mês. O guia manda filmar todas as séries da subida de cargas.
 - **Semanas de testes:** ao guardar, "É um teste" associa a análise a uma semana (mês e nome propostos, editáveis) e "Tentativa falhada" guarda-a sem contar como máximo. A repetição máxima da semana é a melhor repetição da carga mais alta conseguida.
 - **Histórico, vista principal:** evolução entre semanas de testes por atleta e exercício (carga máxima e velocidade da repetição máxima por mês, cargas de referência repetidas entre meses com a diferença, 1RM estimado, tentativas de cada semana). As análises de treino ficam no separador "Treino".
 - **Velocidade mínima pessoal:** a da repetição máxima das semanas anteriores substitui a de referência no 1RM estimado; a tabela mostra qual foi usada.

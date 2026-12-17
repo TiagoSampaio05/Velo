@@ -31,6 +31,6 @@ test('"Como fazer uma semana de testes" está em docs/guia e fica fora dos passo
   const g = testWeekGuide()
   expect(g.title).toBe('Como fazer uma semana de testes')
   const txt = g.html.replace(/<[^>]+>/g, ' ')
-  for (const t of ['É um teste', 'Tentativa falhada', 'carga máxima', 'velocidade mínima pessoal', 'identificador', 'CSV']) expect(txt, t).toContain(t)
+  for (const t of ['É um teste', 'Tentativa falhada', 'carga máxima', 'Filma todas as séries da subida de cargas', '1RM real', 'velocidade mínima pessoal', 'identificador', 'CSV']) expect(txt, t).toContain(t)
   expect(guideSteps().some(s => s.title === g.title)).toBe(false)
 })

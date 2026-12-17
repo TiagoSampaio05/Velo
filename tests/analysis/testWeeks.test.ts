@@ -113,3 +113,28 @@ describe('semana de testes: nome e mês', () => {
     expect(findWeek(ws, 'Testes · 2027-01')).toBeUndefined()
   })
 })
+
+import { diffTrend } from '../../src/analysis/testWeeks'
+describe('1RM estimado contra o real', () => {
+  test('diferença em kg e %, perfil dos aquecimentos e evolução mês a mês', () => {
+    const weeks = [W('w1', '2026-10'), W('w2', '2026-11')]
+    // reta 1,2 − 0,01·L, mvt de referência 0,17 ⇒ estimado 103; real 100 ⇒ +3 kg (+3 %)
+    const mk = (w: string, real: number) => [50, 60, 70, 80].map(l => ser(w, l, [line(l)])).concat([ser(w, real, [0.2])])
+    const rs = weekResults([...mk('w1', 100), ...mk('w2', 98)], weeks, 'a1', 'supino')
+    expect(rs[0]!.perfil!.a).toBeCloseTo(1.2, 6)
+    expect(rs[0]!.perfil!.b).toBeCloseTo(-0.01, 6)
+    expect(rs[0]!.diff!.kg).toBeCloseTo(3, 3)
+    expect(rs[0]!.diff!.pct).toBeCloseTo(3, 3)
+    // 2.ª semana: velocidade mínima pessoal 0,2 ⇒ estimado 100; real 98 ⇒ +2 kg (+2,04 %)
+    expect(rs[1]!.diff!.kg).toBeCloseTo(2, 3)
+    expect(rs[1]!.diff!.pct).toBeCloseTo(200 / 98, 3)
+    const t = diffTrend(rs)
+    expect(t[0]).toBeNull()
+    expect(t[1]).toBeCloseTo(200 / 98 - 3, 3)
+  })
+  test('sem perfil (menos de 3 cargas) não há estimativa nem diferença', () => {
+    const [r] = weekResults([ser('w1', 60, [0.6]), ser('w1', 100, [0.2])], [W('w1', '2026-12')], 'a1', 'supino')
+    expect(r!.perfil).toBeNull()
+    expect(r!.diff).toBeNull()
+  })
+})
