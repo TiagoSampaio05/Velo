@@ -5,6 +5,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e 
 
 ## [Por lançar]
 
+## [0.2.0] - 2026-12-17
+
+**Pré-lançamento.** O tempo e a escala foram verificados com um teste de queda livre real em câmara lenta (g = 10,06 m/s², +2,6%, num só vídeo), e o seguimento com um vídeo real de uma "barra falsa" (sinal de 70 cm). **Ainda não há testes com levantamentos reais, no ginásio, com discos verdadeiros.**
+
 ### Corrigido
 - No iPhone, através do servidor de desenvolvimento em http (contexto não seguro), o "Continuar" da Nova análise não fazia nada: `crypto.randomUUID` não existe aí. Os ids vêm agora de `newId()` (`src/storage/id.ts`), que usa `getRandomValues` quando não há `randomUUID`. O acesso a `localStorage` também já não pode partir a app, e `navigator.storage` falha para `false`.
 - Erros que escapavam de um botão passam a aparecer no ecrã (aviso global com "Fechar"), e o "Continuar" mostra a mensagem em vez de falhar em silêncio.
@@ -20,6 +24,14 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e 
 - Teste de integração com o vídeo real da barra falsa (2 subidas, 65–85 cm, VM a menos de 15% da referência) e testes com discos sintéticos a rodar. Salta sem o vídeo ou sem OpenCV.
 - Teste de integração com o vídeo real de queda em câmara lenta (g = 10,06 m/s², +2,6%, com fator 8 e 0,891 m). Salta sozinho sem o vídeo (`test-videos/` não está no repositório) ou sem Python com OpenCV.
 - Base de dados local passa à versão 2 (loja `drops`); as bases antigas migram sem perder dados.
+
+### Limitações conhecidas
+
+- **Levantamentos reais não validados:** nada foi testado em agachamento, supino ou olímpicos reais, no ginásio, com discos verdadeiros de 45 cm. O seguimento do disco só foi visto com o sinal de 70 cm, e a duração mínima das subidas (`minDur`) e o limiar para juntar subidas são valores por afinar.
+- **Sem referência independente:** não há comparação com um encoder linear nem com células fotoelétricas (estas só para o sprint, no próximo mês). A velocidade média do vídeo da barra falsa ficou 4–6% abaixo da referência da demo v1, e a escala é fixa no frame inicial, por isso a aproximação à câmara dá erro.
+- **Teste de queda:** só um vídeo real em câmara lenta; com o modelo de 6 px dá +2,6%, mas o erro cresce com o raio do modelo. A câmara lenta é sempre escolhida à mão (Não / 120 / 240 fps).
+- **iPhone e Safari:** nada foi verificado no Safari do iPhone. Faltam o layout a 390 px, os tempos de processamento (no Mac, 333 frames de 1080p demoram cerca de 19 s), o offline e o service worker em HTTPS.
+- **Por fazer:** Sprint, Histórico, Definições, vista de frente e ícones definitivos.
 
 ## [0.1.1] - 2026-12-17
 
@@ -54,6 +66,7 @@ Primeira versão. **Pré-lançamento: ainda não foi validada com vídeos reais 
 - **Câmara lenta do iPhone:** o fator é escolhido à mão e ainda não foi validado com o teste de queda.
 - **Por fazer:** Sprint (adiado até o ginásio estar validado), Histórico, Definições, vista de frente e teste de queda na interface.
 
-[Por lançar]: https://github.com/TiagoSampaio05/Velo/compare/v0.1.1...HEAD
+[Por lançar]: https://github.com/TiagoSampaio05/Velo/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/TiagoSampaio05/Velo/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/TiagoSampaio05/Velo/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/TiagoSampaio05/Velo/releases/tag/v0.1.0
