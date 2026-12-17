@@ -6,11 +6,13 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e 
 ## [Por lançar]
 
 ### Adicionado
+- **Testes de robustez:** banco de vídeos sintéticos difíceis (8 variantes em agachamento e supino) e testes ponta a ponta com Playwright, por localhost e por http num IP da rede (contexto não seguro), com job `e2e` no CI.
 - **Histórico:** análises guardadas agrupadas por atleta e exercício (filtros por atleta e exercício; testes de queda quando não há filtro), cartões com nº de análises, melhor velocidade e carga máxima, e o gráfico carga–velocidade (melhor VMP por carga, ou pico nos olímpicos) com reta de mínimos quadrados, R² e contagem de inversões. O R² só aparece com 3 cargas diferentes. **Copiar CSV** copia as análises filtradas (se a área de transferência não estiver disponível, mostra o texto para copiar à mão).
 - **Guia de filmagem** em 4 ecrãs curtos, mostrado na primeira utilização e que se pode rever em "Mais". O texto está em `docs/guia/*.md` (a mesma fonte servirá ao README da 1.0.0).
 - **Explicação das métricas:** tocar em VM, VMP, pico, perda de velocidade, força ou potência nos Resultados abre uma explicação curta (de `docs/guia/metricas.md`).
 
 ### Corrigido
+- A deteção automática do disco falhava com luz a piscar (faixas de brilho): o limiar de arestas tem agora um piso relativo ao p99,5.
 - Marcas do eixo das velocidades com 2 casas quando o passo é 0,25 (0,75 já não aparece como 0,8).
 
 ## [0.2.0] - 2026-12-17

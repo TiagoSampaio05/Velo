@@ -201,6 +201,18 @@ A demo (reference/demo-v1.html) funcionou bem no supino filmado no iPhone em vel
 - Câmara lenta do iPhone: o ficheiro chega a 30 fps com o tempo esticado (fator 8 para 240 fps, 4 para 120 fps). A app tem de saber o fator: perguntar ao utilizador ao escolher o vídeo. Atenção: `com.apple.quicktime.full-frame-rate-playback-intent = 0` também aparece em vídeos normais de 60 fps do iPhone 12, por isso **não serve** para detetar câmara lenta; se se tentar detetar sozinho, usar outros indícios (por exemplo, a taxa de captura nos metadados) e confirmar sempre com o utilizador. A queda tem de cair na parte lenta do vídeo (o início e o fim estão a velocidade normal).
 - Os vídeos de teste não devem passar pelo WhatsApp (recomprime e converte câmara lenta em velocidade normal): usar AirDrop ou a app Ficheiros.
 
+### Banco de vídeos sintéticos difíceis (2026-12-17)
+
+Gerador em TypeScript (`tests/synthetic/`, corre no CI): agachamento (2 subidas de 50 cm, 0,95 s e 1,15 s) e supino (2 de 40 cm, 0,8 s e 1,0 s), 60 fps, disco de 45 cm = 150 px, com a resposta calculada à mão (VM = D/T, pico = D·π/2T). Variantes: base, logótipo e furos a rodar, desfocagem de movimento, luz a piscar, mão a tapar ~1/4 do disco (9 frames por subida), compressão forte (DCT 8×8, qualidade ~10), câmara a 2,5° e outro disco parado perto. **Todas as 16 passam** os critérios (repetições certas, VM e pico a menos de 5%, deslocamento a menos de 2 cm, sem pedir ajuda), sem afrouxar nenhum. O que se aprendeu:
+
+- **Luz a piscar partia a deteção automática do disco** (faixas suaves e coerentes passavam o percentil de gradiente e afogavam os votos do rebordo): corrigido com um piso de 12% do p99,5 no limiar das arestas. Fica fraco: a deteção global ainda falha em alguns frames desta variante (1 de 8 frames medidos, com amplitude de 30%); o seguimento, que procura só perto da previsão, não é afetado. A calibração usa o 1.º frame, por isso há risco de o utilizador ter de tocar no disco.
+- **Dois discos iguais:** a deteção automática apanha o parado (empate). O utilizador tem de tocar no disco certo; o teste emula esse toque sem erro. Não se tenta escolher sozinho.
+- **VM sistematicamente baixa:** 1–4% abaixo do valor certo (supino, subida de 0,8 s: −3,8%), por causa do filtro de 6 Hz e do limiar de 0,01 m/s no início e no fim; é o viés já conhecido da VM, e o pico sai certo (±1,5%). Está perto do limite de 5%: subidas mais curtas e rápidas vão passá-lo.
+- A mão a tapar 1/4 do disco **não** altera a medição: o ajuste de círculo continua a ver ~70% do contorno. Oclusões maiores ou à frente do rebordo superior não foram testadas.
+- São vídeos sintéticos: o fundo é ruído suave, o disco é liso e a luz é uniforme. Não substituem o ginásio.
+
+Testes ponta a ponta (Playwright, Chromium headless, `npm run test:e2e`): o mesmo fluxo completo, com um vídeo sintético, por localhost e pelo IP da rede em http. Reintroduzir `crypto.randomUUID` direto faz o teste em http falhar. Limite: o Chromium não é o Safari do iPhone (WebKit, HEVC, layout a 390 px, tempos).
+
 **Ainda por testar:** o agachamento e os olímpicos reais, o sprint, o seguimento sem autocolante e a comparação com um encoder ou células fotoelétricas.
 
 ## Fases
