@@ -1,6 +1,6 @@
 import { toGray } from '../tracking/ncc'
 import type { GrayFrame } from '../tracking/manager'
-import { fpsFromTimestamps } from './timebase'
+import { fpsFromTimestamps, resolveFrameTime } from './timebase'
 
 const MAX_SIDE = 720
 
@@ -43,11 +43,18 @@ export class VideoSource {
     await this.seek(0)
   }
 
-  /** Posiciona no frame que contém o instante t (segundos do ficheiro) e desenha-o no canvas. */
-  async seek(t: number): Promise<void> {
+  /**
+   * Posiciona no frame que contém o instante t (segundos do ficheiro), desenha-o no canvas e devolve o
+   * instante real desse frame (mediaTime do requestVideoFrameCallback). Em vídeos de fps variável, como
+   * os do iPhone, o frame nem sempre está em t: o instante nominal k/fps daria velocidades erradas.
+   */
+  async seek(t: number): Promise<number> {
     const v = this.video
     // um quarto de frame para dentro do intervalo evita cair no frame anterior por arredondamento
     const target = Math.max(0, Math.min(this.duration, t + 0.25 / this.fps))
+    let frameTime: number | null = null
+    const rvfc = 'requestVideoFrameCallback' in v
+    const handle = rvfc ? v.requestVideoFrameCallback((_n, md) => { frameTime = md.mediaTime }) : 0
     if (Math.abs(v.currentTime - target) > 1e-4) {
       await new Promise<void>(ok => {
         const done = () => { v.removeEventListener('seeked', done); clearTimeout(timer); ok() }
@@ -56,7 +63,11 @@ export class VideoSource {
         v.currentTime = target
       })
     }
+    // o frame novo é apresentado logo a seguir ao 'seeked'; dá-lhe um instante para chegar
+    for (let i = 0; rvfc && frameTime === null && i < 15; i++) await new Promise(r => setTimeout(r, 10))
+    if (rvfc && frameTime === null) v.cancelVideoFrameCallback(handle)
     this.cx.drawImage(v, 0, 0, this.w, this.h)
+    return resolveFrameTime(frameTime, t)
   }
 
   /** Frame atual em tons de cinzento (novo buffer de cada vez, para poder ser transferido ao worker). */

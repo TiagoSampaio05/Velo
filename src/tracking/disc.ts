@@ -1,3 +1,4 @@
+import { solve3 } from '../analysis/linalg'
 import type { GrayFrame } from './manager'
 
 export interface Disc {
@@ -77,28 +78,28 @@ export function detectDisc(f: GrayFrame, rMin: number, rMax: number): Disc | nul
   for (let k = nr - 1; k > bk; k--) if (cell(k, bx, by) >= 0.35 * best) { bk = k; break }
   if (best === 0) return null
 
-  // refinamento: ajuste algébrico (Kåsa) aos pontos de contorno a ±4 px do círculo candidato
+  // refinamento geométrico (Gauss-Newton sobre cx, cy, r) só com contorno forte e de direção radial: o ruído
+  // de fundo e os pormenores internos não puxam o raio (o ajuste algébrico anterior dava +1,4%)
   let cx = bx * B, cy = by * B, r = (r0 + bk) * B
-  for (let it = 0; it < 3; it++) {
-    let n = 0, sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0, sz = 0, sxz = 0, syz = 0
+  for (let it = 0; it < 6; it++) {
+    const band = it < 2 ? 5 : 2.5
+    const A = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], R = [0, 0, 0]
+    let n = 0
     for (const i of edges) {
       const x = i % w, y = (i / w) | 0
       const d = Math.hypot(x - cx, y - cy)
-      if (Math.abs(d - r) > 4) continue
-      const z = x * x + y * y
-      n++; sx += x; sy += y; sxx += x * x; syy += y * y; sxy += x * y; sz += z; sxz += x * z; syz += y * z
+      if (d < 1 || Math.abs(d - r) > band) continue
+      const px = (x - cx) / d, py = (y - cy) / d
+      if (Math.abs(ux[i]! * px + uy[i]! * py) < 0.85) continue
+      const wgt = mag[i]!, e = d - r
+      const J = [-px, -py, -1]
+      for (let a2 = 0; a2 < 3; a2++) { R[a2]! -= wgt * J[a2]! * e; for (let b2 = 0; b2 < 3; b2++) A[a2]![b2]! += wgt * J[a2]! * J[b2]! }
+      n++
     }
     if (n < 10) break
-    // resolve [sxx sxy sx; sxy syy sy; sx sy n]·[A B C] = [sxz syz sz], com x²+y² = A·x + B·y + C
-    const M = [[sxx, sxy, sx], [sxy, syy, sy], [sx, sy, n]]
-    const R = [sxz, syz, sz]
-    const det = (m: number[][]) =>
-      m[0]![0]! * (m[1]![1]! * m[2]![2]! - m[1]![2]! * m[2]![1]!) - m[0]![1]! * (m[1]![0]! * m[2]![2]! - m[1]![2]! * m[2]![0]!) + m[0]![2]! * (m[1]![0]! * m[2]![1]! - m[1]![1]! * m[2]![0]!)
-    const D = det(M)
-    if (Math.abs(D) < 1e-9) break
-    const col = (c: number) => M.map((row, i) => row.map((v, j) => (j === c ? R[i]! : v)))
-    const A = det(col(0)) / D, Bc = det(col(1)) / D, C = det(col(2)) / D
-    cx = A / 2; cy = Bc / 2; r = Math.sqrt(Math.max(0, C + cx * cx + cy * cy))
+    const dlt = solve3(A, R)
+    if (!dlt.every(Number.isFinite)) break
+    cx += dlt[0]; cy += dlt[1]; r += dlt[2]
   }
   // cobertura angular: só conta contorno forte e com gradiente radial (o ruído de fundo tem direção aleatória)
   const seen = new Set<number>()

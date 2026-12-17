@@ -78,24 +78,25 @@ export function processing(): Screen {
   void (async () => {
     try {
       const tr = tracking()
-      await src.seek(t0)
+      const tFirst = await src.seek(t0)
       fc.path = []
-      const started = await tr.start(src.gray(), target.x, target.y, t0)
+      const started = await tr.start(src.gray(), target.x, target.y, tFirst)
       if (!started) throw new Error('O alvo está demasiado perto da borda do vídeo. Volta à calibração e marca-o mais ao centro.')
-      add({ t: t0, x: target.x, y: target.y, conf: 1, state: 'good' })
+      add({ t: tFirst, x: target.x, y: target.y, conf: 1, state: 'good' })
       paint(0)
       for (let k = 1; k <= n && !dead && !stop; k++) {
-        const t = t0 + k * dt
-        await src.seek(t)
+        // tempo real do frame (fps variável); se o seek devolver o mesmo frame, o Tracker ignora-o
+        const t = await src.seek(t0 + k * dt)
         const frame = src.gray()
         const r = await tr.step(frame, t)
         if (dead) return
-        if (r.status === 'ok' || r.status === 'doubtful' || r.status === 'recovered') add(r.sample)
+        if (r.status === 'ok' || r.status === 'doubtful' || r.status === 'recovered') {
+          if (r.sample.t > samples[samples.length - 1]!.t) add(r.sample)
+        }
         else if (r.status === 'help') {
           fc.render()
           const p = await askHelp(t)
           if (!p || dead) break
-          await src.seek(t)
           const f2 = src.gray()
           if (!(await tr.resume(f2, p.x, p.y, t))) { q(root, '#lostTitle').textContent = 'Alvo demasiado perto da borda'; continue }
           add({ t, x: p.x, y: p.y, conf: 1, state: 'recovered' })

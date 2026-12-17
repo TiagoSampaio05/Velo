@@ -5,6 +5,11 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e 
 
 ## [Por lançar]
 
+### Alterado
+
+- **Tempo real de cada frame:** depois de cada seek usa-se o `mediaTime` do `requestVideoFrameCallback` em vez do instante nominal k/fps. Vídeos de fps variável (iPhone) deixam de dar velocidades erradas; um frame repetido é ignorado. Teste com um troço a 40 fps no meio de um vídeo a 60.
+- **Escala do disco mais exata:** o centro e o raio do disco passam a ser ajustados por um ajuste geométrico (Gauss-Newton) só com contorno forte e radial. No vídeo sintético o diâmetro medido passou de 152 para 151 px (o disco desenhado tem ~151 px na meia intensidade do rebordo) e a VM de 0,50/0,42 para 0,51/0,43 m/s.
+
 ## [0.1.0] - 2026-12-17
 
 Primeira versão. **Pré-lançamento: ainda não foi validada com vídeos reais do iPhone.**

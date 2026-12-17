@@ -22,7 +22,8 @@ App web (PWA) que mede a velocidade, a força e a potência da barra em levantam
 ### Problemas e pendentes
 
 - **Nada foi validado com vídeo real do iPhone:** limiares do `Tracker` (0,45 aceitar, 0,25 duvidoso, 0,6 recuperar), deteção do disco (só testada com discos sintéticos), layout a 390 px (o Chrome de teste não deixou mudar a viewport) e tempos de processamento (no Mac, 5 s de vídeo a 60 fps demoram ~1 s e a deteção do disco ~0,6 s; no iPhone vão ser maiores).
-- **VM ~5% abaixo no pipeline completo** com o vídeo sintético (VM 0,50 e 0,42 contra 0,526 e 0,435; picos certos). Com a trajetória ideal só falta ~1,6%, por isso o resto vem do ruído do seguimento e da escala. Cortar a subida pelo cruzamento por zero piora (ver `docs/PLANO.md`).
+- **VM ainda ~3% abaixo no pipeline completo** com o vídeo sintético (VM 0,51 e 0,43 contra 0,526 e 0,435; picos 0,83 e 0,68, certos). Com a trajetória ideal só falta ~1,6%; o resto é ruído do seguimento e 1% da escala (o disco desenhado mede ~151 px, não os 150 nominais do gerador; o detetor dá 151). Cortar a subida pelo cruzamento por zero piora (ver `docs/PLANO.md`).
+- **Tempo dos frames:** usa o `mediaTime` real do `requestVideoFrameCallback` (testado com fps variável simulado). Falta confirmar com um vídeo de fps variável real do iPhone, e o Safari pode não devolver o `mediaTime` depois de um seek (nesse caso cai no instante nominal).
 - **Câmara lenta do iPhone por fazer:** o fator tem de ser perguntado ao utilizador ou validado com o teste de queda. O início e o fim do vídeo estão a velocidade normal, o que precisa de um vídeo real.
 - **`npm audit`:** aviso moderado em `glob`, dentro do `workbox-build` (só no build). A correção forçada troca de versão do plugin PWA.
 

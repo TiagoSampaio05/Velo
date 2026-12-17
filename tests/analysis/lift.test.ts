@@ -53,3 +53,32 @@ describe('agachamento sintético (números de referência do CLAUDE.md)', () => 
     expect(analyseLift(squat([0.95]).slice(0, 5), MPP, 1, 'agach', 100)).toHaveProperty('err')
   })
 })
+
+describe('fps variável (vídeos do iPhone)', () => {
+  /** Posição contínua do mesmo agachamento: parado 0,5 s, descida 0,85 s, pausa 0,12 s, subida 0,95 s (cosseno), repouso. */
+  const pos = (t: number) => {
+    const d0 = 0.5, d1 = d0 + 0.85, u0 = d1 + 0.12, u1 = u0 + 0.95
+    if (t < d0) return 0
+    if (t < d1) return -0.25 * (1 - Math.cos((Math.PI * (t - d0)) / 0.85))
+    if (t < u0) return -0.5
+    if (t < u1) return -0.5 + 0.25 * (1 - Math.cos((Math.PI * (t - u0)) / 0.95))
+    return 0
+  }
+  // a subida (de 1,97 s a 2,92 s) é filmada a 40 fps e o resto a 60: o iPhone baixa o fps de forma variável
+  const times: number[] = [0]
+  while (times[times.length - 1]! < 3.2) { const t = times[times.length - 1]!; times.push(t + (t >= 1.9 && t < 3.0 ? 1 / 40 : 1 / 60)) }
+  const mk = (t: (i: number) => number): Sample[] => times.map((tr, i) => ({ t: t(i), x: 320, y: 260 - pos(tr) / MPP }))
+
+  test('com os instantes reais o pico da subida fica certo (0,827 m/s)', () => {
+    const r = analyseLift(mk(i => times[i]!), MPP, 1, 'agach', 100)
+    if ('err' in r) throw new Error(r.err)
+    expect(Math.abs(r.reps[0]!.pv - 0.827)).toBeLessThan(0.02)
+  })
+  test('com o instante nominal k/fps o erro é bem maior (é por isso que se usa o tempo real)', () => {
+    const real = analyseLift(mk(i => times[i]!), MPP, 1, 'agach', 100)
+    const nominal = analyseLift(mk(i => i / 60), MPP, 1, 'agach', 100)
+    if ('err' in real || 'err' in nominal) throw new Error('análise falhou')
+    const e = (r: typeof real) => Math.abs(r.reps[0]!.pv - 0.827)
+    expect(e(nominal)).toBeGreaterThan(2 * e(real))
+  })
+})

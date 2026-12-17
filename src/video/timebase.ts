@@ -9,3 +9,11 @@ export function fpsFromTimestamps(ts: number[]): number {
 
 /** Tempo real = tempo do ficheiro / fator de câmara lenta. */
 export const realTime = (fileTime: number, slow: number) => fileTime / slow
+
+/**
+ * Instante real (s) do frame apresentado depois de um seek. `mediaTime` vem do requestVideoFrameCallback;
+ * se faltar, ou se estiver absurdamente longe do pedido (frame errado), usa o instante pedido.
+ */
+export function resolveFrameTime(mediaTime: number | null, requested: number): number {
+  return mediaTime !== null && Number.isFinite(mediaTime) && Math.abs(mediaTime - requested) <= 0.25 ? mediaTime : requested
+}
