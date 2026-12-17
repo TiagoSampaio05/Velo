@@ -1,0 +1,268 @@
+import type { GrayFrame } from '../../src/tracking/frame'
+
+/**
+ * Gerador de vídeos sintéticos de levantamentos com velocidade conhecida, em TypeScript puro (corre no CI, sem Python,
+ * sem OpenCV, sem ficheiros de vídeo). Cada frame é desenhado por cima de um fundo estático; a posição da barra vem de
+ * um perfil cosseno, por isso VM, pico e deslocamento de cada subida calculam-se à mão:
+ *   posição = D·(1 − cos πu)/2 ,  VM = D/T ,  pico = D·π/(2T) ,  deslocamento = D.
+ * Continua a ideia de reference/gen_squat_video.py (640×480, 60 fps, disco de 45 cm = 150 px).
+ */
+
+export const FS = 60
+export const W = 640
+export const H = 480
+export const DISC_R = 75
+export const MPP = 0.45 / (2 * DISC_R)
+
+export interface Variant {
+  name: string
+  /** Logótipo (cunhas claras) e furos a rodar com o disco. */
+  logo?: boolean
+  /** Desfocagem de movimento: obturador aberto o intervalo todo do frame. */
+  blur?: boolean
+  /** Luz a piscar: faixas de brilho que andam e variação global. */
+  flicker?: boolean
+  /** Mão/braço a tapar ~1/4 do disco durante alguns frames de cada subida. */
+  occlude?: boolean
+  /** Compressão forte: blocos 8×8 DCT com a tabela JPEG de luminância ×5 (qualidade ~10). */
+  compress?: boolean
+  /** Inclinação da câmara em graus. */
+  tilt?: number
+  /** Outro disco parado perto do que se move. */
+  otherDisc?: boolean
+}
+
+export type ExerciseName = 'agach' | 'supino'
+
+export interface Segment { kind: 'still' | 'down' | 'up'; dur: number }
+export interface Expected { vm: number; peak: number; disp: number; dur: number }
+
+export interface Motion {
+  segments: Segment[]
+  depth: number
+  /** Posição da barra (m, para cima) no instante t. */
+  posAt(t: number): number
+  duration: number
+  expected: Expected[]
+  /** Centro do disco no frame 0 (px). */
+  start: { x: number; y: number }
+}
+
+/** Agachamento: 2 subidas de 50 cm em 0,95 s e 1,15 s. Supino: 2 subidas de 40 cm em 0,8 s e 1,0 s, com pausa no peito. */
+export function motionFor(ex: ExerciseName): Motion {
+  const depth = ex === 'agach' ? 0.5 : 0.4
+  const ups = ex === 'agach' ? [0.95, 1.15] : [0.8, 1.0]
+  const downDur = ex === 'agach' ? 0.85 : 1.1
+  const pause = ex === 'agach' ? 0.12 : 0.3
+  const segments: Segment[] = [{ kind: 'still', dur: 0.5 }]
+  for (const u of ups) segments.push({ kind: 'down', dur: downDur }, { kind: 'still', dur: pause }, { kind: 'up', dur: u }, { kind: 'still', dur: 0.4 })
+  const bounds: Array<{ t0: number; t1: number; y0: number; kind: Segment['kind'] }> = []
+  let t = 0, y = 0
+  for (const s of segments) {
+    bounds.push({ t0: t, t1: t + s.dur, y0: y, kind: s.kind })
+    t += s.dur
+    if (s.kind === 'down') y -= depth
+    if (s.kind === 'up') y += depth
+  }
+  const posAt = (tt: number) => {
+    const b = bounds.find(x => tt < x.t1) ?? bounds[bounds.length - 1]!
+    const u = Math.min(1, Math.max(0, (tt - b.t0) / (b.t1 - b.t0)))
+    return b.kind === 'down' ? b.y0 - depth * (1 - Math.cos(Math.PI * u)) / 2
+      : b.kind === 'up' ? b.y0 + depth * (1 - Math.cos(Math.PI * u)) / 2 : b.y0
+  }
+  return {
+    segments, depth, posAt, duration: t,
+    expected: ups.map(T => ({ vm: depth / T, peak: depth * Math.PI / (2 * T), disp: depth, dur: T })),
+    start: { x: 250, y: ex === 'agach' ? 150 : 170 },
+  }
+}
+
+/** Intervalos de tempo (s) das subidas, para a oclusão e para os testes. */
+export function ascentWindows(m: Motion): Array<[number, number]> {
+  const out: Array<[number, number]> = []
+  let t = 0
+  for (const s of m.segments) { if (s.kind === 'up') out.push([t, t + s.dur]); t += s.dur }
+  return out
+}
+
+// ---- utilitários ----
+const hash = (a: number, b: number) => {
+  let h = (a * 374761393 + b * 668265263) | 0
+  h = (h ^ (h >>> 13)) * 1274126177
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296
+}
+const rng = (seed: number) => { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296 } }
+const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x)
+
+/** Tons de cinzento (0–255) do disco: corpo, anel do rebordo, miolo (ponta da barra) e ponto central. */
+const BODY = 95, RIM = 60, HUB = 200, DOT = 20, LOGO = 215, HOLE = 20, SKIN = 135, BAR = 160
+
+/** Cinzento e opacidade do disco no ponto (dx, dy) relativo ao centro, com o disco rodado de `ang`. */
+function shadeDisc(dx: number, dy: number, ang: number, logo: boolean): [number, number] {
+  const d = Math.hypot(dx, dy)
+  const a = clamp01(DISC_R + 0.5 - d)
+  if (a <= 0) return [0, 0]
+  let g = BODY
+  const rr = Math.abs(d - 0.73 * DISC_R)
+  g += (RIM - g) * clamp01(1.5 - rr) // anel de ~2 px
+  if (logo && d > 0.25 * DISC_R && d < 0.85 * DISC_R) {
+    let phi = Math.atan2(dy, dx) - ang
+    phi = ((phi % (2 * Math.PI / 3)) + 2 * Math.PI / 3) % (2 * Math.PI / 3)
+    if (Math.abs(phi - Math.PI / 3) < 0.4) g = LOGO
+  }
+  if (logo) {
+    for (let k = 0; k < 5; k++) {
+      const th = ang + (k * 2 * Math.PI) / 5
+      const hd = Math.hypot(dx - 0.55 * DISC_R * Math.cos(th), dy - 0.55 * DISC_R * Math.sin(th))
+      g += (HOLE - g) * clamp01(0.09 * DISC_R + 0.5 - hd)
+    }
+  }
+  g += (HUB - g) * clamp01(10.5 - d)
+  g += (DOT - g) * clamp01(4.5 - d)
+  return [g, a]
+}
+
+// DCT 8×8 e tabela JPEG de luminância ×5
+const DCT = Array.from({ length: 8 }, (_, k) => Array.from({ length: 8 }, (_, n) => (k === 0 ? Math.SQRT1_2 : 1) * 0.5 * Math.cos(((2 * n + 1) * k * Math.PI) / 16)))
+const QTAB = [16, 11, 10, 16, 24, 40, 51, 61, 12, 12, 14, 19, 26, 58, 60, 55, 14, 13, 16, 24, 40, 57, 69, 56, 14, 17, 22, 29, 51, 87, 80, 62, 18, 22, 37, 56, 68, 109, 103, 77, 24, 35, 55, 64, 81, 104, 113, 92, 49, 64, 78, 87, 103, 121, 120, 101, 72, 92, 95, 98, 112, 100, 103, 99]
+
+function compress(f: Float32Array, w: number, h: number, scale = 5) {
+  const blk = new Float64Array(64), tmp = new Float64Array(64), co = new Float64Array(64)
+  for (let by = 0; by + 8 <= h; by += 8)
+    for (let bx = 0; bx + 8 <= w; bx += 8) {
+      for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) blk[j * 8 + i] = f[(by + j) * w + bx + i]! - 128
+      for (let j = 0; j < 8; j++) for (let k = 0; k < 8; k++) { let s = 0; for (let i = 0; i < 8; i++) s += DCT[k]![i]! * blk[j * 8 + i]!; tmp[j * 8 + k] = s }
+      for (let k = 0; k < 8; k++) for (let l = 0; l < 8; l++) { let s = 0; for (let j = 0; j < 8; j++) s += DCT[l]![j]! * tmp[j * 8 + k]!; co[l * 8 + k] = s }
+      for (let q = 0; q < 64; q++) { const st = QTAB[q]! * scale; co[q] = Math.round(co[q]! / st) * st }
+      for (let j = 0; j < 8; j++) for (let k = 0; k < 8; k++) { let s = 0; for (let l = 0; l < 8; l++) s += DCT[l]![j]! * co[l * 8 + k]!; tmp[j * 8 + k] = s }
+      for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { let s = 0; for (let k = 0; k < 8; k++) s += DCT[k]![i]! * tmp[j * 8 + k]!; f[(by + j) * w + bx + i] = s + 128 }
+    }
+}
+
+export interface Clip {
+  w: number; h: number; n: number; fps: number
+  times: number[]
+  motion: Motion
+  /** Disco que se move: centro (px) e raio no frame 0; o "toque" do utilizador. */
+  disc0: { x: number; y: number; r: number }
+  /** Centro do outro disco parado, se houver. */
+  other: { x: number; y: number } | null
+  frame(i: number): GrayFrame
+  /** Fração do disco tapada (px) no frame i, 0 se não houver oclusão. */
+  occludedFraction(i: number): number
+}
+
+export function makeClip(ex: ExerciseName, v: Variant, seed = 1): Clip {
+  const motion = motionFor(ex)
+  const n = Math.round(motion.duration * FS)
+  const th = ((v.tilt ?? 0) * Math.PI) / 180, cs = Math.cos(th), sn = Math.sin(th)
+  const mx = W / 2, my = H / 2
+  // imagem → cena (rotação inversa); cena → imagem
+  const toScene = (px: number, py: number): [number, number] => [mx + (px - mx) * cs + (py - my) * sn, my - (px - mx) * sn + (py - my) * cs]
+  const toImage = (sx: number, sy: number): [number, number] => [mx + (sx - mx) * cs - (sy - my) * sn, my + (sx - mx) * sn + (sy - my) * cs]
+  const other = v.otherDisc ? { x: motion.start.x + 2 * DISC_R + 12, y: 330 } : null
+
+  // fundo estático: manchas suaves + ruído fixo (+ outro disco)
+  const bg = new Float32Array(W * H)
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const [sx, sy] = toScene(x, y)
+      const cx = Math.floor(sx / 40), cy = Math.floor(sy / 40), fx = sx / 40 - cx, fy = sy / 40 - cy
+      const a = hash(cx, cy), b = hash(cx + 1, cy), c = hash(cx, cy + 1), d = hash(cx + 1, cy + 1)
+      const smooth = a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy
+      let g = 48 + 14 * smooth + 8 * (hash(x, y) - 0.5)
+      if (other) {
+        const [gd, al] = shadeDisc(sx - other.x, sy - other.y, 0.4, false)
+        g += (gd - g) * al
+      }
+      bg[y * W + x] = g
+    }
+
+  const occWindows = v.occlude ? ascentWindows(motion).map(([a]) => [Math.round((a + 0.3) * FS), Math.round((a + 0.3) * FS) + 9] as [number, number]) : []
+  const occluded = (i: number) => occWindows.some(([a, b]) => i >= a && i < b)
+  const OCC_X = 0.4 * DISC_R, OCC_Y = 0.9 * DISC_R
+  const K = v.blur ? 9 : 1
+  const out = new Float32Array(W * H)
+
+  const frame = (i: number): GrayFrame => {
+    out.set(bg)
+    const t = i / FS
+    const bbox = DISC_R + 10 + (v.blur ? 14 : 0)
+    // posição da barra (cena) em K instantes do intervalo de exposição [t − 1/FS, t]
+    const sub: Array<{ cx: number; cy: number; ang: number }> = []
+    for (let k = 0; k < K; k++) {
+      const tk = K === 1 ? t : t - (k / (K - 1)) / FS
+      sub.push({ cx: motion.start.x, cy: motion.start.y - motion.posAt(Math.max(0, tk)) / MPP, ang: v.logo ? 2 * Math.PI * 1.5 * tk : 0 })
+    }
+    const occ = occluded(i)
+    const [icx, icy] = toImage(sub[0]!.cx, sub[0]!.cy)
+    const x0 = Math.max(0, Math.floor(icx - bbox)), x1 = Math.min(W, Math.ceil(icx + bbox))
+    const y0 = Math.max(0, Math.floor(icy - bbox - 6)), y1 = Math.min(H, Math.ceil(icy + bbox + 6))
+    // faixa da barra (toda a largura) e área do disco
+    for (let y = y0; y < y1; y++) {
+      for (let x = 0; x < W; x++) {
+        const inDisc = x >= x0 && x < x1
+        const [sx, sy] = toScene(x, y)
+        let acc = 0
+        for (const s of sub) {
+          let g = bg[y * W + x]!
+          // barra: faixa horizontal de 12 px
+          g += (BAR - g) * clamp01(6.5 - Math.abs(sy - s.cy))
+          if (inDisc) {
+            const [gd, al] = shadeDisc(sx - s.cx, sy - s.cy, s.ang, !!v.logo)
+            g += (gd - g) * al
+          }
+          if (occ) {
+            // mão/braço rigidamente ligado à barra: tapa o disco à esquerda de cx − 0,4R, só em |dy| < 0,9R
+            const ox = clamp01(s.cx - OCC_X - sx + 0.5), oy = clamp01(OCC_Y + 0.5 - Math.abs(sy - s.cy))
+            g += (SKIN - g) * ox * oy
+          }
+          acc += g
+        }
+        out[y * W + x] = acc / K
+      }
+    }
+    // luz a piscar
+    if (v.flicker) {
+      const glob = 1 + 0.08 * Math.sin(2 * Math.PI * i * 0.4)
+      for (let y = 0; y < H; y++) {
+        const gain = glob * (1 + 0.3 * Math.sin(2 * Math.PI * (y / 70 + 0.29 * i)))
+        for (let x = 0; x < W; x++) out[y * W + x]! *= gain
+      }
+    }
+    // ruído do sensor
+    const r = rng(seed * 100003 + i)
+    for (let p = 0; p < W * H; p++) out[p]! += (r() + r() - 1) * 3.5
+    const res = Float32Array.from(out)
+    if (v.compress) compress(res, W, H)
+    for (let p = 0; p < res.length; p++) res[p] = Math.min(255, Math.max(0, Math.round(res[p]!)))
+    return { g: res, w: W, h: H }
+  }
+
+  const [d0x, d0y] = toImage(motion.start.x, motion.start.y)
+  return {
+    w: W, h: H, n, fps: FS, times: Array.from({ length: n }, (_, i) => i / FS), motion,
+    disc0: { x: d0x, y: d0y, r: DISC_R }, other, frame,
+    occludedFraction: i => {
+      if (!occluded(i)) return 0
+      let inside = 0, cover = 0
+      for (let y = -DISC_R; y <= DISC_R; y++) for (let x = -DISC_R; x <= DISC_R; x++) {
+        if (x * x + y * y > DISC_R * DISC_R) continue
+        inside++
+        if (x < -OCC_X && Math.abs(y) < OCC_Y) cover++
+      }
+      return cover / inside
+    },
+  }
+}
+
+export const VARIANTS: Variant[] = [
+  { name: 'base' },
+  { name: 'logótipo e furos a rodar', logo: true },
+  { name: 'desfocagem de movimento', blur: true },
+  { name: 'luz a piscar', flicker: true },
+  { name: 'mão a tapar 1/4 do disco', occlude: true },
+  { name: 'compressão forte', compress: true },
+  { name: 'câmara inclinada 2,5°', tilt: 2.5 },
+  { name: 'outro disco parado perto', otherDisc: true },
+]
