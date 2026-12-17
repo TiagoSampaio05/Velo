@@ -63,6 +63,7 @@ for (const t of targets) {
 
     // Resultados
     await expect(page.locator('.metric-grid')).toBeVisible({ timeout: 200_000 })
+    await expect(page.locator('.check-banner'), 'análise normal não fica "a verificar"').toHaveCount(0)
     const rows = page.locator('.rep-row:not(.rep-head)')
     await expect(rows).toHaveCount(2)
     const note = (await page.locator('.note').textContent())!

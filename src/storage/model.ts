@@ -23,6 +23,8 @@ export interface Series {
   reps: Rep[]
   /** Subidas detetadas que não contam (tirar e pousar a barra, ajustes, ou excluídas pelo utilizador), com o motivo. */
   naoContadas?: Rep[]
+  /** Motivos pelos quais a análise está "a verificar" (valores implausíveis, muitos frames incertos, disco achatado); ausente ou vazio = nada a assinalar. */
+  verificar?: string[]
 }
 
 export interface SprintRecord {

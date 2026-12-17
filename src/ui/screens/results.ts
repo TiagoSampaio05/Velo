@@ -1,4 +1,5 @@
 import { analyseLift, isCounted, velocityLoss, type LiftResult, type Rep } from '../../analysis/lift'
+import { plausibilityIssues } from '../../analysis/plausibility'
 import { RULES } from '../../analysis/validity'
 import { DROP, LIFTS } from '../../analysis/exercises'
 import { ALGORITHM_VERSION } from '../../analysis/version'
@@ -58,6 +59,7 @@ export function results(): Screen {
     const B = best >= 0 ? reps[best]! : null
     const bestAsc = B ? ascents.indexOf(ascents.find(a => a.s === B.s)!) : -1
     const maxPeakPower = reps.length ? Math.max(...reps.map(p => p.pp)) : null
+    const issues = plausibilityIssues(key, reps, flow.samples.length ? lowConf / flow.samples.length : 0, flow.discFlat)
     const v = (x: number | null | undefined, d = 2) => (x === null || x === undefined ? '—' : fmt(x, d))
     const row = (p: Rep, i: number) => `<div class="rep-row${i === best ? ' best' : ''}"><b>${String(i + 1).padStart(2, '0')}${i === best ? ' <i>Melhor</i>' : ''}</b><span>${fmt(p.mv)}</span><span>${fmt(p.mpv)}</span><span>${fmt(p.pv)}</span><span>${fmt(p.disp * 100, 1)}</span><span>${fmt(p.fm, 0)}</span><span>${fmt(p.pm, 0)}</span><span>${fmt(p.pp, 0)}</span></div>`
     let n = 0
@@ -69,6 +71,7 @@ export function results(): Screen {
     }
     q(root, '#titleBox').innerHTML = `<p class="eyebrow">Análise concluída · ${when}</p><h1>${esc(ex.nome)}<span class="accent">.</span></h1><p class="muted">${esc(flow.athleteName)} · ${fmt(flow.massKg, 1)} kg · ${reps.length} ${reps.length === 1 ? 'repetição' : 'repetições'}</p>`
     q(root, '#body').innerHTML = `
+    ${issues.length ? `<div class="error-demo check-banner" role="status"><span class="error-icon">?</span><div><b>A verificar</b><ul>${issues.map(i => `<li>${esc(i)}</li>`).join('')}</ul></div></div>` : ''}
     ${reps.length ? '' : '<div class="error-demo" role="status"><span class="error-icon">!</span><div><b>Nenhuma subida conta.</b><p>Toca numa subida (no gráfico ou na lista) para a incluir.</p></div></div>'}
     <div class="result-hero"><div class="has-help" role="button" tabindex="0" data-metric="${oly ? 'pico' : 'vmp'}"><span class="eyebrow light">${oly ? 'Pico de velocidade' : 'VMP · Velocidade média propulsiva'}</span><div class="big-metric">${v(B && (oly ? B.pv : B.mpv))} <small>m/s</small></div><span class="positive">${B ? `Melhor repetição: ${best + 1}` : 'Sem repetições'}</span></div>
       <div class="result-hero-meta"><div><span>Carga</span><b>${fmt(flow.massKg, 1)} kg</b></div><div><span>Repetições</span><b>${String(reps.length).padStart(2, '0')}</b></div><div><span>Exercício</span><b>${esc(ex.nome)}</b></div></div><div class="hero-orbit"></div></div>
@@ -137,6 +140,7 @@ export function results(): Screen {
         reps,
         // as subidas não contadas (e as decisões do utilizador) guardam-se com a análise
         naoContadas: ascents.filter(a => !isCounted(a)),
+        verificar: plausibilityIssues(key, reps, flow.samples.length ? lowConf / flow.samples.length : 0, flow.discFlat),
       }
       await repo.put('series', s)
       savedId = s.id

@@ -16,7 +16,7 @@ export async function home(): Promise<Screen> {
       const ex = LIFTS[s.exercicio]
       const best = ex.kind === 'oly' ? Math.max(...s.reps.map(r => r.pv)) : Math.max(...s.reps.map(r => r.mpv))
       const date = date_.get(s.sessaoId) ?? ''
-      return { date, row: `<div class="analysis-row"><span><b>${ex.nome}</b><small class="row-sub">${esc(name.get(s.atletaId) ?? '')} · ${s.reps.length} rep.</small></span><span>${fmt(s.cargaKg, 1)} kg</span><strong>${fmt(best)} m/s</strong><span>${esc(date)}</span></div>` }
+      return { date, row: `<div class="analysis-row"><span><b>${ex.nome}</b><small class="row-sub">${esc(name.get(s.atletaId) ?? '')} · ${s.reps.length} rep.${s.verificar?.length ? ' · a verificar' : ''}</small></span><span>${fmt(s.cargaKg, 1)} kg</span><strong>${fmt(best)} m/s</strong><span>${esc(date)}</span></div>` }
     }),
     ...drops.map(d => ({ date: d.data.slice(0, 10), row: `<div class="analysis-row"><span><b>Teste de queda</b><small class="row-sub">Câmara lenta ${d.fatorCamaraLenta}× · erro ${fmt(d.erroPct, 1)}%</small></span><span>—</span><strong>${fmt(d.gMs2)} m/s²</strong><span>${esc(d.data.slice(0, 10))}</span></div>` })),
   ]
