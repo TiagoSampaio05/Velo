@@ -89,6 +89,13 @@ As que falham ficam marcadas com o motivo e um rótulo ("tirar da barra" = a pri
 - **Olímpicos fora:** no arranque, na metida e no arremesso a barra sai do chão e a primeira subida não tem descida antes; as regras não se aplicam sem testar com vídeos desses exercícios.
 - Com a série sem nenhuma repetição que cumpra as regras (ex.: vídeo cortado a meio), nada conta e o utilizador pode incluir à mão.
 
+**Afinações seguintes (2026-12-17), todas só com testes sintéticos:**
+- **Pausa no supino:** a descida conta desde o fim da subida anterior, por isso qualquer pausa parada é aceite (testado 1,5 s no banco e 3 s à mão).
+- **Repetição falhada:** subida que passa as regras 2 e 3 mas fica abaixo de 80% da amplitude da mediana das *outras* subidas válidas (a regra 4 passou de 50% para 80%) ⇒ rótulo "falhada". Com 2 repetições compara com a outra. 80% é um palpite: em vídeo real a variação normal entre repetições pode obrigar a afinar.
+- **Achatamento do disco** (`src/tracking/ellipse.ts`): ajuste de elipse ao rebordo em 90 direções; erro < 2 pontos em elipses sintéticas de 0 a 25%; acima de 10% avisa. Medido no frame da calibração (nada validado com um disco real visto na diagonal).
+- **"A verificar"** (`src/analysis/plausibility.ts`): deslocamento por repetição acima de 100 cm agachamento, 80 supino, 180 arranque, 160 metida, 90 arremesso; pico acima de 2,5 / 2,0 / 3,5 / 3,0 / 3,0 m/s; mais de 25% de frames incertos; disco achatado. Limites são palpites.
+- **4K:** o ficheiro é reduzido para 720 px de lado maior antes da análise; o 4K só custa mais a ler (30 ms por frame contra 17 ms) e não melhora a medição.
+
 ### Corte automático por defeito
 
 Depois de o disco ser confirmado, o corte automático corre sozinho uma vez (se o utilizador ainda não cortou) e mostra "Proposto automaticamente" nas pegas. Mexer nas pegas, "Início aqui", "Fim aqui" ou "Usar o vídeo inteiro" fixa o corte: nunca mais muda sozinho (o botão "Corte automático" volta a propor, por pedido).

@@ -6,6 +6,12 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e 
 ## [Por lançar]
 
 ### Adicionado
+- **Supino com pausa** (até ~3 s parado no peito) conta; **repetição falhada ou parcial** (abaixo de 80% da amplitude das outras) fica "falhada": aparece no gráfico, mas fora da VMP, da perda de velocidade e do perfil carga-velocidade.
+- **Câmara na diagonal:** mede o achatamento do disco (ajuste de elipse); acima de 10% os Resultados avisam "filma mais de lado: a escala pode estar errada".
+- **"A verificar":** limites por exercício (deslocamento, pico, frames incertos) marcam a análise com o motivo, nos Resultados, no Histórico e no Início.
+- **Vídeos 4K:** aviso ao carregar e nota no guia de filmagem (1080p a 60 fps). Medido com um 4K sintético: 1,9 s por segundo de vídeo contra 1,1 s a 640×480.
+- **Próxima série** nos Resultados; **carga** com botões −2,5 / +2,5 / +5 kg e a última carga por atleta e exercício como valor inicial.
+- Teste e2e **sem rede** (service worker ativo, build servido).
 - **Tirar, pousar e ajustar a barra não contam como repetições** (supino e agachamento): uma subida só conta com uma descida mesmo antes (≥ 60%), sobretudo vertical e com amplitude ≥ 50% da mediana. As outras ficam a cinzento nos gráficos, com o motivo e o rótulo ("tirar da barra", "pousar", "ajuste"); tocar numa subida (gráfico ou lista) inclui ou exclui, as métricas e a perda de velocidade recalculam e a escolha guarda-se com a análise. Só testado com vídeos sintéticos; os olímpicos não mudam.
 - **Corte automático por defeito** ("Proposto automaticamente"), com o botão "Usar o vídeo inteiro"; se mexeres no corte, nunca mais muda sozinho.
 - **Definições:** atletas (acrescentar, renomear, apagar com confirmação e o número de análises que leva), exercício e diâmetro do disco por defeito, estado do armazenamento persistente.
