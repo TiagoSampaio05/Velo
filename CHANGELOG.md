@@ -6,6 +6,11 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e 
 ## [Por lançar]
 
 ### Adicionado
+- **Semanas de testes:** ao guardar, "É um teste" associa a análise a uma semana (mês e nome propostos, editáveis) e "Tentativa falhada" guarda-a sem contar como máximo. A repetição máxima da semana é a melhor repetição da carga mais alta conseguida.
+- **Histórico, vista principal:** evolução entre semanas de testes por atleta e exercício (carga máxima e velocidade da repetição máxima por mês, cargas de referência repetidas entre meses com a diferença, 1RM estimado, tentativas de cada semana). As análises de treino ficam no separador "Treino".
+- **Velocidade mínima pessoal:** a da repetição máxima das semanas anteriores substitui a de referência no 1RM estimado; a tabela mostra qual foi usada.
+- **Treinador:** a importação junta os atletas pelo id (dois "João" de telemóveis diferentes não se misturam e distinguem-se por uma referência), junta semanas de testes com o mesmo nome e mostra um resumo do que entra por atleta. CSV por semana de testes. Cópia de segurança v2 (as v1 abrem-se na mesma); IndexedDB v3.
+- Guia "Como fazer uma semana de testes" (`docs/guia/semana-de-testes.md`, em Definições).
 - **Supino com pausa** (até ~3 s parado no peito) conta; **repetição falhada ou parcial** (abaixo de 80% da amplitude das outras) fica "falhada": aparece no gráfico, mas fora da VMP, da perda de velocidade e do perfil carga-velocidade.
 - **Câmara na diagonal:** mede o achatamento do disco (ajuste de elipse); acima de 10% os Resultados avisam "filma mais de lado: a escala pode estar errada".
 - **"A verificar":** limites por exercício (deslocamento, pico, frames incertos) marcam a análise com o motivo, nos Resultados, no Histórico e no Início.

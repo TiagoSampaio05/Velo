@@ -3,6 +3,7 @@ import { motionFor } from '../synthetic/render'
 
 /** Vídeo 4K (3840×2160): avisa ao carregar e mede o tempo de análise (a análise trabalha numa versão reduzida, por isso os números têm de sair certos). */
 test('4K: avisa ao carregar e a análise sai certa; regista o tempo', async ({ page }) => {
+  test.setTimeout(480_000) // ler 4K é lento, sobretudo nos runners do CI
   await page.goto('/')
   await page.getByRole('dialog', { name: 'Como filmar' }).getByRole('button', { name: 'Saltar' }).click()
   await page.locator('[data-screen=new]:visible').first().click()

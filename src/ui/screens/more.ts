@@ -8,7 +8,7 @@ import { db } from '../db'
 import { el, esc, q } from '../dom'
 import { getPref, setPref } from '../prefs'
 import { flow } from '../state'
-import { showGuide } from '../guide'
+import { showGuide, showTestWeekGuide } from '../guide'
 import { confirmDialog, openModal } from '../overlay'
 
 const NOMES = { athletes: 'atletas', sessions: 'sessões', series: 'análises', sprints: 'sprints', drops: 'testes de queda', weeks: 'semanas de testes' } as const
@@ -24,7 +24,7 @@ export async function more(): Promise<Screen> {
     <div class="page-head"><div><p class="eyebrow">Preferências</p><h1>Definições<span class="accent">.</span></h1><p class="muted">Atletas, medição, ajuda e dados guardados neste dispositivo.</p></div></div>
     <div class="panel form-panel"><div class="chart-heading"><div><span class="eyebrow">Guia</span><h3>Como filmar</h3></div></div>
       <p class="muted">Quatro ecrãs curtos: telemóvel parado e de lado, disco inteiro no quadro, 60 fps e câmara lenta, e um vídeo por série.</p>
-      <button class="btn primary" id="guide">Ver o guia</button></div>
+      <button class="btn primary" id="guide">Ver o guia</button> <button class="btn secondary" id="weekGuide">Como fazer uma semana de testes</button></div>
     <div class="panel form-panel"><div class="chart-heading"><div><span class="eyebrow">Equipa</span><h3>Atletas</h3></div></div>
       <div id="athletes"></div>
       <div class="inline-add"><input id="newName" class="text-input" type="text" placeholder="Nome do novo atleta" autocomplete="off" maxlength="60" aria-label="Nome do novo atleta"><button class="btn secondary" id="addAthlete">Acrescentar</button></div>
@@ -42,6 +42,7 @@ export async function more(): Promise<Screen> {
     <p class="muted version">Velo v${__APP_VERSION__}</p>
   </section>`)
   q(root, '#guide').addEventListener('click', showGuide)
+  q(root, '#weekGuide').addEventListener('click', showTestWeekGuide)
 
   // --- atletas ---
   const repo = await db()

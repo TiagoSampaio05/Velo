@@ -25,3 +25,12 @@ test('cada métrica dos Resultados tem explicação em docs/guia/metricas.md', (
   expect(metricText('vm')!.title).toBe('VM · Velocidade média')
   expect(metricText('vmp')!.title).toBe('VMP · Velocidade média propulsiva')
 })
+
+import { testWeekGuide } from '../src/ui/guide'
+test('"Como fazer uma semana de testes" está em docs/guia e fica fora dos passos de filmagem', () => {
+  const g = testWeekGuide()
+  expect(g.title).toBe('Como fazer uma semana de testes')
+  const txt = g.html.replace(/<[^>]+>/g, ' ')
+  for (const t of ['É um teste', 'Tentativa falhada', 'carga máxima', 'velocidade mínima pessoal', 'identificador', 'CSV']) expect(txt, t).toContain(t)
+  expect(guideSteps().some(s => s.title === g.title)).toBe(false)
+})

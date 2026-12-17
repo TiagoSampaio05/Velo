@@ -10,6 +10,7 @@ import { copyText } from '../clipboard'
 import { db } from '../db'
 import { el, esc, q } from '../dom'
 import { fmt } from '../format'
+import { showTestWeekGuide } from '../guide'
 import { resetFlow } from '../state'
 
 const ALL = '__all__'
@@ -75,7 +76,8 @@ export async function history(): Promise<Screen> {
   let fLift: string = latest ? latest.exercicio : ALL
   // vista principal: as semanas de testes; as análises de treino ficam no separador "Treino"
   const latestTest = [...series.filter(s => s.semanaId)].sort((a, b) => dateOf(b).localeCompare(dateOf(a)))[0]
-  let tab: 'testes' | 'treino' = 'testes'
+  // sem nenhuma semana de testes guardada, abre no Treino (é onde há alguma coisa para ver)
+  let tab: 'testes' | 'treino' = latestTest ? 'testes' : 'treino'
   if (latestTest) { fAthlete = latestTest.atletaId; fLift = latestTest.exercicio }
 
   const root = el(`<section>
@@ -83,7 +85,7 @@ export async function history(): Promise<Screen> {
     <p class="field-error hidden" id="csvErr" role="alert"></p>
     <div class="filters panel"><div class="filter-field"><label for="fa">Atleta</label><select id="fa"><option value="${ALL}">Todos os atletas</option>${athleteIds.map(id => `<option value="${esc(id)}">${esc(nome.get(id) ?? 'Sem nome')}</option>`).join('')}</select></div>
       <div class="filter-field"><label for="fl">Exercício</label><select id="fl"><option value="${ALL}">Todos</option>${lifts.map(k => `<option value="${k}">${LIFTS[k].nome}</option>`).join('')}</select></div></div>
-    <div class="segmented tabs" role="tablist"><button class="seg active" role="tab" id="tabT" aria-selected="true">Semanas de testes</button><button class="seg" role="tab" id="tabN" aria-selected="false">Treino</button></div>
+    <div class="segmented tabs" role="tablist"><button class="seg" role="tab" id="tabT">Semanas de testes</button><button class="seg" role="tab" id="tabN">Treino</button></div>
     <div id="body"></div>
   </section>`)
   const fa = q<HTMLSelectElement>(root, '#fa'), fl = q<HTMLSelectElement>(root, '#fl'), body = q(root, '#body')
@@ -145,7 +147,8 @@ export async function history(): Promise<Screen> {
     const mine = series.filter(s => s.atletaId === fAthlete && s.exercicio === lift)
     const res = weekResults(mine, weeks, fAthlete, lift)
     if (!res.length) {
-      body.innerHTML = `<div class="panel form-panel"><b>Ainda não há semanas de testes para ${esc(nome.get(fAthlete) ?? '')} em ${LIFTS[lift].nome}.</b><p class="muted">Nos Resultados, marca a análise como “É um teste” ao guardá-la. Em “Treino” vês as análises normais. O guia explica como fazer uma semana de testes (Mais › Guia de filmagem).</p></div>`
+      body.innerHTML = `<div class="panel form-panel"><b>Ainda não há semanas de testes para ${esc(nome.get(fAthlete) ?? '')} em ${LIFTS[lift].nome}.</b><p class="muted">Nos Resultados, marca a análise como “É um teste” ao guardá-la. Em “Treino” vês as análises normais. <br><button class="text-btn" id="howWeek">Como fazer uma semana de testes</button></p></div>`
+      body.querySelector('#howWeek')?.addEventListener('click', showTestWeekGuide)
       return
     }
     body.innerHTML = testesHtml(res, mine, lift)
@@ -187,6 +190,6 @@ export async function history(): Promise<Screen> {
     ta.focus(); ta.select()
   })
 
-  render()
+  setTab(tab)
   return { el: root }
 }

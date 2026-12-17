@@ -298,6 +298,16 @@ O uso principal do histórico é **uma semana de testes por mês**: comparar, ao
 - **As semanas de testes são de 1RM real** (subir a carga até à repetição máxima). O número principal é a carga do 1RM conseguido e a velocidade dessa repetição. As séries de aquecimento da subida de cargas dão de graça o perfil carga-velocidade dessa semana: o 1RM estimado a partir delas, comparado com o 1RM real, mostra quão fiável é a estimativa para cada atleta (decidido a 2026-12-17).
 - Até à fase 3 não há servidor: o treinador junta os dados importando no seu telemóvel as cópias de segurança (JSON) dos atletas.
 
+### Semanas de testes: como ficou (2026-12-17)
+
+- **Dados:** `TestWeek {id, nome, mes}` (loja `weeks`, IndexedDB v3); `Series.semanaId` (ausente = treino) e `Series.falhada`. Cópia de segurança v2 inclui `weeks`; cópias v1 abrem-se.
+- **Semana:** o mês propõe o nome ("Testes · dezembro 2026"); o nome encontra a semana existente (sem distinguir maiúsculas), senão cria-a.
+- **Repetição máxima:** entre as séries *válidas* (não falhadas e com pelo menos uma repetição contada), a de carga mais alta; nela, a melhor repetição (VMP; pico nos olímpicos). Tentativas falhadas aparecem, mas não contam. Pode guardar-se uma tentativa sem repetições.
+- **1RM estimado da semana** (só agachamento e supino, os que têm velocidade mínima): reta carga–velocidade das séries válidas *abaixo* da carga máxima (a subida de cargas; precisa de 3 cargas diferentes), até à velocidade mínima. Comparar com o 1RM real (a carga máxima) mostra quão fiável é a estimativa.
+- **Velocidade mínima pessoal:** média da velocidade da repetição máxima das semanas *anteriores* com máximo; sem nenhuma, usa a de referência (0,31 agachamento, 0,17 supino). Só as anteriores, para o 1RM do mês não depender da própria repetição que se quer comparar. Fica derivada dos dados guardados (não há valor guardado à parte, nada fica dessincronizado na cópia de segurança). Ao fim de poucas semanas é uma média de poucos valores: a precisão não está validada.
+- **Cargas de referência:** as que aparecem (séries válidas) em 2 ou mais semanas; diferença = última − primeira semana com essa carga (m/s e %).
+- **Treinador:** os atletas juntam-se pelo id, nunca pelo nome; nomes iguais com ids diferentes mostram-se com uma referência de 4 letras do id (também nos CSV). Semanas com o mesmo nome em telemóveis diferentes juntam-se (as séries passam a apontar para a semana que já existe). Nada disto foi testado com cópias reais de vários telemóveis, só com bases simuladas.
+
 ## Requisitos para a versão 1.0.0
 
 Decidido a 2026-12-17: a 1.0.0 só sai com documentação e ajuda para quem nunca usou a app.

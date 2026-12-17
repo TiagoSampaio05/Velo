@@ -72,4 +72,9 @@ test('semanas de testes: guardar, evolução entre meses e tentativa falhada', a
   // as análises de treino ficam no separador secundário (aqui todas são de teste, mas aparecem na mesma)
   await page.click('#tabN')
   await expect(page.locator('.history-group').first()).toBeVisible()
+
+  // o guia explica como fazer uma semana de testes (Definições)
+  await page.locator('[data-screen=settings]:visible').first().click()
+  await page.click('#weekGuide')
+  await expect(page.getByRole('dialog', { name: 'Como fazer uma semana de testes' })).toContainText('Tentativa falhada')
 })
