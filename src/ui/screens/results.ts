@@ -9,6 +9,7 @@ import { pathChart, responsive, velocityChart } from '../charts'
 import { db } from '../db'
 import { el, esc, q } from '../dom'
 import { fmt } from '../format'
+import { showMetric, type MetricKey } from '../metricHelp'
 import { flow } from '../state'
 import { dropResults } from './dropResults'
 
@@ -45,24 +46,32 @@ export function results(): Screen {
     <div class="page-head"><div><p class="eyebrow">Análise concluída · ${when}</p><h1>${esc(ex.nome)}<span class="accent">.</span></h1><p class="muted">${esc(flow.athleteName)} · ${fmt(flow.massKg, 1)} kg · ${reps.length} ${reps.length === 1 ? 'repetição' : 'repetições'}</p></div>
       <div class="head-actions"><button class="btn secondary" id="again">Nova análise</button><button class="btn primary" id="save">Guardar análise</button></div></div>
     <p class="field-error hidden" id="saveErr" role="alert"></p>
-    <div class="result-hero"><div><span class="eyebrow light">${oly ? 'Pico de velocidade' : 'VMP · Velocidade média propulsiva'}</span><div class="big-metric">${fmt(oly ? B.pv : B.mpv)} <small>m/s</small></div><span class="positive">Melhor repetição: ${best + 1}</span></div>
+    <div class="result-hero"><div class="has-help" role="button" tabindex="0" data-metric="${oly ? 'pico' : 'vmp'}"><span class="eyebrow light">${oly ? 'Pico de velocidade' : 'VMP · Velocidade média propulsiva'}</span><div class="big-metric">${fmt(oly ? B.pv : B.mpv)} <small>m/s</small></div><span class="positive">Melhor repetição: ${best + 1}</span></div>
       <div class="result-hero-meta"><div><span>Carga</span><b>${fmt(flow.massKg, 1)} kg</b></div><div><span>Repetições</span><b>${String(reps.length).padStart(2, '0')}</b></div><div><span>Exercício</span><b>${esc(ex.nome)}</b></div></div><div class="hero-orbit"></div></div>
     <div class="metric-grid">
-      <div class="metric-card"><span>${oly ? 'VMP' : 'Pico de velocidade'}</span><b>${fmt(oly ? B.mpv : B.pv)} <small>m/s</small></b><em>Repetição ${best + 1}</em></div>
-      <div class="metric-card"><span>Potência pico</span><b>${fmt(maxPeakPower, 0)} <small>W</small></b><em>Força na barra, não no chão</em></div>
-      <div class="metric-card"><span>Perda de velocidade</span><b>${r.loss === null ? '—' : fmt(r.loss, 1)} <small>${r.loss === null ? '' : '%'}</small></b><em>${r.loss === null ? (oly ? 'Não se aplica aos olímpicos' : 'Precisa de 2 repetições') : 'Da melhor VMP à última repetição'}</em></div>
+      <div class="metric-card has-help" role="button" tabindex="0" data-metric="${oly ? 'vmp' : 'pico'}"><span>${oly ? 'VMP' : 'Pico de velocidade'}</span><b>${fmt(oly ? B.mpv : B.pv)} <small>m/s</small></b><em>Repetição ${best + 1}</em></div>
+      <div class="metric-card has-help" role="button" tabindex="0" data-metric="potencia"><span>Potência pico</span><b>${fmt(maxPeakPower, 0)} <small>W</small></b><em>Força na barra, não no chão</em></div>
+      <div class="metric-card has-help" role="button" tabindex="0" data-metric="perda"><span>Perda de velocidade</span><b>${r.loss === null ? '—' : fmt(r.loss, 1)} <small>${r.loss === null ? '' : '%'}</small></b><em>${r.loss === null ? (oly ? 'Não se aplica aos olímpicos' : 'Precisa de 2 repetições') : 'Da melhor VMP à última repetição'}</em></div>
       <div class="metric-card"><span>Deslocamento</span><b>${fmt(B.disp * 100, 1)} <small>cm</small></b><em>Subida da repetição ${best + 1}</em></div>
     </div>
     <div class="charts-grid">
       <div class="panel chart-panel"><div class="chart-heading"><div><span class="eyebrow">Desempenho</span><h3>Velocidade ao longo do tempo</h3></div><span class="chart-unit">m/s</span></div><div class="chart-box" id="vel"></div><div class="rep-legend"><span><i></i> Subidas detetadas (pico assinalado)</span></div></div>
       <div class="panel chart-panel"><div class="chart-heading"><div><span class="eyebrow">Cinemática</span><h3>Trajetória da barra</h3></div><span class="chart-unit">cm</span></div><div class="chart-box" id="path"></div><div class="chart-foot"><span>Deslocamento vertical: <b>${fmt(B.disp * 100, 1)} cm</b></span><span>Desvio horizontal: <b>${fmt(horizontalSpread(r, B) * 100, 1)} cm</b></span></div></div>
     </div>
-    <div class="panel table-panel result-table"><div class="table-title"><div><span class="eyebrow">Detalhe</span><h3>Métricas por repetição</h3></div><span class="chart-unit">${fmt(flow.massKg, 1)} kg</span></div><div class="rep-table"><div class="rep-row rep-head"><span>Rep.</span><span>VM (m/s)</span><span>VMP (m/s)</span><span>Pico (m/s)</span><span>Desloc. (cm)</span><span>Força média (N)</span><span>Potência média (W)</span><span>Potência pico (W)</span></div>${reps.map(row).join('')}</div></div>
-    <p class="muted note">Seguimento: ${flow.samples.length} frames, ${lowConf} com confiança baixa ou recuperados. Valores calculados só a partir do vídeo; sem validação com um instrumento de referência.</p>
+    <div class="panel table-panel result-table"><div class="table-title"><div><span class="eyebrow">Detalhe</span><h3>Métricas por repetição</h3></div><span class="chart-unit">${fmt(flow.massKg, 1)} kg</span></div><div class="rep-table"><div class="rep-row rep-head"><span>Rep.</span><span class="has-help" role="button" tabindex="0" data-metric="vm">VM (m/s)</span><span class="has-help" role="button" tabindex="0" data-metric="vmp">VMP (m/s)</span><span class="has-help" role="button" tabindex="0" data-metric="pico">Pico (m/s)</span><span>Desloc. (cm)</span><span class="has-help" role="button" tabindex="0" data-metric="forca">Força média (N)</span><span class="has-help" role="button" tabindex="0" data-metric="potencia">Potência média (W)</span><span class="has-help" role="button" tabindex="0" data-metric="potencia">Potência pico (W)</span></div>${reps.map(row).join('')}</div></div>
+    <p class="muted note">Seguimento: ${flow.samples.length} frames, ${lowConf} com confiança baixa ou recuperados. Toca numa métrica para ver o que significa. Valores calculados só a partir do vídeo; sem validação com um instrumento de referência.</p>
   </section>`)
 
   responsive(q(root, '#vel'), 190, (w, h) => velocityChart(r, w, h))
   responsive(q(root, '#path'), 220, (w, h) => pathChart(r, best, w, h))
+  /** Abre a explicação se o alvo for (ou estiver dentro de) uma métrica; devolve se abriu. */
+  const help = (t: EventTarget | null): boolean => {
+    const m = (t as HTMLElement | null)?.closest<HTMLElement>('[data-metric]')
+    if (m) showMetric(m.dataset.metric as MetricKey)
+    return m !== null && m !== undefined
+  }
+  root.addEventListener('click', e => { help(e.target) })
+  root.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && help(e.target)) e.preventDefault() })
   q(root, '#again').addEventListener('click', () => void navigate('new'))
 
   const save = q<HTMLButtonElement>(root, '#save')

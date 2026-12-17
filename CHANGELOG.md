@@ -5,6 +5,14 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e 
 
 ## [Por lançar]
 
+### Adicionado
+- **Histórico:** análises guardadas agrupadas por atleta e exercício (filtros por atleta e exercício; testes de queda quando não há filtro), cartões com nº de análises, melhor velocidade e carga máxima, e o gráfico carga–velocidade (melhor VMP por carga, ou pico nos olímpicos) com reta de mínimos quadrados, R² e contagem de inversões. O R² só aparece com 3 cargas diferentes. **Copiar CSV** copia as análises filtradas (se a área de transferência não estiver disponível, mostra o texto para copiar à mão).
+- **Guia de filmagem** em 4 ecrãs curtos, mostrado na primeira utilização e que se pode rever em "Mais". O texto está em `docs/guia/*.md` (a mesma fonte servirá ao README da 1.0.0).
+- **Explicação das métricas:** tocar em VM, VMP, pico, perda de velocidade, força ou potência nos Resultados abre uma explicação curta (de `docs/guia/metricas.md`).
+
+### Corrigido
+- Marcas do eixo das velocidades com 2 casas quando o passo é 0,25 (0,75 já não aparece como 0,8).
+
 ## [0.2.0] - 2026-12-17
 
 **Pré-lançamento.** O tempo e a escala foram verificados com um teste de queda livre real em câmara lenta (g = 10,06 m/s², +2,6%, num só vídeo), e o seguimento com um vídeo real de uma "barra falsa" (sinal de 70 cm). **Ainda não há testes com levantamentos reais, no ginásio, com discos verdadeiros.**

@@ -1,4 +1,6 @@
 import type { DropResult } from '../analysis/dropTest'
+import type { LoadPoint } from '../analysis/history'
+import type { Fit } from '../analysis/profiles'
 import type { LiftResult } from '../analysis/lift'
 import type { Trajectory } from '../analysis/trajectory'
 import { fmt } from './format'
@@ -10,6 +12,9 @@ export function niceStep(span: number, n = 4): number {
   const f = raw / p
   return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p
 }
+
+/** Casas decimais para as marcas de um eixo com este passo (0,25 pede 2; 0,5 ou 1 pedem 1), para não arredondar 0,75 a 0,8. */
+export const tickDecimals = (step: number): number => (Math.abs(step * 10 - Math.round(step * 10)) < 1e-9 ? 1 : 2)
 
 /** Redesenha `draw(w, h)` no contentor sempre que a largura muda (gráficos em px reais, sem distorção). */
 export function responsive(box: HTMLElement, h: number, draw: (w: number, h: number) => string): void {
@@ -32,7 +37,7 @@ export function velocityChart(r: LiftResult, w: number, h: number): string {
   const Y = (v: number) => T + ((top - v) / (2 * top)) * ph
   let s = `<svg width="${w}" height="${h}" role="img" aria-label="Velocidade vertical da barra ao longo do tempo, com as subidas assinaladas">`
   for (let v = -top; v <= top + 1e-9; v += step)
-    s += `<line x1="${L}" x2="${w - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end" ${AX}>${fmt(v, 1)}</text>`
+    s += `<line x1="${L}" x2="${w - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end" ${AX}>${fmt(v, tickDecimals(step))}</text>`
   for (const p of r.reps) s += `<rect x="${X(r.t[p.s]!)}" y="${T}" width="${Math.max(2, X(r.t[p.e]!) - X(r.t[p.s]!))}" height="${ph}" fill="var(--accent)" opacity=".18"/>`
   s += `<line x1="${L}" x2="${w - R}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--ink)" stroke-opacity=".6"/>`
   const stride = Math.max(1, Math.floor(r.v.length / pw))
@@ -89,7 +94,7 @@ export function dropChart(tr: Trajectory, d: DropResult, w: number, h: number): 
   const Y = (v: number) => T + ((hi - v) / (hi - lo)) * ph
   let s = `<svg width="${w}" height="${h}" role="img" aria-label="Velocidade vertical da bola ao longo do tempo, com a janela do ajuste de g sombreada">`
   for (let v = lo; v <= hi + 1e-9; v += step)
-    s += `<line x1="${L}" x2="${w - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end" ${AX}>${fmt(v, 1)}</text>`
+    s += `<line x1="${L}" x2="${w - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end" ${AX}>${fmt(v, tickDecimals(step))}</text>`
   s += `<rect x="${X(tr.t[d.s]!)}" y="${T}" width="${Math.max(2, X(tr.t[d.e]!) - X(tr.t[d.s]!))}" height="${ph}" fill="var(--accent)" opacity=".18"/>`
   const stride = Math.max(1, Math.floor(tr.v.length / pw))
   let p = ''
@@ -97,5 +102,28 @@ export function dropChart(tr: Trajectory, d: DropResult, w: number, h: number): 
   s += `<path d="${p}" fill="none" stroke="var(--chart-line)" stroke-width="2.5" stroke-linejoin="round"/>`
   const xs = niceStep(tMax, 5)
   for (let t = 0; t <= tMax + 1e-9; t += xs) s += `<text x="${X(t)}" y="${h - 6}" text-anchor="${t === 0 ? 'start' : 'middle'}" ${AX}>${fmt(t, xs < 1 ? 2 : 0)} s</text>`
+  return s + '</svg>'
+}
+
+/** Velocidade (melhor VMP ou pico) por carga, com a reta de mínimos quadrados a tracejado. */
+export function loadVelocityChart(points: LoadPoint[], fit: Fit | null, w: number, h: number): string {
+  const L = 46, B = 30, T = 10, R = 14
+  const pw = w - L - R, ph = h - T - B
+  const loads = points.map(p => p.load)
+  const lo = Math.min(...loads), hi = Math.max(...loads)
+  const pad = Math.max(5, (hi - lo) * 0.1)
+  const x0 = lo - pad, x1 = hi + pad
+  const vTop = Math.max(...points.map(p => p.v), fit ? fit.a + fit.b * x0 : 0)
+  const step = niceStep(vTop, 4)
+  const top = Math.ceil(vTop / step) * step
+  const X = (l: number) => L + ((l - x0) / (x1 - x0)) * pw
+  const Y = (v: number) => T + ((top - v) / top) * ph
+  let s = `<svg width="${w}" height="${h}" role="img" aria-label="Melhor velocidade por carga, com a reta de ajuste">`
+  for (let v = 0; v <= top + 1e-9; v += step)
+    s += `<line x1="${L}" x2="${w - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end" ${AX}>${fmt(v, tickDecimals(step))}</text>`
+  const xs = niceStep(x1 - x0, 5)
+  for (let l = Math.ceil(x0 / xs) * xs; l <= x1 + 1e-9; l += xs) s += `<text x="${X(l)}" y="${h - 8}" text-anchor="middle" ${AX}>${fmt(l, 0)}</text>`
+  if (fit) s += `<line x1="${X(x0)}" y1="${Y(fit.a + fit.b * x0)}" x2="${X(x1)}" y2="${Y(fit.a + fit.b * x1)}" stroke="var(--accent-strong)" stroke-width="2.5" stroke-dasharray="6 5"/>`
+  for (const p of points) s += `<circle cx="${X(p.load)}" cy="${Y(p.v)}" r="7" fill="var(--chart-line)" stroke="var(--panel)" stroke-width="3"><title>${fmt(p.load, 1)} kg: ${fmt(p.v)} m/s</title></circle>`
   return s + '</svg>'
 }

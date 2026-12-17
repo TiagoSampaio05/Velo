@@ -9,7 +9,10 @@ import './styles.css'
 import { mountShell, navigate, register } from './ui/app'
 import { installErrorReporting } from './ui/errors'
 import { calibration } from './ui/screens/calibration'
+import { maybeShowGuide } from './ui/guide'
+import { history } from './ui/screens/history'
 import { home } from './ui/screens/home'
+import { more } from './ui/screens/more'
 import { newAnalysis } from './ui/screens/newAnalysis'
 import { placeholder } from './ui/screens/placeholder'
 import { processing } from './ui/screens/processing'
@@ -22,8 +25,9 @@ register('calibration', calibration)
 register('processing', processing)
 register('results', results)
 register('sprint', placeholder('Sprint', 'Marca a passagem em cada cone para medir os parciais.'))
-register('history', placeholder('Histórico', 'A evolução é mais importante do que um resultado isolado.'))
-register('settings', placeholder('Definições', 'Configura a medição para o teu equipamento.'))
+register('history', history)
+register('settings', more)
 
 mountShell(document.querySelector<HTMLDivElement>('#app')!)
 void navigate('home')
+maybeShowGuide()
