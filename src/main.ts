@@ -7,6 +7,7 @@ import '@fontsource/dm-mono/latin-400.css'
 import '@fontsource/dm-mono/latin-500.css'
 import './styles.css'
 import { mountShell, navigate, register } from './ui/app'
+import { installErrorReporting } from './ui/errors'
 import { calibration } from './ui/screens/calibration'
 import { home } from './ui/screens/home'
 import { newAnalysis } from './ui/screens/newAnalysis'
@@ -14,6 +15,7 @@ import { placeholder } from './ui/screens/placeholder'
 import { processing } from './ui/screens/processing'
 import { results } from './ui/screens/results'
 
+installErrorReporting()
 register('home', home)
 register('new', newAnalysis)
 register('calibration', calibration)

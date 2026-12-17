@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import basicSsl from '@vitejs/plugin-basic-ssl'
 import { defineConfig } from 'vitest/config'
 import { VitePWA } from 'vite-plugin-pwa'
 
@@ -9,6 +10,8 @@ export default defineConfig({
   // GitHub Pages serve em /<repo>/; definir BASE=/<repo>/ no build de deploy.
   base: process.env.BASE ?? '/',
   plugins: [
+    // só com HTTPS=1 (scripts dev:https / preview:https): certificado autoassinado para testar no iPhone em contexto seguro
+    ...(process.env.HTTPS ? [basicSsl()] : []),
     VitePWA({
       registerType: 'autoUpdate',
       // por defeito o Workbox não guarda fontes: sem isto a app ficaria sem letra offline
