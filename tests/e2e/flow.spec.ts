@@ -65,6 +65,9 @@ for (const t of targets) {
     await expect(page.locator('.metric-grid')).toBeVisible({ timeout: 200_000 })
     const rows = page.locator('.rep-row:not(.rep-head)')
     await expect(rows).toHaveCount(2)
+    const note = (await page.locator('.note').textContent())!
+    console.log(`[e2e ${t.secure ? 'seguro' : 'http'}] ${note.match(/Análise em[^)]*\)/)?.[0]}`)
+    expect(note).toContain('Análise em')
     const exp = motionFor('agach').expected
     for (let i = 0; i < 2; i++) {
       const c = await rows.nth(i).locator('span').allTextContents() // VM, VMP, pico, desloc. (cm), força, potência média, potência pico

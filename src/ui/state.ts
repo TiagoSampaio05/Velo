@@ -27,6 +27,8 @@ export interface Flow {
   refPts: Array<{ x: number; y: number }>
   refDistM: number
   samples: TrackSample[]
+  /** Tempos da última análise (ms), para saber onde o tempo vai: ler o frame (seek), converter a cinzento e seguir. */
+  stats: { frames: number; totalMs: number; seekMs: number; grayMs: number; trackMs: number } | null
 }
 
 /** Exercício por defeito da Nova análise (Definições); supino se não houver ou for inválido. */
@@ -39,7 +41,7 @@ const fresh = (): Flow => ({
   athleteId: getPref('velo.athlete') ?? '', athleteName: '', exercise: defaultExercise(), massKg: 60, slow: 1,
   fileName: '', src: null, trimStart: 0, trimEnd: 0, target: null, discR: 0,
   diameterCm: Number(getPref('velo.diameter')) || 45, mPerPx: 0,
-  refPts: [], refDistM: Number(getPref('velo.refdist')) || 1, samples: [],
+  refPts: [], refDistM: Number(getPref('velo.refdist')) || 1, samples: [], stats: null,
 })
 
 export const flow: Flow = fresh()

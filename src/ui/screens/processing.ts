@@ -5,7 +5,7 @@ import { el, q } from '../dom'
 import { FrameCanvas, type Pt } from '../frameCanvas'
 import { fmtSec, fmtTime } from '../format'
 import { flow, tracking } from '../state'
-import type { TrackSample } from '../../tracking/manager'
+import type { GrayFrame, TrackSample } from '../../tracking/manager'
 
 export function processing(): Screen {
   const src = flow.src
@@ -52,6 +52,8 @@ export function processing(): Screen {
   }
 
   const finish = () => {
+    stats.totalMs = performance.now() - runStart
+    flow.stats = { ...stats }
     flow.samples = samples
     q(root, '#stTrack').textContent = '✓ Trajetória detetada'; q(root, '#stTrack').className = 'done'
     q(root, '#stCalc').textContent = '● A calcular métricas'; q(root, '#stCalc').className = 'current'
@@ -78,6 +80,13 @@ export function processing(): Screen {
     }) as Promise<Pt | null>
   }
 
+  const stats = { frames: 0, totalMs: 0, seekMs: 0, grayMs: 0, trackMs: 0 }
+  const timed = async <T>(k: 'seekMs' | 'grayMs' | 'trackMs', f: () => T | Promise<T>): Promise<T> => {
+    const t = performance.now()
+    try { return await f() } finally { stats[k] += performance.now() - t }
+  }
+  const runStart = performance.now()
+
   void (async () => {
     try {
       const tr = tracking()
@@ -88,16 +97,27 @@ export function processing(): Screen {
       if (!first) throw new Error('O alvo está demasiado perto da borda do vídeo. Volta à calibração e marca-o mais ao centro.')
       add(first)
       paint(0)
+      // Em paralelo: enquanto o worker segue o frame k, o ecrã já lê o frame k+1 (ler o vídeo é o passo mais lento).
+      // Só há uma leitura de cada vez (o elemento de vídeo é um só).
+      const grab = async (k: number) => {
+        const t = await timed('seekMs', () => src.seek(t0 + k * dt))
+        return { t, frame: await timed('grayMs', () => src.gray()) }
+      }
+      let nextP: Promise<{ t: number; frame: GrayFrame }> | null = n >= 1 ? grab(1) : null
       for (let k = 1; k <= n && !dead && !stop; k++) {
         // tempo real do frame (fps variável); se o seek devolver o mesmo frame, o Tracker ignora-o
-        const t = await src.seek(t0 + k * dt)
-        const frame = src.gray()
-        const r = await tr.step(frame, t)
+        const { t, frame } = await nextP!
+        const stepP = timed('trackMs', () => tr.step(frame, t))
+        nextP = k < n ? grab(k + 1) : null
+        const r = await stepP
+        stats.frames++
         if (dead) return
         if (r.status === 'ok' || r.status === 'doubtful' || r.status === 'recovered') {
           if (r.sample.t > samples[samples.length - 1]!.t) add(r.sample)
         }
         else if (r.status === 'help') {
+          await nextP?.catch(() => null) // deixa a leitura em curso acabar e volta ao frame onde o alvo se perdeu
+          await src.seek(t)
           fc.render()
           const p = await askHelp(t)
           if (!p || dead) break
