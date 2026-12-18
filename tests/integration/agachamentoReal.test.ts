@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, test } from 'vitest'
 import { analyseLift } from '../../src/analysis/lift'
 import type { Sample } from '../../src/analysis/trajectory'
-import { findDisc, scaleFromDisc } from '../../src/tracking/disc'
+import { findDisc, pairOf, scaleFromDisc } from '../../src/tracking/disc'
 import { DiscTracker } from '../../src/tracking/discTracker'
 import type { TrackSample } from '../../src/tracking/manager'
 import { canDecode, decode } from './frames'
@@ -21,7 +21,7 @@ function run() {
   const f0 = v.frame(0)
   const side = Math.max(v.w, v.h)
   const disc = findDisc(f0, Math.max(12, Math.round(side * 0.03)), Math.round(side * 0.3))!
-  const tr = DiscTracker.start(f0, disc.x, disc.y, v.times[0]!, disc.r)!
+  const tr = DiscTracker.start(f0, disc.x, disc.y, v.times[0]!, disc.r, {}, pairOf(disc))!
   const track: TrackSample[] = [tr.last]
   let misses = 0, helpAt: number | null = null
   for (let i = 1; i < v.times.length; i++) {
@@ -37,7 +37,7 @@ function run() {
   if ('err' in res) throw new Error(res.err)
   // frames sem confiança: falhas (sem medida) e medidas duvidosas ou recuperadas, como nos Resultados
   const low = misses + track.filter(p => p.state !== 'good').length
-  console.log(`agachamento real: disco r ${disc.r.toFixed(1)} px, ${frames} frames, ${misses} sem medida, ${low} sem confiança (${((100 * low) / frames).toFixed(1)}%), disco do outro lado em ${track.filter(p => p.other).length} frames; ` +
+  console.log(`agachamento real: disco r ${disc.r.toFixed(1)} px, ${frames} frames, ${misses} sem medida, ${low} sem confiança (${((100 * low) / frames).toFixed(1)}%), recuperados pelo disco de trás em ${track.filter(p => p.back).length} frames, par ${pairOf(disc) ? 'visto' : 'não visto'}; ` +
     res.reps.map(r => `disp ${(r.disp * 100).toFixed(1)} cm, VM ${r.mv.toFixed(2)}, VMP ${r.mpv.toFixed(2)}, pico ${r.pv.toFixed(2)} m/s`).join(' | '))
   return { disc, frames, low, helpAt, reps: res.reps }
 }

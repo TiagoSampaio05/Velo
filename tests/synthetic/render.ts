@@ -30,6 +30,10 @@ export interface Variant {
   tilt?: number
   /** Outro disco parado perto do que se move. */
   otherDisc?: boolean
+  /** Dois discos da mesma barra, iguais (mesma cor): o de trás (razão `ratio` do raio) desloca-se (dx, dy) px do da frente, que o tapa onde se sobrepõem. */
+  twin?: { dx: number; dy: number; ratio: number }
+  /** Com `twin`: o disco da frente fica tapado (menos a parte da direita, onde está o de trás) durante alguns frames de cada subida. */
+  coverFront?: boolean
   /** Tirar a barra dos suportes no início: movimento horizontal de 15 cm com uma subida de 5 cm. */
   unrack?: boolean
   /** Passos de saída (só agachamento): três passos para trás, com a barra a subir e descer ~4 cm. */
@@ -121,14 +125,15 @@ const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x)
 const BODY = 95, RIM = 60, HUB = 200, DOT = 20, LOGO = 215, HOLE = 20, SKIN = 135, BAR = 160
 
 /** Cinzento e opacidade do disco no ponto (dx, dy) relativo ao centro, com o disco rodado de `ang`. */
-function shadeDisc(dx: number, dy: number, ang: number, logo: boolean): [number, number] {
+function shadeDisc(dx: number, dy: number, ang: number, logo: boolean, R = DISC_R, outline = false): [number, number] {
   const d = Math.hypot(dx, dy)
-  const a = clamp01(DISC_R + 0.5 - d)
+  const a = clamp01(R + 0.5 - d)
   if (a <= 0) return [0, 0]
   let g = BODY
-  const rr = Math.abs(d - 0.73 * DISC_R)
+  const rr = Math.abs(d - 0.73 * R)
   g += (RIM - g) * clamp01(1.5 - rr) // anel de ~2 px
-  if (logo && d > 0.25 * DISC_R && d < 0.85 * DISC_R) {
+  if (outline) g += (RIM - g) * clamp01(2 - (R - d)) // contorno escuro de ~2 px no rebordo: é o que separa o disco da frente do de trás
+  if (logo && d > 0.25 * R && d < 0.85 * R) {
     let phi = Math.atan2(dy, dx) - ang
     phi = ((phi % (2 * Math.PI / 3)) + 2 * Math.PI / 3) % (2 * Math.PI / 3)
     if (Math.abs(phi - Math.PI / 3) < 0.4) g = LOGO
@@ -136,8 +141,8 @@ function shadeDisc(dx: number, dy: number, ang: number, logo: boolean): [number,
   if (logo) {
     for (let k = 0; k < 5; k++) {
       const th = ang + (k * 2 * Math.PI) / 5
-      const hd = Math.hypot(dx - 0.55 * DISC_R * Math.cos(th), dy - 0.55 * DISC_R * Math.sin(th))
-      g += (HOLE - g) * clamp01(0.09 * DISC_R + 0.5 - hd)
+      const hd = Math.hypot(dx - 0.55 * R * Math.cos(th), dy - 0.55 * R * Math.sin(th))
+      g += (HOLE - g) * clamp01(0.09 * R + 0.5 - hd)
     }
   }
   g += (HUB - g) * clamp01(10.5 - d)
@@ -170,6 +175,8 @@ export interface Clip {
   disc0: { x: number; y: number; r: number }
   /** Centro do outro disco parado, se houver. */
   other: { x: number; y: number } | null
+  /** Os dois discos da barra (variantes `twin`): vetor da frente para trás em px e razão dos raios. */
+  twin: { dx: number; dy: number; ratio: number } | null
   frame(i: number): GrayFrame
   /** Fração do disco tapada (px) no frame i, 0 se não houver oclusão. */
   occludedFraction(i: number): number
@@ -201,7 +208,7 @@ export function makeClip(ex: ExerciseName, v: Variant, seed = 1): Clip {
       bg[y * W + x] = g
     }
 
-  const occWindows = v.occlude ? ascentWindows(motion).map(([a]) => [Math.round((a + 0.3) * FS), Math.round((a + 0.3) * FS) + 9] as [number, number]) : []
+  const occWindows = v.occlude || v.coverFront ? ascentWindows(motion).map(([a]) => [Math.round((a + 0.3) * FS), Math.round((a + 0.3) * FS) + 9] as [number, number]) : []
   const occluded = (i: number) => occWindows.some(([a, b]) => i >= a && i < b)
   const OCC_X = 0.4 * DISC_R, OCC_Y = 0.9 * DISC_R
   const K = v.blur ? 9 : 1
@@ -219,8 +226,9 @@ export function makeClip(ex: ExerciseName, v: Variant, seed = 1): Clip {
     }
     const occ = occluded(i)
     const [icx, icy] = toImage(sub[0]!.cx, sub[0]!.cy)
-    const x0 = Math.max(0, Math.floor(icx - bbox)), x1 = Math.min(W, Math.ceil(icx + bbox))
-    const y0 = Math.max(0, Math.floor(icy - bbox - 6)), y1 = Math.min(H, Math.ceil(icy + bbox + 6))
+    const tw = v.twin ?? null
+    const x0 = Math.max(0, Math.floor(Math.min(icx, icx + (tw?.dx ?? 0)) - bbox)), x1 = Math.min(W, Math.ceil(Math.max(icx, icx + (tw?.dx ?? 0)) + bbox))
+    const y0 = Math.max(0, Math.floor(Math.min(icy, icy + (tw?.dy ?? 0)) - bbox - 6)), y1 = Math.min(H, Math.ceil(Math.max(icy, icy + (tw?.dy ?? 0)) + bbox + 6))
     // faixa da barra (toda a largura) e área do disco
     for (let y = y0; y < y1; y++) {
       for (let x = 0; x < W; x++) {
@@ -232,10 +240,18 @@ export function makeClip(ex: ExerciseName, v: Variant, seed = 1): Clip {
           // barra: faixa horizontal de 12 px
           g += (BAR - g) * clamp01(6.5 - Math.abs(sy - s.cy))
           if (inDisc) {
-            const [gd, al] = shadeDisc(sx - s.cx, sy - s.cy, s.ang, !!v.logo)
+            if (tw) { // o disco de trás é desenhado primeiro: o da frente tapa-o onde se sobrepõem
+              const [gb, ab] = shadeDisc(sx - s.cx - tw.dx, sy - s.cy - tw.dy, s.ang, !!v.logo, tw.ratio * DISC_R, true)
+              g += (gb - g) * ab
+            }
+            const [gd, al] = shadeDisc(sx - s.cx, sy - s.cy, s.ang, !!v.logo, DISC_R, !!tw)
             g += (gd - g) * al
           }
-          if (occ) {
+          if (occ && v.coverFront) {
+            // tapa o disco da frente à esquerda de cx + 0,25R (e em |dy| < 1,05R); o de trás fica à direita
+            const ox = clamp01(s.cx + 0.25 * DISC_R - sx + 0.5), oy = clamp01(1.05 * DISC_R + 0.5 - Math.abs(sy - s.cy))
+            g += (SKIN - g) * ox * oy
+          } else if (occ) {
             // mão/braço rigidamente ligado à barra: tapa o disco à esquerda de cx − 0,4R, só em |dy| < 0,9R
             const ox = clamp01(s.cx - OCC_X - sx + 0.5), oy = clamp01(OCC_Y + 0.5 - Math.abs(sy - s.cy))
             g += (SKIN - g) * ox * oy
@@ -265,7 +281,7 @@ export function makeClip(ex: ExerciseName, v: Variant, seed = 1): Clip {
   const [d0x, d0y] = toImage(motion.start.x, motion.start.y)
   return {
     w: W, h: H, n, fps: FS, times: Array.from({ length: n }, (_, i) => i / FS), motion,
-    disc0: { x: d0x, y: d0y, r: DISC_R }, other, frame,
+    disc0: { x: d0x, y: d0y, r: DISC_R }, other, twin: v.twin ?? null, frame,
     occludedFraction: i => {
       if (!occluded(i)) return 0
       let inside = 0, cover = 0
@@ -288,6 +304,11 @@ export const VARIANTS: Variant[] = [
   { name: 'compressão forte', compress: true },
   { name: 'câmara inclinada 2,5°', tilt: 2.5 },
   { name: 'outro disco parado perto', otherDisc: true },
+  // dois discos da mesma barra, iguais; o de trás 3–10% mais pequeno e o da frente tapa-o
+  { name: 'dois discos: sobreposição parcial (trás 7% menor)', twin: { dx: 60, dy: 40, ratio: 0.93 } },
+  { name: 'dois discos: sem sobreposição (trás 10% menor)', twin: { dx: 160, dy: 20, ratio: 0.9 } },
+  { name: 'dois discos: o de trás quase todo escondido (3% menor)', twin: { dx: 14, dy: 10, ratio: 0.97 } },
+  { name: 'dois discos: frente tapada durante alguns frames', twin: { dx: 110, dy: 25, ratio: 0.93 }, coverFront: true },
   { name: 'supino com pausa de 1,5 s no peito', pauseS: 1.5 },
   { name: 'repetição falhada (60% da amplitude)', failed: true },
   { name: 'tirar e pousar a barra', unrack: true, rackEnd: true },

@@ -1,6 +1,6 @@
 import { analyseLift, type Rep } from '../../src/analysis/lift'
 import type { LiftKey } from '../../src/analysis/exercises'
-import { findDisc, scaleFromDisc } from '../../src/tracking/disc'
+import { findDisc, pairOf, scaleFromDisc } from '../../src/tracking/disc'
 import { DiscTracker } from '../../src/tracking/discTracker'
 import type { TrackSample } from '../../src/tracking/manager'
 import { ScaledDiscTracker } from './scaledTracker'
@@ -18,6 +18,8 @@ export interface Measured {
   helpAt: number | null
   /** Tempo só do seguimento (ms), sem desenhar os frames. */
   trackMs: number
+  /** Disco de trás visto na calibração (vetor e razão), se houve. */
+  pair: ReturnType<typeof pairOf>
 }
 
 /** Mesmo caminho da app (Calibração → seguimento pelo contorno → análise), sem interface nem vídeo. */
@@ -32,8 +34,9 @@ export function measure(clip: Clip, ex: LiftKey, load = 100, scale = 1): Measure
     autoCalibrated = false
     disc = { ...clip.disc0, coverage: 1 }
   }
+  const pair = autoCalibrated ? pairOf(disc) : clip.twin
   const mPerPx = scaleFromDisc(disc.r, 0.45)
-  const tr = scale < 1 ? ScaledDiscTracker.start(f0, disc.x, disc.y, clip.times[0]!, disc.r, scale) : DiscTracker.start(f0, disc.x, disc.y, clip.times[0]!, disc.r)
+  const tr = scale < 1 ? ScaledDiscTracker.start(f0, disc.x, disc.y, clip.times[0]!, disc.r, scale) : DiscTracker.start(f0, disc.x, disc.y, clip.times[0]!, disc.r, {}, pair)
   if (!tr) throw new Error('DiscTracker.start falhou')
   const track: TrackSample[] = [tr.last]
   let helpAt: number | null = null
@@ -48,5 +51,5 @@ export function measure(clip: Clip, ex: LiftKey, load = 100, scale = 1): Measure
   }
   const res = analyseLift(track.map(p => ({ t: p.t, x: p.x, y: p.y })), mPerPx, 1, ex, load)
   if ('err' in res) throw new Error(res.err)
-  return { reps: res.reps, ascents: res.ascents, track, autoCalibrated, mPerPx, helpAt, trackMs }
+  return { reps: res.reps, ascents: res.ascents, track, autoCalibrated, mPerPx, helpAt, trackMs, pair }
 }

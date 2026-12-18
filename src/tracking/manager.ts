@@ -14,8 +14,8 @@ function templateAt(f: GrayFrame, x: number, y: number, r: number): Template | n
 export type SampleState = 'good' | 'doubtful' | 'recovered'
 
 /** Uma posição seguida, com a confiança (NCC) e o estado, para diagnóstico. t em segundos do ficheiro. */
-/** `other`: neste frame viu-se o disco do outro lado da barra (câmara não perpendicular). */
-export interface TrackSample { t: number; x: number; y: number; conf: number; state: SampleState; other?: true }
+/** `back`: posição recuperada pelo disco de trás (o da frente estava tapado ou com confiança baixa). */
+export interface TrackSample { t: number; x: number; y: number; conf: number; state: SampleState; back?: true }
 
 export interface TrackerOptions {
   /** Raio do modelo, em px. */

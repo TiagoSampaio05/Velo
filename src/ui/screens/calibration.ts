@@ -1,6 +1,6 @@
 import { DROP, exerciseName } from '../../analysis/exercises'
 import { discFlattening } from '../../tracking/ellipse'
-import { scaleFromDisc } from '../../tracking/disc'
+import { pairOf, scaleFromDisc, type Disc } from '../../tracking/disc'
 import { navigate, type Screen } from '../app'
 import { autoTrim, frameActivity } from '../../analysis/autotrim'
 import { el, q } from '../dom'
@@ -33,6 +33,7 @@ export function calibration(): Screen {
         <div id="liftBox" class="${drop ? 'hidden' : ''}">
           <div class="target-preview"><div class="target-ring"><span></span></div><div><b id="tpTitle">Disco</b><small id="tpSub">—</small></div><span class="check" id="check"></span></div>
           <button class="btn secondary hidden" id="notDisc">Não é este</button>
+          <button class="btn secondary hidden" id="swapDisc">Trocar pelo disco de trás</button>
           <div class="field"><label for="diam">Diâmetro real do disco</label><div class="input-unit"><input id="diam" type="number" inputmode="decimal" min="10" max="80" step="0.5"><span>cm</span></div></div>
         </div>
         <div id="dropBox" class="${drop ? '' : 'hidden'}">
@@ -94,6 +95,7 @@ export function calibration(): Screen {
     fc.ref = []
     fc.target = flow.target
     fc.disc = flow.target && flow.discR > 0 ? { ...flow.target, r: flow.discR } : null
+    fc.back = flow.target && flow.discR > 0 && flow.pair ? { x: flow.target.x + flow.pair.dx, y: flow.target.y + flow.pair.dy, r: flow.discR * flow.pair.ratio } : null
     fc.render()
     const mpp = flow.discR > 0 ? scaleFromDisc(flow.discR, flow.diameterCm / 100) : 0
     flow.mPerPx = mpp
@@ -105,10 +107,12 @@ export function calibration(): Screen {
     else if (phase === 'edge') { setPanel('Toca no rebordo do disco', 'Agora toca num ponto do rebordo do disco, para eu saber o tamanho.', false); info('Alvo manual', 'Falta o rebordo', false) }
     else if (phase === 'rim') { setPanel('Toca no rebordo certo', 'Toca num ponto da borda de fora do disco inteiro (não no miolo escuro nem no anel de dentro).', false); info('Disco', 'Falta o rebordo', false) }
     else {
-      setPanel('Confirma o disco', `O círculo verde tem de ser o disco inteiro, até à borda de fora. Se não for, toca em “Não é este”; para mexer só o centro, toca nele.`, mpp > 0)
+      const two = flow.pair ? ' Vi os dois discos da barra: o da frente é o círculo verde (o maior, o que tapa o outro) e o de trás está a tracejado azul. Se escolhi o errado, toca em “Trocar pelo disco de trás”.' : ''
+      setPanel('Confirma o disco', `O círculo verde tem de ser o disco inteiro, até à borda de fora. Se não for, toca em “Não é este”; para mexer só o centro, toca nele.${two}`, mpp > 0)
       info('Disco olímpico', mpp ? `${fmt(flow.discR * 2, 0)} px · 1 px = ${fmt(mpp * 1000, 2)} mm` : '—', mpp > 0)
     }
     q(root, '#notDisc').classList.toggle('hidden', phase !== 'ready')
+    q(root, '#swapDisc').classList.toggle('hidden', phase !== 'ready' || !flow.pair)
   }
 
   /** Painel e sobreposições do teste de queda: escala (2 pontos) e bola. */
@@ -146,8 +150,8 @@ export function calibration(): Screen {
     const d = await tracking().findDisc(src.gray(), Math.max(12, Math.round(side * 0.03)), Math.round(side * 0.3))
     if (my !== token || dead) return
     if (d && d.coverage >= 0.5) {
-      flow.target = { x: d.x, y: d.y }; flow.discR = d.r; phase = 'ready'; auto = true; measureFlat()
-    } else { phase = 'center'; auto = false }
+      useDisc(d); phase = 'ready'; auto = true; measureFlat()
+    } else { phase = 'center'; auto = false; flow.pair = null }
     paint()
     maybeAutoTrim()
   }
@@ -163,6 +167,9 @@ export function calibration(): Screen {
     paint()
   }
 
+  /** O disco da frente passa a ser o alvo e a escala; o de trás (se se viu) fica como par para o seguimento. */
+  const useDisc = (d: Disc) => { flow.target = { x: d.x, y: d.y }; flow.discR = d.r; flow.pair = pairOf(d) }
+
   const discRange = () => { const side = Math.max(src.w, src.h); return [Math.max(12, Math.round(side * 0.03)), Math.round(side * 0.3)] as const }
 
   /** "Não é este": o utilizador toca no rebordo certo e fica o círculo mais forte que passa por aí. */
@@ -174,9 +181,9 @@ export function calibration(): Screen {
     const d = await tracking().findDisc(src.gray(), rMin, rMax, { through: p })
     if (my !== token || dead) return
     if (d && d.coverage >= 0.4) {
-      flow.target = { x: d.x, y: d.y }; flow.discR = d.r; auto = true; phase = 'ready'; measureFlat()
+      useDisc(d); auto = true; phase = 'ready'; measureFlat()
     } else {
-      auto = false; phase = 'center'; flow.target = null; flow.discR = 0
+      auto = false; phase = 'center'; flow.target = null; flow.discR = 0; flow.pair = null
     }
     paint()
     if (phase === 'center') setText('#help', 'Não encontrei um círculo aí. Toca no centro do disco e depois no rebordo.')
@@ -193,7 +200,7 @@ export function calibration(): Screen {
     const d = await tracking().findDisc(src.gray(), Math.max(rMin, Math.round(r0 * 0.6)), Math.min(rMax, Math.round(r0 * 3)), { center: { x: c.x, y: c.y, maxDist: 0.25 * r0 } })
     if (my !== token || dead || !flow.target || phase !== 'ready') return
     if (d && d.coverage >= 0.6 && d.r >= 1.1 * r0) {
-      flow.target = { x: d.x, y: d.y }; flow.discR = d.r; measureFlat(); paint()
+      useDisc(d); measureFlat(); paint()
       setText('#help', 'Ajustei ao rebordo de fora do disco. Confirma que o círculo verde é o disco inteiro.')
     }
   }
@@ -317,6 +324,14 @@ export function calibration(): Screen {
     void show(((e.clientX - b.left) / b.width) * dur)
   })
 
+  q(root, '#swapDisc').addEventListener('click', () => {
+    const t = flow.target, pr = flow.pair
+    if (!t || !pr) return
+    // o disco de trás passa a alvo e a escala; o vetor e a razão invertem-se
+    flow.target = { x: t.x + pr.dx, y: t.y + pr.dy }; flow.discR = flow.discR * pr.ratio
+    flow.pair = { dx: -pr.dx, dy: -pr.dy, ratio: 1 / pr.ratio }
+    measureFlat(); paint()
+  })
   q(root, '#notDisc').addEventListener('click', () => { token++; phase = 'rim'; paint() })
   q(root, '#reset').addEventListener('click', () => {
     if (!drop) { void show(flow.trimStart).then(detect); return }

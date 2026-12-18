@@ -40,8 +40,7 @@ export function results(): Screen {
   const ascents: Rep[] = r.ascents.map(a => ({ ...a }))
   const when = new Date().toLocaleString('pt-PT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
   const lowConf = flow.samples.filter(s => s.state !== 'good').length
-  // o disco do outro lado da barra viu-se em pelo menos 5% dos frames seguidos
-  const otherDisc = flow.samples.filter(s => s.other).length >= 0.05 * flow.samples.length
+  const backN = flow.samples.filter(s => s.back).length
   /** Id da análise já guardada: guardar outra vez, depois de mudar o que conta, atualiza em vez de duplicar. */
   let savedId: string | null = null
   const disposers: Array<() => void> = []
@@ -86,7 +85,7 @@ export function results(): Screen {
     const B = best >= 0 ? reps[best]! : null
     const bestAsc = B ? ascents.indexOf(ascents.find(a => a.s === B.s)!) : -1
     const maxPeakPower = reps.length ? Math.max(...reps.map(p => p.pp)) : null
-    const issues = plausibilityIssues(key, reps, flow.samples.length ? lowConf / flow.samples.length : 0, flow.discFlat, otherDisc)
+    const issues = plausibilityIssues(key, reps, flow.samples.length ? lowConf / flow.samples.length : 0, flow.discFlat)
     const v = (x: number | null | undefined, d = 2) => (x === null || x === undefined ? '—' : fmt(x, d))
     const row = (p: Rep, i: number) => `<div class="rep-row${i === best ? ' best' : ''}"><b>${String(i + 1).padStart(2, '0')}${i === best ? ' <i>Melhor</i>' : ''}</b><span>${fmt(p.mv)}</span><span>${fmt(p.mpv)}</span><span>${fmt(p.pv)}</span><span>${fmt(p.disp * 100, 1)}</span><span>${fmt(p.fm, 0)}</span><span>${fmt(p.pm, 0)}</span><span>${fmt(p.pp, 0)}</span></div>`
     let n = 0
@@ -115,7 +114,7 @@ export function results(): Screen {
     <div class="panel table-panel result-table"><div class="table-title"><div><span class="eyebrow">Subidas detetadas</span><h3>Quais contam como repetição</h3></div><span class="chart-unit">${reps.length} de ${ascents.length}</span></div>
       <div class="asc-list">${ascents.map(ascRow).join('')}</div></div>
     <div class="panel table-panel result-table"><div class="table-title"><div><span class="eyebrow">Detalhe</span><h3>Métricas por repetição</h3></div><span class="chart-unit">${fmt(flow.massKg, 1)} kg</span></div><div class="rep-table"><div class="rep-row rep-head"><span>Rep.</span><span class="has-help" role="button" tabindex="0" data-metric="vm">VM (m/s)</span><span class="has-help" role="button" tabindex="0" data-metric="vmp">VMP (m/s)</span><span class="has-help" role="button" tabindex="0" data-metric="pico">Pico (m/s)</span><span>Desloc. (cm)</span><span class="has-help" role="button" tabindex="0" data-metric="forca">Força média (N)</span><span class="has-help" role="button" tabindex="0" data-metric="potencia">Potência média (W)</span><span class="has-help" role="button" tabindex="0" data-metric="potencia">Potência pico (W)</span></div>${reps.map(row).join('')}</div></div>
-    <p class="muted note">Seguimento: ${flow.samples.length} frames, ${lowConf} com confiança baixa ou recuperados.${flow.stats && flow.stats.frames > 0 ? ` Análise em ${fmt(flow.stats.totalMs / 1000, 1)} s, ${fmt(flow.stats.totalMs / 1000 / Math.max(flow.stats.videoS, 0.001), 1)} s por segundo de vídeo (${fmt(flow.stats.totalMs / flow.stats.frames, 0)} ms por frame; por frame, ler o vídeo ${fmt((flow.stats.seekMs + flow.stats.grayMs) / flow.stats.frames, 0)} ms e seguir ${fmt(flow.stats.trackMs / flow.stats.frames, 0)} ms, em paralelo).` : ''} Toca numa métrica para ver o que significa. Valores calculados só a partir do vídeo; sem validação com um instrumento de referência.</p>`
+    <p class="muted note">Seguimento: ${flow.samples.length} frames, ${lowConf} com confiança baixa ou recuperados${backN ? ` (${backN} recuperados pelo disco de trás)` : ''}.${flow.stats && flow.stats.frames > 0 ? ` Análise em ${fmt(flow.stats.totalMs / 1000, 1)} s, ${fmt(flow.stats.totalMs / 1000 / Math.max(flow.stats.videoS, 0.001), 1)} s por segundo de vídeo (${fmt(flow.stats.totalMs / flow.stats.frames, 0)} ms por frame; por frame, ler o vídeo ${fmt((flow.stats.seekMs + flow.stats.grayMs) / flow.stats.frames, 0)} ms e seguir ${fmt(flow.stats.trackMs / flow.stats.frames, 0)} ms, em paralelo).` : ''} Toca numa métrica para ver o que significa. Valores calculados só a partir do vídeo; sem validação com um instrumento de referência.</p>`
     disposers.push(responsive(q(root, '#vel'), 190, (w, h) => velocityChart(r, ascents, w, h)))
     disposers.push(responsive(q(root, '#path'), 220, (w, h) => pathChart(r, ascents, bestAsc, w, h)))
     const sv = q<HTMLButtonElement>(root, '#save')
@@ -170,7 +169,7 @@ export function results(): Screen {
         reps,
         // as subidas não contadas (e as decisões do utilizador) guardam-se com a análise
         naoContadas: ascents.filter(a => !isCounted(a)),
-        verificar: plausibilityIssues(key, reps, flow.samples.length ? lowConf / flow.samples.length : 0, flow.discFlat, otherDisc),
+        verificar: plausibilityIssues(key, reps, flow.samples.length ? lowConf / flow.samples.length : 0, flow.discFlat),
       }
       if (test) {
         const weeks = await repo.all('weeks')

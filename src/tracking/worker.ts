@@ -15,7 +15,7 @@ ctx.onmessage = e => {
         return ctx.postMessage({ id: m.id, value: m.hint ? findDiscHinted(m.frame, m.rMin, m.rMax, m.hint) : findDisc(m.frame, m.rMin, m.rMax) })
       case 'start':
         tracker = m.discRadius
-          ? DiscTracker.start(m.frame, m.x, m.y, m.t, m.discRadius)
+          ? DiscTracker.start(m.frame, m.x, m.y, m.t, m.discRadius, {}, m.pair ?? null)
           : Tracker.start(m.frame, m.x, m.y, m.t, m.templateRadius ? { templateRadius: m.templateRadius } : {})
         return ctx.postMessage({ id: m.id, value: tracker ? tracker.last : null })
       case 'step':

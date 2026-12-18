@@ -10,6 +10,8 @@ export class FrameCanvas {
   readonly el = document.createElement('canvas')
   private cx = this.el.getContext('2d')!
   disc: (Pt & { r: number }) | null = null
+  /** O disco do outro lado da barra, a tracejado, se se viu. */
+  back: (Pt & { r: number }) | null = null
   /** Marca o alvo (centro do modelo de seguimento). */
   target: Pt | null = null
   path: Pt[] = []
@@ -73,6 +75,11 @@ export class FrameCanvas {
       cx.strokeStyle = '#c5f36b'; cx.lineWidth = lw * 1.5
       cx.beginPath(); cx.arc(d.x, d.y, d.r, 0, 7); cx.stroke()
       this.cross(d.x, d.y, Math.max(8, d.r * 0.15))
+    }
+    if (this.back) {
+      const b = this.back
+      cx.save(); cx.setLineDash([lw * 3, lw * 2]); cx.strokeStyle = '#7cc4ff'; cx.lineWidth = lw * 1.5
+      cx.beginPath(); cx.arc(b.x, b.y, b.r, 0, 7); cx.stroke(); cx.restore()
     }
     if (this.target) {
       cx.fillStyle = '#c5f36b'; cx.strokeStyle = '#1e261e'; cx.lineWidth = lw

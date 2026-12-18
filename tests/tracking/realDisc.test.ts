@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { detectDisc, findDisc, findDiscHinted, trackDisc } from '../../src/tracking/disc'
+import { detectDisc, findDisc, findDiscHinted, pairOf, trackPair } from '../../src/tracking/disc'
 import { DiscTracker } from '../../src/tracking/discTracker'
 import type { GrayFrame } from '../../src/tracking/frame'
 import { rng } from './synth'
@@ -72,23 +72,21 @@ describe('disco certo: o círculo concêntrico maior', () => {
 })
 
 describe('dois discos da mesma barra', () => {
-  // o disco da frente e o do outro lado, deslocado e a aparecer por trás
-  const two = () => scene([{ cx: 240, cy: 180, R: 60 }, { cx: 265, cy: 205, R: 58 }])
+  // o disco da frente e o do outro lado, deslocado e a aparecer por trás (o da frente é desenhado depois e tapa o de trás)
+  const two = () => scene([{ cx: 265, cy: 205, R: 56 }, { cx: 240, cy: 180, R: 60 }])
   test('o seguimento fica no disco da frente, perto da previsão, e não salta para o do outro lado', () => {
-    const d = trackDisc(two(), 241, 181, 60, 30)!
-    expect(Math.hypot(d.x - 240, d.y - 180)).toBeLessThan(2)
-    expect(d.other).toBe(true)
+    const { front } = trackPair(two(), 241, 181, 60, 30)
+    expect(Math.hypot(front!.x - 240, front!.y - 180)).toBeLessThan(2)
   })
-  test('sem o segundo disco não há aviso', () => {
-    const d = trackDisc(scene([{ cx: 240, cy: 180, R: 60 }]), 241, 181, 60, 30)!
-    expect(d.other).toBe(false)
+  test('findDisc devolve o da frente e o de trás, com o vetor e a razão', () => {
+    const d = findDisc(two(), 20, 100)!
+    expect(Math.hypot(d.x - 240, d.y - 180)).toBeLessThan(3)
+    const p = pairOf(d)!
+    expect(Math.hypot(p.dx - 25, p.dy - 25)).toBeLessThan(4)
+    expect(Math.abs(p.ratio - 56 / 60)).toBeLessThan(0.04)
   })
-  test('o DiscTracker marca os frames em que viu o disco do outro lado', () => {
-    const near = (dx: number) => scene([{ cx: 240 + dx, cy: 180 + dx / 2, R: 60 }, { cx: 258 + dx, cy: 198 + dx / 2, R: 58 }])
-    const tr = DiscTracker.start(near(0), 240, 180, 0, 60, { searchFrac: 0.1 })! // 48 px, como os 43 px de uma imagem de 720
-    const r = tr.step(near(2), 1 / 60)
-    expect(r.status === 'ok' || r.status === 'doubtful').toBe(true)
-    if (r.status === 'ok' || r.status === 'doubtful') expect(r.sample.other).toBe(true)
+  test('com um só disco não há par', () => {
+    expect(pairOf(findDisc(scene([{ cx: 240, cy: 180, R: 60 }]), 20, 100))).toBeNull()
   })
 })
 

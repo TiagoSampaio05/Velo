@@ -15,11 +15,3 @@ test('limites por exercício: 1,2 m de deslocamento é normal no arranque, não 
   expect(plausibilityIssues('arranque', [rep(1.2, 2)], 0, null)).toEqual([])
   expect(plausibilityIssues('agach', [rep(1.2, 2)], 0, null)).toHaveLength(1)
 })
-
-test('o disco do outro lado da barra assinala "câmara não perpendicular" e esconder-se atrás do da frente', () => {
-  expect(plausibilityIssues('agach', [rep(0.5, 0.9)], 0.05, 0.02, false)).toEqual([])
-  const out = plausibilityIssues('agach', [rep(0.5, 0.9)], 0.05, 0.02, true)
-  expect(out).toHaveLength(1)
-  expect(out[0]).toContain('câmara não perpendicular')
-  expect(out[0]).toContain('Esconde-o atrás do da frente')
-})

@@ -1,4 +1,4 @@
-import type { Disc } from './disc'
+import type { Disc, PairHint } from './disc'
 import type { GrayFrame, StepResult, TrackSample } from './manager'
 import type { DiscHint, Req, Res, ValueMap } from './protocol'
 
@@ -37,7 +37,7 @@ export class TrackingClient {
     return this.call<'findDisc'>({ type: 'findDisc', frame, rMin, rMax, hint })
   }
   /** `discRadius` (px) segue o disco pelo contorno; `templateRadius` segue por modelo (bola, sem disco). */
-  start(frame: GrayFrame, x: number, y: number, t: number, opts: { templateRadius?: number; discRadius?: number } = {}): Promise<TrackSample | null> {
+  start(frame: GrayFrame, x: number, y: number, t: number, opts: { templateRadius?: number; discRadius?: number; pair?: PairHint | null } = {}): Promise<TrackSample | null> {
     return this.call<'start'>({ type: 'start', frame, x, y, t, ...opts })
   }
   step(frame: GrayFrame, t: number): Promise<StepResult> {
