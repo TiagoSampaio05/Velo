@@ -48,7 +48,8 @@ export function mountShell(root: HTMLElement) {
   // ícone do menu lateral, nome, texto e ícone da barra móvel. Só símbolos de texto: o emoji ⚙ sai a cores no iPhone,
   // por isso "Mais" usa ⋯ (sem versão emoji) e a roda dentada leva U+FE0E a pedir a versão de texto.
   const items: Array<[ScreenName, string, string, string, string]> = [
-    ['home', '⌂', 'Início', 'Início', '⌂'], ['new', '＋', 'Nova análise', 'Analisar', '＋'], ['sprint', '↝', 'Sprint', 'Sprint', '↝'],
+    ['home', '⌂', 'Início', 'Início', '⌂'], ['new', '＋', 'Nova análise', 'Analisar', '＋'], // o separador do Sprint volta quando houver sprint (adiado)
+    
     ['history', '◷', 'Histórico', 'Histórico', '◷'], ['settings', '⚙\uFE0E', 'Definições', 'Mais', '⋯'],
   ]
   const shell = el(`<div class="app-shell">
