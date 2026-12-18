@@ -93,11 +93,11 @@ Feita com a app em `npm run preview`, numa moldura de 390×720 (iPhone sem a bar
 
 Quase tudo da primeira volta está resolvido: o topo, os números, a tabela com scroll e o aviso, os gráficos, o corte da série, o padding do Histórico, as linhas com carga e VMP, a análise guardada que abre, o Sprint escondido e a MVT pessoal com a explicação. Ficam coisas pequenas:
 
-34. ✅ `NEWHASH` **Análise guardada aberta:**
+34. ✅ `987b876` **Análise guardada aberta:**
     - "Guardada" é um botão verde grande, igual a uma ação, mas não faz nada. Usar uma etiqueta ("Guardada ✓", discreta) ou um botão secundário desativado.
     - Na barra de baixo fica realçado "Analisar" quando se abre uma análise a partir do Início ou do Histórico. Deve ficar realçado o separador de onde se veio.
-35. ✅ `NEWHASH` **Subidas detetadas:** "Incluir"/"Excluir" continuam um pouco abaixo da linha do texto ("2,3 s · 51 cm"). Centrar na vertical com a primeira linha.
-36. ✅ `NEWHASH` **Corte da série:** o intervalo "00:00.00 — 00:05.32" fica a meio do cartão, desalinhado do título. Pô-lo à direita, na linha do título. O chip "Proposto automaticamente" fica colado por baixo dos puxadores.
-37. ✅ `NEWHASH` **Histórico:** "Selecionar" ficou como texto solto entre o subtítulo e os filtros. Pô-lo à direita, na linha dos separadores "Semanas de testes / Treino", ou junto à lista.
-38. ✅ `NEWHASH` **Fiabilidade da estimativa:** o bloco "Testes · dezembro 2026" com 1RM real, estimado, diferença e mês anterior tem menos margem à esquerda do que o parágrafo por baixo.
-39. ✅ `NEWHASH` **Desfazer parece mudar a ordem:** depois de apagar e desfazer, a análise de 60 kg passou para o topo do Início, como se fosse a mais recente. Confirmar que o Desfazer mantém a data original.
+35. ✅ `987b876` **Subidas detetadas:** "Incluir"/"Excluir" continuam um pouco abaixo da linha do texto ("2,3 s · 51 cm"). Centrar na vertical com a primeira linha.
+36. ✅ `987b876` **Corte da série:** o intervalo "00:00.00 — 00:05.32" fica a meio do cartão, desalinhado do título. Pô-lo à direita, na linha do título. O chip "Proposto automaticamente" fica colado por baixo dos puxadores.
+37. ✅ `987b876` **Histórico:** "Selecionar" ficou como texto solto entre o subtítulo e os filtros. Pô-lo à direita, na linha dos separadores "Semanas de testes / Treino", ou junto à lista.
+38. ✅ `987b876` **Fiabilidade da estimativa:** o bloco "Testes · dezembro 2026" com 1RM real, estimado, diferença e mês anterior tem menos margem à esquerda do que o parágrafo por baixo.
+39. ✅ `987b876` **Desfazer parece mudar a ordem:** depois de apagar e desfazer, a análise de 60 kg passou para o topo do Início, como se fosse a mais recente. Confirmar que o Desfazer mantém a data original.
