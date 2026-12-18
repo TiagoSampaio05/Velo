@@ -5,6 +5,18 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e 
 
 ## [Por lançar]
 
+### Adicionado
+- **A Velo comporta-se como uma app no iPhone** (sobretudo instalada no ecrã principal):
+  - **Toques:** `touch-action: manipulation` em toda a app (acaba o zoom do duplo toque; o scroll fica) e `none` no vídeo da calibração; sem seleção de texto, lupa nem menu do iOS ao manter premido (`user-select`, `-webkit-touch-callout`, `contextmenu` cancelado no vídeo); sem o realce azul do toque, com feedback `:active` nos botões; estilos `:hover` só com rato (`@media (hover: hover)`); campos com 16 px (o iOS não faz zoom ao focar); `overscroll-behavior: none` (sem elástico nem puxar para recarregar).
+  - **Setas de frame:** cada toque avança 1 frame, por mais rápidos (dois toques = 2 frames); manter premido repete aos 400 ms e acelera até 15 frames/s (`src/ui/hold.ts`).
+  - **Escolher o disco à mão:** lupa ×2,5 por cima do dedo (vira para baixo junto ao topo) com uma cruz; o ponto fica onde se larga.
+  - **Instalada:** manifest `standalone` com cores e ícones, `apple-touch-icon` de 180 px, `apple-mobile-web-app-capable` e barra de estado `black-translucent`, `theme-color` dos dois temas; safe-area em cima e em baixo.
+  - **Voltar sem a barra do Safari:** seta no topo nos ecrãs que não são separadores (calibração, análise, resultados) e histórico do browser: o gesto de voltar do iOS leva ao ecrã anterior da app, nunca para fora; a meio da análise pergunta primeiro ("Parar a análise?") e nos Resultados por guardar pergunta "Guardar esta análise?".
+  - **Ecrã sempre ligado durante a análise** (Screen Wake Lock, Safari 16.4+): liberta no fim, se der erro, ao sair do ecrã ou ao passar a segundo plano (volta a pedir ao regressar); sem suporte, nada muda.
+  - **Guia "Instalar no ecrã principal"** (Definições › Guias), com os passos do iPhone e do Android (`docs/guia/instalar.md`).
+  - Testes e2e a 390×844 com toque (`tests/e2e/touch.spec.ts`): dois toques rápidos = +2 frames e `visualViewport.scale` fica 1; manter premido repete e pára ao largar; manter premido no vídeo não cria seleção; manifest standalone; seta de voltar.
+- Segunda volta da revisão da interface (pontos 34 a 39 de `docs/design/REVISAO-UI.md`): "Guardada ✓" discreto numa análise aberta, que deixa realçado o separador de onde se veio; "Selecionar" na linha dos separadores do Histórico; intervalo do corte à direita, na linha do título, e o chip "Proposto automaticamente" com espaço; margem do bloco "Fiabilidade da estimativa"; teste e2e de que o Desfazer mantém a ordem e as datas do Início.
+
 ### Corrigido
 - **Vista de frente já não dá ✓ num vídeo de lado** (revisão da interface, ponto 16): a deteção dos dois discos só aceita um par plausível (mesma altura ±10% do disco, alturas parecidas até 15%, afastados 2 a 5 alturas, cada um com pelo menos 8% da altura do vídeo, com conteúdo entre eles); sem par, pede para tocar nos discos. Testado nos dois vídeos reais (de lado) e nos sintéticos de lado. O limite das alturas (15%) foi apertado depois de o primeiro vídeo real dar um par falso (alturas 58 e 73 px).
 - **Velocidade mínima pessoal impossível** (ponto 19): uma repetição máxima com VMP acima de 0,45 m/s (agachamento, meio agachamento) ou 0,35 m/s (supino) não entra na velocidade mínima pessoal; o Histórico explica-o. Os limites são palpites.

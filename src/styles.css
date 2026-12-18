@@ -399,3 +399,14 @@ button:active,.btn:active,.list-row:active,.open-row:active,[role=button]:active
 @media(max-width:760px){.has-back .mobile-brand{display:none}}
 @media(max-width:760px){.has-back .crumb{display:block}.has-back .crumb b{font-size:16px}}
 .back-btn{flex:none}
+/* segunda volta da revisão (34–38) */
+.tabs-row{display:flex;align-items:center;gap:10px}.tabs-row .tabs{flex:1;min-width:0}.tabs-row #selBtn{flex:none;min-height:44px;padding:0 6px;font-weight:700;color:var(--accent-strong)}
+.asc-row .text-btn{align-self:center}
+@media(max-width:760px){
+  .asc-row .text-btn{grid-row:1;grid-column:3;align-self:center}
+  .trim-panel #trimLabel{grid-column:2;grid-row:1;justify-self:end;align-self:start;white-space:nowrap}
+  .trim-panel #trimTag{grid-column:1/-1;grid-row:3;justify-self:start;margin-top:10px}
+  .trim-panel .trim-actions{grid-row:4}
+  .history-group .analysis-row{padding-left:18px;padding-right:18px}
+  .history-group .row-wrap .analysis-row{padding-left:18px}
+}

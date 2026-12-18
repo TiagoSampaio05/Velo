@@ -23,7 +23,9 @@ test('apagar análises: confirmação, desfazer, só sai depois do tempo, vária
   await page.click('#nextSet'); await analyseAndSave(page, '110')
   await page.click('#nextSet'); await analyseAndSave(page, '120', '2026-12')
 
+  const homeOrder = async () => { await page.locator('[data-screen=home]:visible').first().click(); await expect(page.locator('.home-recent [data-open]')).toHaveCount(3); return page.locator('.home-recent [data-open]').allInnerTexts() }
   const history = async () => { await page.locator('[data-screen=history]:visible').first().click(); await page.click('#tabN') }
+  const before = await homeOrder()
   await history()
   const rows = page.locator('.row-wrap')
   await expect(rows).toHaveCount(3)
@@ -37,6 +39,9 @@ test('apagar análises: confirmação, desfazer, só sai depois do tempo, vária
   await expect(page.locator('.undo-toast')).toContainText('Análise apagada')
   await expect(rows).toHaveCount(2)
   await page.locator('.undo-toast [data-undo]').click()
+  await expect(rows).toHaveCount(3)
+  expect(await homeOrder(), 'o Desfazer não muda a ordem nem as datas do Início').toEqual(before)
+  await history()
   await expect(rows).toHaveCount(3)
 
   // sem desfazer, só sai de vez passado o tempo, e continua apagada depois de recarregar

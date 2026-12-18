@@ -106,12 +106,12 @@ export async function history(): Promise<Screen> {
   if (latestTest) { fAthlete = latestTest.atletaId; fLift = latestTest.exercicio }
 
   const root = el(`<section>
-    <div class="page-head"><div><p class="eyebrow">Dados no dispositivo</p><h1>Histórico<span class="accent">.</span></h1><p class="muted">A evolução é mais importante do que um resultado isolado.</p></div><div class="head-actions"><button class="text-btn" id="selBtn">Selecionar</button> <button class="btn secondary" id="csv">Copiar CSV</button></div></div>
+    <div class="page-head"><div><p class="eyebrow">Dados no dispositivo</p><h1>Histórico<span class="accent">.</span></h1><p class="muted">A evolução é mais importante do que um resultado isolado.</p></div><div class="head-actions"><button class="btn secondary" id="csv">Copiar CSV</button></div></div>
     <p class="field-error hidden" id="csvErr" role="alert"></p>
     <div class="panel sel-bar hidden" id="selBar"><span id="selCount"></span><button class="btn danger" id="selDel" disabled>Apagar</button></div>
     <div class="filters panel"><div class="filter-field"><label for="fa">Atleta</label><div class="select-wrap"><select id="fa"><option value="${ALL}">Todos os atletas</option>${athleteIds.map(id => `<option value="${esc(id)}">${esc(nome.get(id) ?? 'Sem nome')}</option>`).join('')}</select><span>⌄</span></div></div>
       <div class="filter-field"><label for="fl">Exercício</label><div class="select-wrap"><select id="fl"><option value="${ALL}">Todos</option>${lifts.map(k => `<option value="${k}">${LIFTS[k].nome}</option>`).join('')}</select><span>⌄</span></div></div></div>
-    <div class="segmented tabs" role="tablist"><button class="seg" role="tab" id="tabT">Semanas de testes</button><button class="seg" role="tab" id="tabN">Treino</button></div>
+    <div class="tabs-row"><div class="segmented tabs" role="tablist"><button class="seg" role="tab" id="tabT">Semanas de testes</button><button class="seg" role="tab" id="tabN">Treino</button></div><button class="text-btn" id="selBtn">Selecionar</button></div>
     <div id="body"></div>
   </section>`)
   const fa = q<HTMLSelectElement>(root, '#fa'), fl = q<HTMLSelectElement>(root, '#fl'), body = q(root, '#body')

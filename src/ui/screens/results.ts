@@ -199,7 +199,7 @@ export function results(): Screen {
     q(root, '#again').textContent = 'Voltar'
     q(root, '#again').addEventListener('click', () => { resetFlow(); void navigate('history') })
     q(root, '#nextSet').classList.add('hidden'); q(root, '#testBox').classList.add('hidden')
-    save.disabled = true; save.textContent = 'Guardada'
+    save.disabled = true; save.textContent = 'Guardada ✓'; save.classList.replace('primary', 'secondary')
   } else {
     q(root, '#again').addEventListener('click', async () => { if (await confirmLeave()) { void clearDraft(); resetFlow(); void navigate('new') } })
     q(root, '#nextSet').addEventListener('click', async () => { if (await confirmLeave()) { void clearDraft(); nextSeries(); void navigate('new') } })
@@ -218,8 +218,8 @@ export function results(): Screen {
       const day = saved?.sessaoId ?? new Date().toISOString().slice(0, 10)
       if (!saved) await repo.put('sessions', { id: day, data: day })
       const s: Series = {
-        ...(saved ?? {}), // atualizar mantém a semana de testes, a tentativa falhada e o dia
-        id: savedId ?? newId(), atletaId: flow.athleteId, sessaoId: day, guardadaEm: saved?.guardadaEm ?? flow.analysedAt, exercicio: key, cargaKg: flow.massKg,
+        ...(saved ?? {}), // atualizar mantém a semana de testes, a tentativa falhada e o dia; uma análise antiga (só com o dia) continua sem hora
+        id: savedId ?? newId(), atletaId: flow.athleteId, sessaoId: day, guardadaEm: (saved ? saved.guardadaEm : flow.analysedAt) as string, exercicio: key, cargaKg: flow.massKg,
         vista: flow.view, fpsFicheiro: flow.fileFps, fatorCamaraLenta: flow.slow, metrosPorPixel: flow.mPerPx, versaoAlgoritmo: ALGORITHM_VERSION,
         trajetoria: { t: flow.samples.map(p => p.t), x: flow.samples.map(p => p.x), y: flow.samples.map(p => p.y), confianca: flow.samples.map(p => p.conf), ...(isFront ? { inclinacao: flow.samples.map(p => p.tilt ?? 0) } : {}) },
         reps,
