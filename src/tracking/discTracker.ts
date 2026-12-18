@@ -1,4 +1,4 @@
-import { trackDisc } from './disc'
+import { trackDisc, trackPair, type Disc, type PairHint } from './disc'
 import type { GrayFrame } from './frame'
 import type { SampleState, StepResult, TrackSample } from './manager'
 import { ringAt, ringSearch, type Ring } from './ring'
@@ -6,17 +6,23 @@ import { ringAt, ringSearch, type Ring } from './ring'
 export interface DiscTrackerOptions {
   /** Cobertura mínima do contorno (0 a 1) para aceitar o círculo como medida. */
   minCoverage: number
+  /** Cobertura mínima de um círculo que bate com a previsão (salto até `jumpOk`). */
+  minCoverageOnPred: number
   /** Confiança a partir da qual um frame é aceite sem reservas ('good'). */
   acceptConf: number
   /** Salto à previsão (em raios do disco) que ainda é plausível: confiança total até aqui. */
   jumpOk: number
   /** Salto à previsão (em raios) a partir do qual a posição é fisicamente implausível: rejeitada. */
   jumpMax: number
+  /** Salto máximo (em raios) que ainda se aceita como medida duvidosa: acima disto é falha, a posição vem da previsão. */
+  jumpDoubt: number
   /** NCC mínima do anel para o usar quando o círculo falha (disco tapado). */
   ringMin: number
   /** Cobertura exigida para recuperar na área maior. */
   recoverCoverage: number
   missesBeforeRecover: number
+  /** Frames seguidos sem confiança (falhas ou duvidosos) a partir dos quais para e pede ajuda, em vez de procurar em todos os frames. */
+  maxLowRun: number
   missesBeforeHelp: number
   maxDoubtful: number
   /** Fração do frame que dá o raio de procura normal. */
@@ -26,8 +32,8 @@ export interface DiscTrackerOptions {
 }
 
 export const DISC_DEFAULTS: DiscTrackerOptions = {
-  minCoverage: 0.45, acceptConf: 0.45, jumpOk: 0.05, jumpMax: 0.25, ringMin: 0.5, recoverCoverage: 0.6,
-  missesBeforeRecover: 3, missesBeforeHelp: 12, maxDoubtful: 6, searchFrac: 0.06, radiusTol: 0.08,
+  minCoverage: 0.45, minCoverageOnPred: 0.3, acceptConf: 0.45, jumpOk: 0.05, jumpMax: 0.25, jumpDoubt: 0.12, ringMin: 0.5, recoverCoverage: 0.6,
+  missesBeforeRecover: 3, maxLowRun: 20, missesBeforeHelp: 12, maxDoubtful: 6, searchFrac: 0.06, radiusTol: 0.08,
 }
 
 /** 1 até `ok`, desce linearmente até 0 em `max` (distâncias em raios do disco). */
@@ -47,16 +53,20 @@ export class DiscTracker {
   private ring: Ring | null
   private misses = 0
   private doubtful = 0
+  private lowRun = 0
+  /** Disco do outro lado da barra, se se viu na calibração: vetor da frente para trás e razão dos raios. */
+  readonly pair: PairHint | null
 
-  private constructor(opts: DiscTrackerOptions, r: number, ring: Ring | null, first: TrackSample) {
-    this.opts = opts; this.r = r; this.ring = ring
+  private constructor(opts: DiscTrackerOptions, r: number, ring: Ring | null, first: TrackSample, pair: PairHint | null) {
+    this.opts = opts; this.r = r; this.ring = ring; this.pair = pair
     this.samples.push(first)
   }
 
   /**
    * @param r raio do disco em px (da calibração). O ponto (x, y) é ajustado ao centro do círculo se este estiver perto.
+   * @param pair o disco do outro lado da barra (`pairOf` da calibração), ou null se só se viu um.
    */
-  static start(frame: GrayFrame, x: number, y: number, t: number, r: number, opts: Partial<DiscTrackerOptions> = {}): DiscTracker | null {
+  static start(frame: GrayFrame, x: number, y: number, t: number, r: number, opts: Partial<DiscTrackerOptions> = {}, pair: PairHint | null = null): DiscTracker | null {
     const o = { ...DISC_DEFAULTS, ...opts }
     if (!(r >= 4)) return null
     const snap = trackDisc(frame, x, y, r, r * 0.25)
@@ -64,7 +74,7 @@ export class DiscTracker {
     const cx = ok ? snap.x : x, cy = ok ? snap.y : y, cr = ok ? snap.r : r
     const ring = ringAt(frame, cx, cy, cr)
     if (!ring) return null
-    return new DiscTracker(o, cr, ring, { t, x: cx, y: cy, conf: 1, state: 'good' })
+    return new DiscTracker(o, cr, ring, { t, x: cx, y: cy, conf: 1, state: 'good' }, pair)
   }
 
   get last(): TrackSample { return this.samples[this.samples.length - 1]! }
@@ -79,28 +89,35 @@ export class DiscTracker {
     const S = this.searchRadius(f)
     const n = this.samples.length
     const prev = n > 1 ? this.samples[n - 2]! : null
-    let vx = prev ? last.x - prev.x : 0, vy = prev ? last.y - prev.y : 0
-    if (Math.hypot(vx, vy) > S * 0.6) vx = vy = 0
-    const gap = this.misses + 1
-    const pred = { x: last.x + vx * gap, y: last.y + vy * gap }
+    // velocidade em px/s dos dois últimos pontos aceites (podem estar vários frames para trás depois de falhas) e previsão no tempo deste frame
+    let vx = 0, vy = 0
+    if (prev && last.t > prev.t) { vx = (last.x - prev.x) / (last.t - prev.t); vy = (last.y - prev.y) / (last.t - prev.t) }
+    // um salto grande entre os dois pontos (ou um intervalo longo) não é movimento do disco: sem previsão de velocidade
+    if (Math.hypot(vx, vy) * (t - last.t) > 1.5 * S) vx = vy = 0
+    const pred = { x: last.x + vx * (t - last.t), y: last.y + vy * (t - last.t) }
 
     if (this.misses >= o.missesBeforeRecover) {
-      const d = trackDisc(f, last.x, last.y, this.r, S * 3)
+      const { front: d, back } = trackPair(f, last.x, last.y, this.r, S * 3, this.pair)
       if (d && d.coverage >= o.recoverCoverage && Math.abs(d.r - this.r) <= o.radiusTol * this.r) {
         return this.accept(t, d.x, d.y, d.r, d.coverage, 'recovered', d.coverage, f)
       }
+      const b = this.fromBack(back, { x: last.x, y: last.y })
+      if (b) return this.accept(t, b.x, b.y, this.r, b.conf, 'recovered', 0, f, true)
       return this.fail()
     }
 
-    const d = trackDisc(f, pred.x, pred.y, this.r, S)
-    if (d && d.coverage >= o.minCoverage && Math.abs(d.r - this.r) <= o.radiusTol * this.r) {
-      const dev = Math.hypot(d.x - pred.x, d.y - pred.y) / this.r
-      if (dev < o.jumpMax) {
-        const conf = d.coverage * jumpFactor(dev, o.jumpOk, o.jumpMax)
-        if (conf >= o.acceptConf) return this.accept(t, d.x, d.y, d.r, conf, 'good', d.coverage, f)
-        if (this.doubtful < o.maxDoubtful) return this.accept(t, d.x, d.y, d.r, conf, 'doubtful', d.coverage, f)
-      }
+    const { front: d, back } = trackPair(f, pred.x, pred.y, this.r, S, this.pair)
+    let dev = Infinity, conf = 0
+    if (d && Math.abs(d.r - this.r) <= o.radiusTol * this.r) {
+      dev = Math.hypot(d.x - pred.x, d.y - pred.y) / this.r
+      // um círculo que bate com a previsão aceita-se com menos contorno (rebordo desfocado pelo movimento); longe dela, só com contorno bom
+      if (d.coverage >= (dev <= o.jumpOk ? o.minCoverageOnPred : o.minCoverage) && dev < o.jumpMax) conf = d.coverage * jumpFactor(dev, o.jumpOk, o.jumpMax)
     }
+    if (d && conf >= o.acceptConf) return this.accept(t, d.x, d.y, d.r, conf, 'good', d.coverage, f)
+    // disco da frente tapado ou com confiança baixa e o de trás visível: a posição dele menos o vetor é a medida
+    const b = this.fromBack(back, pred)
+    if (b) return this.accept(t, b.x, b.y, this.r, b.conf, 'recovered', 0, f, true)
+    if (d && conf > 0 && this.doubtful < o.maxDoubtful && dev < o.jumpDoubt) return this.accept(t, d.x, d.y, d.r, conf, 'doubtful', d.coverage, f)
     // círculo falhou ou a posição saltou: último recurso, o anel do rebordo
     if (this.ring) {
       const q = ringSearch(f, this.ring, pred.x, pred.y, S)
@@ -112,13 +129,23 @@ export class DiscTracker {
     return this.fail()
   }
 
+  /** Posição do disco da frente a partir do de trás (visto com bom contorno fora do da frente), perto da previsão `near`. */
+  private fromBack(back: Disc | null, near: { x: number; y: number }): { x: number; y: number; conf: number } | null {
+    if (!this.pair || !back || back.coverage < 0.6) return null
+    const x = back.x - this.pair.dx, y = back.y - this.pair.dy
+    const dev = Math.hypot(x - near.x, y - near.y) / this.r
+    if (dev >= this.opts.jumpMax) return null
+    const conf = Math.min(0.9, back.coverage) * jumpFactor(dev, this.opts.jumpOk, this.opts.jumpMax)
+    return conf >= 0.3 ? { x, y, conf } : null
+  }
+
   private fail(): StepResult {
     this.misses++
     this.doubtful = 0
-    return this.misses >= this.opts.missesBeforeHelp ? { status: 'help' } : { status: 'miss' }
+    return this.misses >= this.opts.missesBeforeHelp || ++this.lowRun >= this.opts.maxLowRun ? { status: 'help' } : { status: 'miss' }
   }
 
-  private accept(t: number, x: number, y: number, r: number, conf: number, state: SampleState, coverage: number, f: GrayFrame): StepResult {
+  private accept(t: number, x: number, y: number, r: number, conf: number, state: SampleState, coverage: number, f: GrayFrame, viaBack = false): StepResult {
     // com contorno bem visto o raio acompanha a aproximação à câmara e o anel renova-se
     if (state === 'good' && coverage >= 0.8) {
       this.r = 0.8 * this.r + 0.2 * r
@@ -126,7 +153,9 @@ export class DiscTracker {
     }
     this.misses = 0
     this.doubtful = state === 'doubtful' ? this.doubtful + 1 : 0
-    const sample = { t, x, y, conf, state }
+    this.lowRun = conf >= this.opts.acceptConf ? 0 : this.lowRun + 1
+    if (this.lowRun >= this.opts.maxLowRun) return { status: 'help' }
+    const sample: TrackSample = { t, x, y, conf, state, ...(viaBack ? { back: true as const } : {}) }
     this.samples.push(sample)
     return { status: state === 'good' ? 'ok' : state, sample }
   }
@@ -141,6 +170,7 @@ export class DiscTracker {
     this.ring = ring
     this.misses = 0
     this.doubtful = 0
+    this.lowRun = 0
     this.samples.push({ t, x: cx, y: cy, conf: 1, state: 'recovered' })
     return true
   }

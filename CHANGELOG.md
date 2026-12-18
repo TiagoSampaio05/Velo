@@ -5,6 +5,27 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e 
 
 ## [Por lançar]
 
+## [0.4.0] - 2026-12-18
+
+### Corrigido
+- **Disco vermelho sobre fundo castanho** (primeiro vídeo de ginásio, agachamento de 70 kg): a app não detetava o disco, tomava o miolo escuro por disco (escala 2,4× e 134 cm de deslocamento) e perdia o seguimento. As arestas usam agora também a cor; o disco é o círculo com mais rebordo visível, sem um círculo concêntrico maior à volta; o seguimento fica no disco da frente (o mais perto da previsão), e a previsão usa o tempo. Resultado neste vídeo: disco de 113 px, seguimento sem pedir ajuda, 1 repetição de 65,2 cm, VM 0,51, VMP 0,52 m/s. Ver `docs/PLANO.md`.
+- O seguimento pára e pede ajuda depois de 20 frames seguidos sem confiança, em vez de procurar em todos os frames (a análise chegou a 13 s por segundo de vídeo).
+
+### Adicionado
+- **Rascunho automático da análise:** os Resultados guardam no IndexedDB (loja `drafts`, base de dados v4) a calibração, as amostras do seguimento e as subidas que incluíste ou excluíste, ao abrir e a cada decisão. Se a página recarregar (HMR do Vite, Safari a descartar o separador), o Início mostra "Recuperar a última análise" e os Resultados abrem com os mesmos números. Apaga-se ao guardar, em "Nova análise"/"Próxima série" e em "Descartar". Limites: só lifts (o teste de queda não tem rascunho), não guarda o vídeo (a análise recuperada não deixa "Rever a calibração") nem os campos de semana de testes, e uma subida mudada depois de guardar não gera rascunho.
+- **Calibração:** o círculo verde mostra o que foi detetado, com a indicação de que tem de ser o disco inteiro. **"Não é este"** deixa tocar no rebordo certo (fica o círculo mais forte que passa por aí). Ao marcar o disco à mão, se à volta do centro há um círculo forte e maior (tocou-se no miolo), a app ajusta-se a ele.
+- **Dois discos da mesma barra:** ver o disco do outro lado é normal, não há aviso. A calibração deteta os dois (o da frente, o maior e o que tapa o outro, é o alvo e a escala; o de trás só conta pelo arco que fica fora do da frente), guarda o vetor entre os centros e a razão dos raios, e mostra o de trás a tracejado azul, com "Trocar pelo disco de trás". No seguimento, um círculo em cima da posição do de trás nunca é aceite como o da frente; se o da frente está tapado ou com confiança baixa e o de trás se vê, a posição é a dele menos o vetor (estado "recuperada", contada nos Resultados como "recuperados pelo disco de trás"). Com um só disco visível nada muda. O par vê-se nos dois vídeos reais (o de trás a ~50–55% do tamanho da frente). Limites: deteção num só frame, com critérios estritos (na dúvida não há par); o caminho "recuperada pelo disco de trás" só foi exercitado com sintéticos (0 frames nos vídeos reais).
+- **Achatamento do disco:** ignora o rebordo do disco de trás e o ajuste da elipse é robusto a pontos soltos (bordo exterior, relevo); no supino real dava um falso "Disco achatado 18%", agora 1,5%.
+- Testes de integração com os vídeos reais: agachamento (deslocamento 56–68 cm, VMP 0,42–0,60, par visto) e supino (`tests/integration/supinoReal.test.ts`: 2 repetições, 44–53 cm, sem aviso de achatamento). Saltam sem os vídeos.
+- Guia de filmagem: "O mais de lado possível. Não faz mal se vires o disco do outro lado da barra." e "Fica a 2,5–3 m: o disco deve ocupar 1/5 a 1/4 da altura do vídeo".
+- Teste de integração com o vídeo real (`tests/integration/agachamentoReal.test.ts`; salta sem o vídeo): a referência do deslocamento passou a ~61 cm (centro do disco seguido à parte), o critério é 56–68 cm e o resultado é 64,8 cm.
+
+### Limitações conhecidas
+- Só dois vídeos reais de ginásio (um agachamento com discos vermelhos e um supino com discos amarelos, um atleta cada, câmara quase de lado). Agachamento: 64,8 cm contra uma referência de ~61 cm; supino: 51,1 e 49,7 cm contra ~48 ± 2 cm. A deteção sem ajuda falha em alguns frames com muito movimento.
+- O disco de trás deteta-se num só frame, com critérios estritos escolhidos sobre esses dois vídeos; o caminho "recuperada pelo disco de trás" só foi exercitado com sintéticos.
+- O rascunho automático só cobre levantamentos (não o teste de queda) e não testa o comportamento do Safari ao descartar o separador.
+- Sem comparação com encoder ou células fotoelétricas; sem teste no Safari do iPhone.
+
 ## [0.3.0] - 2026-12-18
 
 **Pré-lançamento.** Só validado com vídeos sintéticos e com os dois vídeos reais da 0.2.0; nada com levantamentos reais no ginásio.
@@ -110,7 +131,9 @@ Primeira versão. **Pré-lançamento: ainda não foi validada com vídeos reais 
 - **Câmara lenta do iPhone:** o fator é escolhido à mão e ainda não foi validado com o teste de queda.
 - **Por fazer:** Sprint (adiado até o ginásio estar validado), Histórico, Definições, vista de frente e teste de queda na interface.
 
-[Por lançar]: https://github.com/TiagoSampaio05/Velo/compare/v0.2.0...HEAD
+[Por lançar]: https://github.com/TiagoSampaio05/Velo/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/TiagoSampaio05/Velo/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/TiagoSampaio05/Velo/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/TiagoSampaio05/Velo/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/TiagoSampaio05/Velo/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/TiagoSampaio05/Velo/releases/tag/v0.1.0

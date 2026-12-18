@@ -1,6 +1,6 @@
-import type { Disc } from './disc'
+import type { Disc, PairHint } from './disc'
 import type { GrayFrame, StepResult, TrackSample } from './manager'
-import type { Req, Res, ValueMap } from './protocol'
+import type { DiscHint, Req, Res, ValueMap } from './protocol'
 
 type Body<T extends Req['type']> = Omit<Extract<Req, { type: T }>, 'id'>
 
@@ -28,15 +28,16 @@ export class TrackingClient {
     const id = ++this.n
     return new Promise((ok, ko) => {
       this.pending.set(id, { ok: ok as (v: unknown) => void, ko })
-      this.worker.postMessage({ ...body, id }, [body.frame.g.buffer])
+      this.worker.postMessage({ ...body, id }, [body.frame.g.buffer, ...(body.frame.c ? [body.frame.c[0].buffer, body.frame.c[1].buffer] : [])])
     })
   }
 
-  findDisc(frame: GrayFrame, rMin: number, rMax: number): Promise<Disc | null> {
-    return this.call<'findDisc'>({ type: 'findDisc', frame, rMin, rMax })
+  /** Com `hint`, procura o círculo que o utilizador indicou (por um ponto do rebordo ou pelo centro). */
+  findDisc(frame: GrayFrame, rMin: number, rMax: number, hint?: DiscHint): Promise<Disc | null> {
+    return this.call<'findDisc'>({ type: 'findDisc', frame, rMin, rMax, hint })
   }
   /** `discRadius` (px) segue o disco pelo contorno; `templateRadius` segue por modelo (bola, sem disco). */
-  start(frame: GrayFrame, x: number, y: number, t: number, opts: { templateRadius?: number; discRadius?: number } = {}): Promise<TrackSample | null> {
+  start(frame: GrayFrame, x: number, y: number, t: number, opts: { templateRadius?: number; discRadius?: number; pair?: PairHint | null } = {}): Promise<TrackSample | null> {
     return this.call<'start'>({ type: 'start', frame, x, y, t, ...opts })
   }
   step(frame: GrayFrame, t: number): Promise<StepResult> {

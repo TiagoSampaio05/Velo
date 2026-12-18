@@ -21,6 +21,18 @@ export function defineVariantTests(ex: ExerciseName) {
         const exp = clip.motion.expected
         console.log(`${ex} · ${v.name}: ` + m.reps.map(r => `VM ${r.mv.toFixed(3)} pico ${r.pv.toFixed(3)} desl ${(r.disp * 100).toFixed(1)} cm`).join(' | ') + (m.autoCalibrated ? '' : ' (calibração manual)'))
         expect(m.helpAt, 'pediu ajuda').toBeNull()
+        // o de trás quase todo escondido (deslocado menos de 0,3 raios) é um crescente de uns px: não se exige vê-lo, o comportamento é o de um só disco
+        const hidden = !!v.twin && Math.hypot(v.twin.dx, v.twin.dy) < 0.3 * clip.disc0.r
+        if (v.twin && !(hidden && !m.pair)) {
+          // os dois discos têm de se ver na calibração, com o vetor e a razão certos, e o alvo é o da frente
+          expect(m.pair, 'disco de trás visto na calibração').not.toBeNull()
+          expect(Math.hypot(m.pair!.dx - v.twin.dx, m.pair!.dy - v.twin.dy), 'vetor entre os centros (px)').toBeLessThan(4)
+          expect(Math.abs(m.pair!.ratio - v.twin.ratio), 'razão dos raios').toBeLessThan(0.04)
+          const first = m.track[0]!
+          expect(Math.hypot(first.x - clip.disc0.x, first.y - clip.disc0.y), 'o alvo é o disco da frente').toBeLessThan(3)
+          if (v.coverFront) expect(m.track.filter(p => p.back).length, 'frames recuperados pelo disco de trás').toBeGreaterThan(0)
+        } else if (!v.twin) expect(m.pair, 'sem falso disco de trás').toBeNull()
+        expect(m.track.filter(p => p.state !== 'good').length, 'frames sem confiança').toBeLessThan(0.1 * m.track.length)
         // dois discos iguais: a deteção automática pode apanhar o parado e o utilizador toca no certo; nas outras variantes tem de acertar sozinha
         if (!v.otherDisc) expect(m.autoCalibrated, 'deteção automática do disco').toBe(true)
         expect(m.reps, 'só as repetições verdadeiras contam').toHaveLength(exp.length)

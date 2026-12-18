@@ -10,7 +10,7 @@ App web (PWA) que mede a velocidade, a força e a potência da barra em levantam
 
 ## Estado atual
 
-- **Versão 0.2.0 (pré-lançamento, 2026-12-17).** Projeto: Vite + TS strict + Vitest + vite-plugin-pwa (stack confirmada a 2026-12-17). Repo: `TiagoSampaio05/Velo` (público); trabalho na `develop`, `main` é o que vai para o Pages (https://tiagosampaio05.github.io/Velo/).
+- **Versão 0.4.0 (pré-lançamento, 2026-12-18).** Projeto: Vite + TS strict + Vitest + vite-plugin-pwa (stack confirmada a 2026-12-17). Repo: `TiagoSampaio05/Velo` (público); trabalho na `develop`, `main` é o que vai para o Pages (https://tiagosampaio05.github.io/Velo/).
 - **Lógica pura, com testes de resposta conhecida:**
   - `src/analysis`: `signal`, `trajectory`, `lift` (VM, VMP, pico, F, P, perda de velocidade; subidas com duração mínima `minDur` por exercício e junção de subidas separadas por menos de 0,2 s), `dropTest`, `sprint`, `profiles` (carga-velocidade e 1RM).
   - `src/tracking`: `discTracker` (contorno circular local perto da previsão, invariante à rotação, anel do rebordo em `ring` como apoio, confiança que baixa com saltos) é o seguidor dos levantamentos; `manager` (`Tracker` por modelo NCC) segue a bola do teste de queda (modelo de 6 px, o de 12 px falha); `disc` (deteção do disco, `trackDisc` local, autocalibração); `ncc`, `frame`.
@@ -19,8 +19,10 @@ App web (PWA) que mede a velocidade, a força e a potência da barra em levantam
 - **Validado só em condições limitadas** (testes de integração com vídeos reais em `test-videos/`, git-ignored; precisam de `python3` com OpenCV e saltam sem eles):
   - Queda em câmara lenta (iPhone 12, fator 8, 0,891 m): g = 10,06 m/s², +2,6%, fator sugerido 7,9. Um só vídeo.
   - Barra falsa (sinal de 70 cm, 60 fps): 2 subidas, 68 e 73 cm, VM 0,74 e 0,85 m/s (referência 0,79 e 0,89), pico 1,31 e 1,49.
-  - Vídeos sintéticos (agachamento e queda). **Nada com levantamentos reais no ginásio com discos de 45 cm**, e nada comparado com encoder ou células fotoelétricas.
-- **Falta:** teste no Safari do iPhone (layout a 390 px, tempos, offline e service worker em HTTPS: `npm run dev:https` / `preview:https`);  vista de frente; ícones definitivos; afinar `minDur`. Sprint adiado até o ginásio estar validado (ver `docs/PLANO.md`).
+  - Vídeos sintéticos (agachamento e queda).
+  - **Um vídeo real de ginásio (2026-12-18):** agachamento de 70 kg, 60 fps, discos vermelhos de 45 cm (`tests/integration/agachamentoReal.test.ts`). Disco de 113 px, seguimento sem pedir ajuda, 1 repetição de 65,2 cm, VM 0,51, VMP 0,52 m/s; a referência medida à parte (±15%) é ~55 cm e VM 0,45–0,5. Deslocamento 64,8 cm contra uma referência de ~61 cm (critério 56–68 cm), VMP 0,52. Só um atleta, uma cor de disco, câmara quase de lado. O disco vermelho sobre fundo castanho exigiu arestas na cor (ver `docs/PLANO.md`).
+  - **Nada comparado com encoder ou células fotoelétricas**, nem com mais levantamentos reais.
+- **Falta:** mais vídeos reais de ginásio (outras cores de disco, supino, olímpicos; os limites das regras de repetição e dos avisos são palpites, só com sintéticos; VM 1–4% abaixo; pico sensível ao ruído); teste no Safari do iPhone (layout a 390 px, tempos, offline e service worker em HTTPS: `npm run dev:https` / `preview:https`);  vista de frente; ícones definitivos; afinar `minDur`. Sprint adiado até o ginásio estar validado (ver `docs/PLANO.md`).
 - Fase atual: entre a 0 e a 1 (ver `docs/PLANO.md`, secção Fases).
 
 ### Problemas e pendentes
@@ -76,6 +78,7 @@ App web (PWA) que mede a velocidade, a força e a potência da barra em levantam
 - F = m · (g + a); P = F · v. É a força na barra, não a força no chão.
 - Perda de velocidade = (melhor VMP − VMP da última repetição) / melhor VMP.
 - Velocidades mínimas para estimar o 1RM (aproximadas, a afinar por atleta): 0,31 m/s agachamento, 0,17 m/s supino.
+- **Dois discos da mesma barra (decidido a 2026-12-18):** ver o disco do outro lado da barra é normal e não é erro do utilizador. É quase impossível arranjar o ângulo exato que o esconde. Não há aviso de "câmara não perpendicular" nem texto a pedir para o esconder. O alvo e a escala vêm sempre só do disco da frente, que é o maior e tapa o outro. O de trás só serve de pista: o vetor entre os dois, medido na calibração, ajuda o seguimento quando o da frente está tapado. Tudo o que se mede no disco (raio, cobertura, achatamento) tem de ignorar o contorno do de trás.
 
 ## Números de referência para testes
 
@@ -83,6 +86,8 @@ App web (PWA) que mede a velocidade, a força e a potência da barra em levantam
 | --- | --- | --- | --- |
 | Agachamento sintético | Subidas de 50 cm em 0,95 s e 1,15 s, perfil cosseno, 60 fps (`reference/gen_squat_video.py`) | Pico 0,827 e 0,683 m/s; VM 0,526 e 0,435 m/s | Pico 0,83 e 0,69; VM 0,50 e 0,42 |
 | Queda livre sintética | Queda de 1,2 m filmada a 240 fps e lida a 30 fps (fator 8) | g = 9,81 m/s² com fator 8; fator sugerido 8 quando analisado com fator 1 | 9,81 e 8,0 |
+| Agachamento real 70 kg (`test-videos/agachamento-real-70kg-60fps.mov`) | iPhone, 60 fps, dois discos vermelhos, 1 repetição | Deslocamento ~61 cm (centro do disco seguido à parte, ±5%), VMP 0,45–0,55 m/s | — |
+| Supino real 55 kg (`test-videos/supino-real-55kg-60fps.mov`) | iPhone, 60 fps, dois discos amarelos sobrepostos, 2 repetições | Deslocamento ~48 cm (±2) por repetição, tirar e pousar não contam, sem aviso de disco achatado | — |
 
 ## Limitações do iPhone e do Safari a ter em conta
 
@@ -109,8 +114,10 @@ App web (PWA) que mede a velocidade, a força e a potência da barra em levantam
 
 - `npm run dev -- --host`: servidor de desenvolvimento acessível no iPhone (mesma Wi-Fi).
 - `npm run build`: typecheck + build + service worker (`dist/`).
+- **No ginásio testa-se com `npm run build && npm run preview -- --host`** (sem HMR: o `npm run dev` recarrega a página sozinho a cada gravação e perde a análise em curso). Mesmo assim os Resultados guardam um rascunho no IndexedDB (loja `drafts`) e o Início oferece "Recuperar a última análise"; apaga-se ao guardar ou ao descartar.
 - `npm run dev:https`: igual, mas em HTTPS com certificado autoassinado (contexto seguro no iPhone: `crypto.randomUUID`, `navigator.storage`). O Safari avisa do certificado; o service worker pode não registar sem o certificado confiado. `npm run preview:https` serve o build.
 - `npm test`: Vitest (`tests/**/*.test.ts`). `npm run typecheck`: só o tsc.
   - `tests/synthetic/` é o banco de vídeos sintéticos difíceis (TypeScript puro, sem vídeos nem Python, corre no CI): `render.ts` gera os frames com velocidade conhecida (variantes em `VARIANTS`), `measure.ts` corre o caminho da app (deteção do disco, `DiscTracker`, `analyseLift`), `suite.ts` aplica os critérios (repetições, VM e pico a menos de 5%, deslocamento a menos de 2 cm). Uma variante conhecida a falhar entra em `KNOWN_FAILING` (com a razão no `docs/PLANO.md`), nunca com o critério afrouxado. Para ver os números: `npx vitest run tests/synthetic --disable-console-intercept`.
 - `npm run test:e2e`: Playwright (Chromium headless) sobre o build servido em `vite preview` (porta 4173); corre o fluxo completo por localhost e pelo IP da rede em http (contexto não seguro). Precisa de `npx playwright install chromium` uma vez (o ffmpeg que vem com ele gera o vídeo de teste). No CI é o job `e2e`. Os vídeos gerados ficam em `tests/e2e/.tmp/` (git-ignored).
 - Deploy (GitHub Pages): `BASE=/Velo/ npm run build`. A app instalada no iPhone funciona offline, sem o PC.
+- **Se um Deploy falhar, nunca voltar a correr o run inteiro** (cria um 2.º artefacto `github-pages` no mesmo run e o `deploy-pages` recusa). O `deploy.yml` tem dois jobs (`build` e `deploy`): repetem-se só os jobs falhados (`gh run rerun <id> --failed`, seguro porque só repete o deploy) ou lança-se um run novo com `gh workflow run Deploy --ref main`.

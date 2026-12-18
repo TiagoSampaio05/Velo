@@ -13,6 +13,7 @@ import { db } from '../db'
 import { el, esc, q } from '../dom'
 import { fmt } from '../format'
 import { showMetric, type MetricKey } from '../metricHelp'
+import { clearDraft, saveDraft } from '../draft'
 import { flow, nextSeries, resetFlow } from '../state'
 import { dropResults } from './dropResults'
 
@@ -23,7 +24,8 @@ const msg = (title: string, text: string, back: string) => ({
 
 export function results(): Screen {
   const src = flow.src
-  if (!src || flow.samples.length === 0) { void navigate('new'); return { el: el('<section></section>') } }
+  // sem vídeo (análise recuperada do rascunho) os Resultados mostram-se na mesma: só precisam das amostras e do fps do ficheiro
+  if (flow.samples.length === 0 || (!src && !flow.fileFps)) { void navigate('new'); return { el: el('<section></section>') } }
   if (flow.exercise === DROP) return dropResults()
   const key = flow.exercise
   const ex = LIFTS[key]
@@ -35,11 +37,19 @@ export function results(): Screen {
     return retry(msg('Sem repetições válidas', `Não encontrei nenhuma subida com mais de ${fmt((ex.kind === 'slow' ? RULES.candidateMinD : ex.minD) * 100, 0)} cm. Confirma a calibração (diâmetro do disco) e se o vídeo inclui a série inteira.`, 'Rever a calibração'))
   }
 
+  if (src) flow.fileFps = src.fps
+  if (!flow.analysedAt) flow.analysedAt = new Date().toISOString()
   const oly = ex.kind === 'oly'
   /** Todas as subidas detetadas, por ordem; o utilizador pode incluir ou excluir cada uma (as métricas recalculam). */
   const ascents: Rep[] = r.ascents.map(a => ({ ...a }))
-  const when = new Date().toLocaleString('pt-PT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+  // as decisões do utilizador (também as recuperadas do rascunho): a subida fica como ele a deixou
+  for (const d of flow.decisions) {
+    const a = ascents.find(x => x.s === d.s)
+    if (a) { a.contada = d.contada; a.manual = true; a.rotulo = d.rotulo; a.motivo = d.motivo }
+  }
+  const when = new Date(flow.analysedAt).toLocaleString('pt-PT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
   const lowConf = flow.samples.filter(s => s.state !== 'good').length
+  const backN = flow.samples.filter(s => s.back).length
   /** Id da análise já guardada: guardar outra vez, depois de mudar o que conta, atualiza em vez de duplicar. */
   let savedId: string | null = null
   const disposers: Array<() => void> = []
@@ -113,7 +123,7 @@ export function results(): Screen {
     <div class="panel table-panel result-table"><div class="table-title"><div><span class="eyebrow">Subidas detetadas</span><h3>Quais contam como repetição</h3></div><span class="chart-unit">${reps.length} de ${ascents.length}</span></div>
       <div class="asc-list">${ascents.map(ascRow).join('')}</div></div>
     <div class="panel table-panel result-table"><div class="table-title"><div><span class="eyebrow">Detalhe</span><h3>Métricas por repetição</h3></div><span class="chart-unit">${fmt(flow.massKg, 1)} kg</span></div><div class="rep-table"><div class="rep-row rep-head"><span>Rep.</span><span class="has-help" role="button" tabindex="0" data-metric="vm">VM (m/s)</span><span class="has-help" role="button" tabindex="0" data-metric="vmp">VMP (m/s)</span><span class="has-help" role="button" tabindex="0" data-metric="pico">Pico (m/s)</span><span>Desloc. (cm)</span><span class="has-help" role="button" tabindex="0" data-metric="forca">Força média (N)</span><span class="has-help" role="button" tabindex="0" data-metric="potencia">Potência média (W)</span><span class="has-help" role="button" tabindex="0" data-metric="potencia">Potência pico (W)</span></div>${reps.map(row).join('')}</div></div>
-    <p class="muted note">Seguimento: ${flow.samples.length} frames, ${lowConf} com confiança baixa ou recuperados.${flow.stats && flow.stats.frames > 0 ? ` Análise em ${fmt(flow.stats.totalMs / 1000, 1)} s, ${fmt(flow.stats.totalMs / 1000 / Math.max(flow.stats.videoS, 0.001), 1)} s por segundo de vídeo (${fmt(flow.stats.totalMs / flow.stats.frames, 0)} ms por frame; por frame, ler o vídeo ${fmt((flow.stats.seekMs + flow.stats.grayMs) / flow.stats.frames, 0)} ms e seguir ${fmt(flow.stats.trackMs / flow.stats.frames, 0)} ms, em paralelo).` : ''} Toca numa métrica para ver o que significa. Valores calculados só a partir do vídeo; sem validação com um instrumento de referência.</p>`
+    <p class="muted note">Seguimento: ${flow.samples.length} frames, ${lowConf} com confiança baixa ou recuperados${backN ? ` (${backN} recuperados pelo disco de trás)` : ''}.${flow.stats && flow.stats.frames > 0 ? ` Análise em ${fmt(flow.stats.totalMs / 1000, 1)} s, ${fmt(flow.stats.totalMs / 1000 / Math.max(flow.stats.videoS, 0.001), 1)} s por segundo de vídeo (${fmt(flow.stats.totalMs / flow.stats.frames, 0)} ms por frame; por frame, ler o vídeo ${fmt((flow.stats.seekMs + flow.stats.grayMs) / flow.stats.frames, 0)} ms e seguir ${fmt(flow.stats.trackMs / flow.stats.frames, 0)} ms, em paralelo).` : ''} Toca numa métrica para ver o que significa. Valores calculados só a partir do vídeo; sem validação com um instrumento de referência.</p>`
     disposers.push(responsive(q(root, '#vel'), 190, (w, h) => velocityChart(r, ascents, w, h)))
     disposers.push(responsive(q(root, '#path'), 220, (w, h) => pathChart(r, ascents, bestAsc, w, h)))
     const sv = q<HTMLButtonElement>(root, '#save')
@@ -127,6 +137,8 @@ export function results(): Screen {
     a.contada = !isCounted(a)
     a.manual = true
     if (!a.contada && !a.rotulo) { a.rotulo = 'excluída'; a.motivo = 'Excluída por ti' }
+    flow.decisions = ascents.filter(x => x.manual).map(x => ({ s: x.s, contada: isCounted(x), rotulo: x.rotulo, motivo: x.motivo }))
+    if (!savedId) void saveDraft()
     q(root, '#saveErr').classList.add('hidden')
     const sv = q<HTMLButtonElement>(root, '#save')
     sv.disabled = false
@@ -145,8 +157,8 @@ export function results(): Screen {
   }
   root.addEventListener('click', e => { act(e.target) })
   root.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && (e.target as HTMLElement).closest('[data-metric], svg [data-asc]') && act(e.target)) e.preventDefault() })
-  q(root, '#again').addEventListener('click', () => { resetFlow(); void navigate('new') })
-  q(root, '#nextSet').addEventListener('click', () => { nextSeries(); void navigate('new') })
+  q(root, '#again').addEventListener('click', () => { void clearDraft(); resetFlow(); void navigate('new') })
+  q(root, '#nextSet').addEventListener('click', () => { void clearDraft(); nextSeries(); void navigate('new') })
 
   const save = q<HTMLButtonElement>(root, '#save')
   save.addEventListener('click', async () => {
@@ -163,7 +175,7 @@ export function results(): Screen {
       await repo.put('sessions', { id: day, data: day })
       const s: Series = {
         id: savedId ?? newId(), atletaId: flow.athleteId, sessaoId: day, exercicio: key, cargaKg: flow.massKg,
-        vista: 'lado', fpsFicheiro: src.fps, fatorCamaraLenta: flow.slow, metrosPorPixel: flow.mPerPx, versaoAlgoritmo: ALGORITHM_VERSION,
+        vista: 'lado', fpsFicheiro: flow.fileFps, fatorCamaraLenta: flow.slow, metrosPorPixel: flow.mPerPx, versaoAlgoritmo: ALGORITHM_VERSION,
         trajetoria: { t: flow.samples.map(p => p.t), x: flow.samples.map(p => p.x), y: flow.samples.map(p => p.y), confianca: flow.samples.map(p => p.conf) },
         reps,
         // as subidas não contadas (e as decisões do utilizador) guardam-se com a análise
@@ -178,6 +190,7 @@ export function results(): Screen {
       }
       await repo.put('series', s)
       savedId = s.id
+      await clearDraft()
       void requestPersistence()
       save.textContent = 'Guardado ✓'
     } catch (e) {
@@ -186,6 +199,7 @@ export function results(): Screen {
     }
   })
   paint()
+  void saveDraft() // rede de segurança: se a página recarregar, a análise recupera-se do Início
   return { el: root, destroy: () => disposers.splice(0).forEach(d => d()) }
 }
 

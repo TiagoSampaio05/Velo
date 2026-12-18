@@ -21,6 +21,7 @@ A app mede a velocidade, a força e a potência da barra, e a velocidade no spri
 | Marcador | Sem autocolante obrigatório: detetar o disco inteiro, com a ponta da barra como alternativa (ver "Resultados dos primeiros testes") |
 | Início e fim de cada subida (VM) | Fica o limiar de 0,01 m/s (decidido a 2026-12-17). O cruzamento por zero piora a VM em 4% a 10%. Uma fronteira relativa ao pico (~3%) só se decide com vídeos do ginásio ou um encoder |
 | Seguimento em frame reduzido | Não entra (2026-12-17): mudou o pico em 1% a 8% no vídeo real, ver "Seguimento em frame reduzido" |
+| Rebordo do disco (2026-12-18) | As arestas usam também a cor (R−G e B−(R+G)/2), com o canal mais forte por pixel; o disco é o círculo com mais contorno visível (cobertura² × raio) sem um círculo concêntrico maior e forte à volta; no seguimento fica o círculo mais perto da previsão (o disco da frente). Ver "Primeiro vídeo de ginásio" |
 
 ## Utilizadores e plataforma
 
@@ -106,7 +107,8 @@ A regra que não tem exceções é o telemóvel estar completamente parado: num 
 
 **Levantamentos, vista de lado (recomendada):**
 
-- Telemóvel a 3 ou 4 m, perpendicular à barra, mais ou menos à altura da anca (no supino, à altura do banco).
+- Telemóvel a 2,5–3 m, o mais de lado possível (ver o disco do outro lado da barra não faz mal), mais ou menos à altura da anca (no supino, à altura do banco). O disco deve ocupar 1/5 a 1/4 da altura do vídeo (no primeiro vídeo de ginásio ocupava 27%, e funcionou).
+- Ver o disco do outro lado da barra não faz mal (decidido a 2026-12-18): é quase impossível escondê-lo. A app usa o disco da frente (o maior) para o alvo e a escala, e o de trás só como pista para o seguimento. Não há aviso por isso.
 - O movimento todo dentro do quadro, com margem em cima (sobretudo nos olímpicos).
 - Alvo: o disco inteiro ou a ponta metálica da manga. Autocolante só se der jeito, não é obrigatório.
 - Calibração: 45 cm nos discos olímpicos; nos discos técnicos ou de ferro mais pequenos medir e alterar o valor.
@@ -229,6 +231,35 @@ A demo (reference/demo-v1.html) funcionou bem no supino filmado no iPhone em vel
 - Câmara lenta do iPhone: o ficheiro chega a 30 fps com o tempo esticado (fator 8 para 240 fps, 4 para 120 fps). A app tem de saber o fator: perguntar ao utilizador ao escolher o vídeo. Atenção: `com.apple.quicktime.full-frame-rate-playback-intent = 0` também aparece em vídeos normais de 60 fps do iPhone 12, por isso **não serve** para detetar câmara lenta; se se tentar detetar sozinho, usar outros indícios (por exemplo, a taxa de captura nos metadados) e confirmar sempre com o utilizador. A queda tem de cair na parte lenta do vídeo (o início e o fim estão a velocidade normal).
 - Os vídeos de teste não devem passar pelo WhatsApp (recomprime e converte câmara lenta em velocidade normal): usar AirDrop ou a app Ficheiros.
 
+### Primeiro vídeo de ginásio: agachamento, 70 kg (2026-12-18)
+
+`test-videos/agachamento-real-70kg-60fps.mov` (git-ignored): iPhone, 1920×1080, 59,94 fps, 319 frames, 1 repetição, barra de 20 kg e dois discos vermelhos de 45 cm, câmara quase de lado. Referência medida à parte: deslocamento ~61 cm (±5%, seguindo o centro do disco por template; a primeira estimativa, ~55 cm, vinha de uma caixa de cor que misturava a camisola vermelha e o disco de trás), VM ~0,45–0,55 m/s, descida a ~−1 m/s. A versão em desenvolvimento a 2026-12-18 deu 64 cm, VMP 0,51 m/s, 3 de 315 frames com confiança baixa.
+
+**Antes (0.3.0):** não detetava o disco, 228 de 229 frames com confiança baixa, 13 s por segundo de vídeo, deslocamento de 134 cm e VMP de 1,06 m/s. Causas, pela ordem em que se encontraram:
+
+1. **Rebordo invisível no cinzento.** O disco vermelho sobre o fundo castanho quase não tem contraste de luminância, mas tem muito na cor: nas arestas em R−G e B−(R+G)/2 o rebordo e o anel do miolo aparecem limpos. As arestas passaram a usar o canal (cinzento ou cor) mais forte em cada pixel (`edgeField`).
+2. **Escala.** Com o rebordo fraco, ganhava o miolo escuro (~40% do diâmetro): escala 2,4× e 134 cm. O disco é agora o círculo com mais rebordo visível (cobertura² × raio) e rejeita-se um círculo com outro concêntrico maior e forte (cobertura ≥ 60%) à volta. Os candidatos saem por banda de raio (os círculos pequenos do fundo tinham mais votos do que o rebordo e afogavam-no).
+3. **Cobertura.** O limiar de 2× a aresta rejeitava o rebordo desfocado pelo movimento (a descer a ~1 m/s o arco de cima e o de baixo ficam fracos): 99% dos frames com confiança baixa, mesmo com o disco certo. Passou a 0,8×, mas cada setor só conta com pixels de contorno em 40% do seu arco (com o limiar baixo bastava um pixel de ruído por setor e a cobertura dava 1).
+4. **Disco do outro lado da barra.** A partir de ~1,5 s aparece deslocado ~20–30 px e o detetor passava para ele. No seguimento fica o círculo mais perto da previsão, com um custo pela falta de contorno; um círculo que bate com a previsão aceita-se com menos contorno (30%), e um salto de mais de 0,12 raios deixa de ser "duvidoso" e passa a falha. A previsão passou a usar o tempo (velocidade em px/s dos dois últimos pontos aceites): depois de uma falha, a velocidade "por amostra" duplicava e a previsão ia muito para lá do disco.
+5. **Desempenho.** Pára e pede ajuda depois de 20 frames seguidos sem confiança (antes só depois de 12 falhas seguidas, e os frames duvidosos repunham a conta). Sem recuperações em cadeia: ~40–55 ms por frame no seguimento, em Node.
+
+**Depois:** disco de 113 px de diâmetro (r 56,4 px, cobertura 0,94, a deteção global acerta em quase todos os frames sem ajuda), seguimento sem pedir ajuda, 12 frames sem medida e 26 sem confiança de 319 (8,2%), 1 repetição: **deslocamento 65,2 cm, VM 0,51, VMP 0,52, pico 1,21 m/s.** Testes em `tests/integration/agachamentoReal.test.ts` (salta sem o vídeo) e, com a resposta conhecida, `tests/tracking/realDisc.test.ts`.
+
+**O que não passa:** o critério de deslocamento 45–65 cm falha por 0,2 cm (65,2). Não se afrouxou. O seguimento acompanha o disco: as imagens mostram que no fim da subida a barra sobe ~14 px (~5,6 cm) acima da altura em que o atleta fica de pé e volta a descer, e esse sobressalto conta para o deslocamento da subida (de ~248 px em baixo a ~84 px em cima, 163 px × 3,99 mm/px). Entre versões do seguimento o valor variou 64,2–65,2 cm, por isso a margem é menor do que o ruído do método. Se a referência de ~55 cm (±15%, até 63) estiver certa, falta ~2 cm: não se sabe se é a referência ou a escala (um disco de 45 cm tomado como 113 px).
+
+**Limites:** um só vídeo, um só atleta, um só disco vermelho, câmara quase de lado. O aviso "câmara não perpendicular" foi retirado a 2026-12-18 (ver a decisão dos dois discos). A deteção global, sem ajuda, falha nos frames com mais movimento (r 64–82 px nos frames 100, 110 e 310). Sem encoder nem células fotoelétricas.
+
+### Dois discos da mesma barra: implementação e resultados (2026-12-18)
+
+- **Calibração:** `findDisc` devolve o da frente (alvo e escala) e, se se vir, o de trás em `back`. O de trás só conta pelo arco que fica fora do da frente (o da frente tapa-o onde se sobrepõem): raio 40–105% do da frente, centro a menos de 1,8 raios, pelo menos 18 dos 36 setores fora e 45% deles (mínimo 8) com contorno; entre vários, a maior fração, e um anel interior do mesmo disco perde para o círculo maior concêntrico. Nos vídeos reais o de trás é **muito mais pequeno** que o da frente (≈50% na agachada, ≈55% no supino: câmara perto e fora do eixo), não os 3–10% que se supunha; o intervalo 85–105% inicial não via nenhum. Guarda-se o vetor entre centros e a razão (`flow.pair`). O ecrã mostra o de trás a tracejado azul, com "Trocar pelo disco de trás".
+- **Seguimento:** um círculo em cima de (previsão + vetor) nunca é aceite como o da frente; com o da frente tapado ou com confiança baixa e o de trás com cobertura ≥0,6 fora do da frente, a medida é a posição dele menos o vetor (estado `recovered`, `TrackSample.back`).
+- **Achatamento:** `discFlattening` aceita o disco de trás e ignora as direções em que o rebordo dele cai na faixa de procura (0,7–1,3 raios). Além disso o ajuste da elipse passou a ser robusto: o disco amarelo do supino tem um bordo exterior (a 1,10 raios) e relevo (0,75–0,89) que davam, em ~⅓ das direções, um raio 10% fora, e o ajuste dava um falso 18%. Agora parte dos pontos a menos de 5% da mediana e alarga aos que ficam a menos de 4% da elipse. Os testes de elipses de 0 a 25% continuam a dar erro < 2 pontos. Com o par visto ou não o ganho veio sobretudo do ajuste robusto; ignorar o de trás está testado só com sintéticos.
+- **Sintéticos** (`VARIANTS`, `twin`): sobreposição parcial (trás 7% menor), sem sobreposição (10% menor, a 1,6 raios), quase todo escondido (3% menor, deslocado 0,23 raios; não se exige vê-lo) e frente tapada durante alguns frames. Passam todos, no agachamento e no supino. Nenhum tem o de trás a 50%: os reais é que o têm.
+- **Agachamento real** (`tests/integration/agachamentoReal.test.ts`): par visto no frame 0, achatamento 2,7%, 319 frames, 6 sem medida, 4,4% sem confiança, 1 repetição de 64,8 cm (referência ~61 cm, intervalo 56–68), VM 0,52, VMP 0,52. 0 frames recuperados pelo disco de trás.
+- **Supino real** (`tests/integration/supinoReal.test.ts`): disco r 78 px, par visto, achatamento 1,5%, 0% sem confiança, 2 repetições de 51,1 e 49,7 cm (referência ~48 ± 2, intervalo do teste 44–53: a 1.ª fica 3 cm acima da referência), VM 0,70 e 0,52, VMP 0,71 e 0,52, pico 1,12 e 0,78 m/s. 3 subidas: tirar da barra (10,7 cm, não conta) e as 2 repetições. O vídeo acaba sem pousar a barra, por isso não há "pousar".
+- **Nunca se exercitou com vídeo real o caminho "recuperada pelo disco de trás"** (0 frames em ambos), só com sintéticos.
+- **Por fazer:** confirmar o par em vários frames (hoje é um só frame, e o fundo tem círculos: os critérios são estritos e na dúvida não há par); aprender o par durante o seguimento quando o segundo disco só se vê mais tarde.
+
 ### Banco de vídeos sintéticos difíceis (2026-12-17)
 
 Gerador em TypeScript (`tests/synthetic/`, corre no CI): agachamento (2 subidas de 50 cm, 0,95 s e 1,15 s) e supino (2 de 40 cm, 0,8 s e 1,0 s), 60 fps, disco de 45 cm = 150 px, com a resposta calculada à mão (VM = D/T, pico = D·π/2T). Variantes: base, logótipo e furos a rodar, desfocagem de movimento, luz a piscar, mão a tapar ~1/4 do disco (9 frames por subida), compressão forte (DCT 8×8, qualidade ~10), câmara a 2,5° e outro disco parado perto. **Todas as 16 passam** os critérios (repetições certas, VM e pico a menos de 5%, deslocamento a menos de 2 cm, sem pedir ajuda), sem afrouxar nenhum. O que se aprendeu:
@@ -340,3 +371,9 @@ Decidido a 2026-12-17: a 1.0.0 só sai com documentação e ajuda para quem nunc
 - [x] Referência: há células fotoelétricas (sprint), disponíveis no próximo mês. Encoder linear: por confirmar.
 - [ ] Onde ficam os dados na fase 3 e quem gere as contas?
 - [x] Stack confirmada a 2026-12-17: a proposta do CLAUDE.md, com `vite-plugin-pwa` para o modo offline. Objetivo: a app corre toda no telemóvel, sem o PC.
+
+### Erro de escala assumido (2026-12-18)
+
+Nos dois vídeos reais o deslocamento da app sai **~4–6% acima** da referência medida à parte: agachamento 64,8 cm contra ~61 cm, supino 51,1 e 49,7 cm contra ~48 cm. Sai sempre a mais, por isso aponta para a escala: o círculo do disco ficaria um pouco por dentro do rebordo de fora. Se for isso, as velocidades e a potência também estão ~5% altas. As referências são estimativas (±5%), por isso **ainda não é um bug confirmado**: fica assumido e não se mexe na escala até haver medição com fita.
+
+**Validação marcada para terça, 2026-12-22:** fita na altura da barra (agachamento de pé e no fundo; supino nos suportes, braços esticados e no peito) e a mesma série gravada. Se confirmar, corrige-se a escala e apertam-se os intervalos dos testes de integração.

@@ -56,6 +56,7 @@ export function processing(): Screen {
     stats.videoS = stats.frames * dt
     flow.stats = { ...stats }
     flow.samples = samples
+    flow.decisions = []; flow.analysedAt = '' // análise nova: as decisões e a hora da anterior já não valem
     q(root, '#stTrack').textContent = '✓ Trajetória detetada'; q(root, '#stTrack').className = 'done'
     q(root, '#stCalc').textContent = '● A calcular métricas'; q(root, '#stCalc').className = 'current'
     void navigate('results')
@@ -94,7 +95,7 @@ export function processing(): Screen {
       const tFirst = await src.seek(t0)
       fc.path = []
       // levantamento: segue o disco pelo contorno (não depende da rotação); bola: por modelo pequeno
-      const first = await tr.start(src.gray(), target.x, target.y, tFirst, drop ? { templateRadius: DROP_TEMPLATE_RADIUS } : { discRadius: flow.discR > 0 ? flow.discR : undefined })
+      const first = await tr.start(src.gray(), target.x, target.y, tFirst, drop ? { templateRadius: DROP_TEMPLATE_RADIUS } : { discRadius: flow.discR > 0 ? flow.discR : undefined, pair: flow.pair })
       if (!first) throw new Error('O alvo está demasiado perto da borda do vídeo. Volta à calibração e marca-o mais ao centro.')
       add(first)
       paint(0)

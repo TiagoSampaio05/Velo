@@ -62,3 +62,6 @@ export interface DropRecord {
   versaoAlgoritmo: number
   trajetoria: RawTrajectory
 }
+
+/** Rascunho da análise em curso (um só, id "current"): resultados por guardar, para sobreviverem a um recarregamento da página. `dados` é o estado da análise, definido em `ui/draft.ts`. */
+export interface Draft { id: 'current'; guardadoEm: string; dados: unknown }
