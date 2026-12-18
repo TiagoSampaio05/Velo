@@ -31,3 +31,16 @@ export function decode(name: string, t0: number, t1: number): Decoded {
     dispose: () => rmSync(dir, { recursive: true, force: true }),
   }
 }
+
+/**
+ * Cópia comprimida do vídeo (720p, H.264 a ~2 Mb/s pelo codificador do sistema: é o que acontece quando passa por uma app de
+ * mensagens), criada uma vez em `test-videos/` (git-ignored). Devolve o nome, ou '' se não há vídeo, OpenCV ou codificador.
+ */
+export function compressedCopy(name: string): string {
+  const copy = `comprimido-${name.replace(/\.[^.]+$/, '')}.mp4`
+  if (!canDecode(name)) return ''
+  if (!existsSync(videoPath(copy))) {
+    try { execFileSync('python3', ['-I', join(__dirname, '../../scripts/compress_copy.py'), videoPath(name), videoPath(copy)], { stdio: 'ignore' }) } catch { return '' }
+  }
+  return existsSync(videoPath(copy)) ? copy : ''
+}

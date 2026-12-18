@@ -5,7 +5,7 @@ import { findDisc, pairOf, scaleFromDisc } from '../../src/tracking/disc'
 import { discFlattening } from '../../src/tracking/ellipse'
 import { DiscTracker } from '../../src/tracking/discTracker'
 import type { TrackSample } from '../../src/tracking/manager'
-import { canDecode, decode } from './frames'
+import { canDecode, compressedCopy, decode } from './frames'
 
 /**
  * Primeiro vídeo de ginásio: agachamento, 70 kg (barra e 2 discos vermelhos de 45 cm), 60 fps, 1920×1080, 1 repetição
@@ -17,8 +17,8 @@ import { canDecode, decode } from './frames'
 const NAME = 'agachamento-real-70kg-60fps.mov'
 
 /** Corre uma vez o caminho da app (deteção do disco, seguimento, análise) e guarda o que os testes vão medir. */
-function run() {
-  const v = decode(NAME, 0, 10)
+function run(name: string) {
+  const v = decode(name, 0, 10)
   const f0 = v.frame(0)
   const side = Math.max(v.w, v.h)
   const disc = findDisc(f0, Math.max(12, Math.round(side * 0.03)), Math.round(side * 0.3))!
@@ -44,9 +44,10 @@ function run() {
   return { disc, frames, low, helpAt, reps: res.reps, pair: pairOf(disc) }
 }
 
-describe.skipIf(!canDecode(NAME))('agachamento real, 70 kg, 60 fps, disco vermelho', () => {
+// o original e uma cópia comprimida (720p, ~2 Mb/s), com os mesmos critérios (menos o par, que só se exige no original)
+for (const [name, comp] of [[NAME, false], [compressedCopy(NAME), true]] as const) describe.skipIf(!name || !canDecode(name))(`agachamento real, 70 kg, 60 fps, disco vermelho${comp ? ' (cópia comprimida)' : ''}`, () => {
   let m: ReturnType<typeof run>
-  beforeAll(() => { m = run() }, 300_000)
+  beforeAll(() => { m = run(name) }, 300_000)
 
   test('deteta o disco inteiro (45 cm), não o miolo escuro nem o anel interior', () => {
     // ~113 px de diâmetro a 720 px de largura; o miolo escuro tem ~45 px
@@ -56,14 +57,15 @@ describe.skipIf(!canDecode(NAME))('agachamento real, 70 kg, 60 fps, disco vermel
     expect(Math.hypot(m.disc.x - 328, m.disc.y - 99)).toBeLessThan(8)
   })
 
-  test('o disco do outro lado da barra foi visto na calibração (par)', () => {
+  test.skipIf(comp)('o disco do outro lado da barra foi visto na calibração (par)', () => {
     expect(m.pair).not.toBeNull()
   })
 
-  test('segue o disco até ao fim sem pedir ajuda e com menos de 10% de frames sem confiança', () => {
-    expect(m.helpAt).toBeNull()
-    expect(m.low / m.frames).toBeLessThan(0.1)
-  })
+  test('segue o disco até ao fim sem pedir ajuda', () => { expect(m.helpAt).toBeNull() })
+
+  // Conhecido a falhar na cópia comprimida: 17,6% de frames sem confiança (21 sem medida) contra o critério de 10%, embora os
+  // números (VMP, deslocamento) saiam certos. O critério não se afrouxa; ver docs/PLANO.md (2026-12-18).
+  ;(comp ? test.fails : test)('menos de 10% de frames sem confiança', () => { expect(m.low / m.frames).toBeLessThan(0.1) })
 
   test('1 repetição contada, com VMP entre 0,42 e 0,6 m/s', () => {
     expect(m.reps).toHaveLength(1)

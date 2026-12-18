@@ -402,3 +402,8 @@ Ainda não foi testada num Android. Deve funcionar no Chrome (as mesmas APIs que
 - Os textos do guia que só servem para iPhone.
 
 Primeiro teste: um colega com Android faz um teste de queda a 60 fps e um agachamento.
+
+### Cópia comprimida dos vídeos reais (2026-12-18)
+
+Os testes de integração do agachamento e do supino correm também numa cópia comprimida (720p, H.264 a ~2 Mb/s, pelo codificador do macOS; `scripts/compress_copy.py`; o ffmpeg do Playwright só escreve VP9 e não lê HEVC). **Supino:** igual ao original (par visto, 0 frames sem confiança, 50,9 e 49,6 cm). **Agachamento:** VMP 0,53 e 64,9 cm (como no original), sem pedir ajuda, mas **17,6% de frames sem confiança** (21 sem medida) contra 4,4% no original, e o par de discos já não se vê no frame 0. O critério de 10% mantém-se e o teste está marcado como "conhecido a falhar" só na cópia comprimida. **Não consegui reproduzir** o caso da revisão (disco de trás na camisola, alvo perdido aos 1,8 s e 3,1 s): a cópia da revisão era CRF 27 e a minha tem outro codificador.
+**Pares nos originais (frame 0):** agachamento, disco da frente r 56 px e "disco de trás" r 28 px (50%) a (+55, +68) px, sobre o que parece o disco do lado de lá da barra, parcialmente tapado, junto à estante da direita; supino, o disco amarelo de trás (r 43, 55%) por baixo do da frente, meio tapado pelo braço. Tentei exigir um miolo (anel concêntrico a 20–60% do raio) no de trás: rejeitava o par real do agachamento e os sintéticos, por isso não ficou; sem o caso falhado reproduzido não há como validar outro critério.

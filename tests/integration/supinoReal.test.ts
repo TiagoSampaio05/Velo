@@ -4,7 +4,7 @@ import { findDisc, pairOf, scaleFromDisc } from '../../src/tracking/disc'
 import { DiscTracker } from '../../src/tracking/discTracker'
 import { discFlattening, FLAT_WARN } from '../../src/tracking/ellipse'
 import type { TrackSample } from '../../src/tracking/manager'
-import { canDecode, decode } from './frames'
+import { canDecode, compressedCopy, decode } from './frames'
 
 /**
  * Supino real, 55 kg (barra e 2 discos amarelos de 45 cm), 60 fps, 1080×1920 na vertical, 2 repetições, com tirar e pousar
@@ -14,8 +14,8 @@ import { canDecode, decode } from './frames'
  */
 const NAME = 'supino-real-55kg-60fps.mov'
 
-function run() {
-  const v = decode(NAME, 0, 20)
+function run(name: string) {
+  const v = decode(name, 0, 20)
   const f0 = v.frame(0)
   const side = Math.max(v.w, v.h)
   const disc = findDisc(f0, Math.max(12, Math.round(side * 0.03)), Math.round(side * 0.3))!
@@ -41,9 +41,10 @@ function run() {
   return { frames, low, helpAt, reps: res.reps, ascents: res.ascents, flat }
 }
 
-describe.skipIf(!canDecode(NAME))('supino real, 55 kg, 60 fps, discos amarelos', () => {
+// o original e uma cópia comprimida (720p, ~2 Mb/s), com os mesmos critérios (menos o par, que só se exige no original)
+for (const [name, comp] of [[NAME, false], [compressedCopy(NAME), true]] as const) describe.skipIf(!name || !canDecode(name))(`supino real, 55 kg, 60 fps, discos amarelos${comp ? ' (cópia comprimida)' : ''}`, () => {
   let m: ReturnType<typeof run>
-  beforeAll(() => { m = run() }, 300_000)
+  beforeAll(() => { m = run(name) }, 300_000)
 
   test('segue o disco até ao fim sem pedir ajuda e com menos de 10% de frames sem confiança', () => {
     expect(m.helpAt).toBeNull()
