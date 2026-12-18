@@ -44,8 +44,10 @@ function run(name: string) {
   return { disc, frames, low, helpAt, reps: res.reps, pair: pairOf(disc) }
 }
 
-// o original e uma cópia comprimida (720p, ~2 Mb/s), com os mesmos critérios (menos o par, que só se exige no original)
-for (const [name, comp] of [[NAME, false], [compressedCopy(NAME), true]] as const) describe.skipIf(!name || !canDecode(name))(`agachamento real, 70 kg, 60 fps, disco vermelho${comp ? ' (cópia comprimida)' : ''}`, () => {
+// o original, uma cópia comprimida (720p, ~2 Mb/s) e a cópia a ~0,4 Mb/s (crf 27, 720p) da revisão do Tiago, com os mesmos critérios
+// (menos o par, que só se exige no original)
+const CRF27 = 'agachamento-real-70kg-crf27-720p.mp4'
+for (const [name, comp] of [[NAME, false], [compressedCopy(NAME), true], [CRF27, true]] as const) describe.skipIf(!name || !canDecode(name))(`agachamento real, 70 kg, 60 fps, disco vermelho${comp ? ' (cópia comprimida)' : ''}`, () => {
   let m: ReturnType<typeof run>
   beforeAll(() => { m = run(name) }, 300_000)
 
@@ -63,9 +65,9 @@ for (const [name, comp] of [[NAME, false], [compressedCopy(NAME), true]] as cons
 
   test('segue o disco até ao fim sem pedir ajuda', () => { expect(m.helpAt).toBeNull() })
 
-  // Conhecido a falhar na cópia comprimida: 17,6% de frames sem confiança (21 sem medida) contra o critério de 10%, embora os
-  // números (VMP, deslocamento) saiam certos. O critério não se afrouxa; ver docs/PLANO.md (2026-12-18).
-  ;(comp ? test.fails : test)('menos de 10% de frames sem confiança', () => { expect(m.low / m.frames).toBeLessThan(0.1) })
+  // Era conhecido a falhar nas cópias comprimidas (17,6% e 22,9% de frames sem confiança): o limiar de arestas vinha do recorte e não
+  // do frame inteiro, ver docs/PLANO.md (2026-12-18).
+  test('menos de 10% de frames sem confiança', () => { expect(m.low / m.frames).toBeLessThan(0.1) })
 
   test('1 repetição contada, com VMP entre 0,42 e 0,6 m/s', () => {
     expect(m.reps).toHaveLength(1)

@@ -1,4 +1,4 @@
-import { trackDisc, trackPair, type Disc, type PairHint } from './disc'
+import { edgeField, trackDisc, trackPair, type Disc, type PairHint } from './disc'
 import type { GrayFrame } from './frame'
 import type { SampleState, StepResult, TrackSample } from './manager'
 import { ringAt, ringSearch, type Ring } from './ring'
@@ -56,6 +56,8 @@ export class DiscTracker {
   private lowRun = 0
   /** Disco do outro lado da barra, se se viu na calibração: vetor da frente para trás e razão dos raios. */
   readonly pair: PairHint | null
+  /** Limiar de arestas do frame inteiro da calibração (ver `edgeField`). */
+  private thrRef = 0
 
   private constructor(opts: DiscTrackerOptions, r: number, ring: Ring | null, first: TrackSample, pair: PairHint | null) {
     this.opts = opts; this.r = r; this.ring = ring; this.pair = pair
@@ -69,12 +71,15 @@ export class DiscTracker {
   static start(frame: GrayFrame, x: number, y: number, t: number, r: number, opts: Partial<DiscTrackerOptions> = {}, pair: PairHint | null = null): DiscTracker | null {
     const o = { ...DISC_DEFAULTS, ...opts }
     if (!(r >= 4)) return null
-    const snap = trackDisc(frame, x, y, r, r * 0.25)
+    const thrRef = edgeField(frame)?.thr ?? 0
+    const snap = trackDisc(frame, x, y, r, r * 0.25, thrRef)
     const ok = snap && snap.coverage >= 0.6 && Math.hypot(snap.x - x, snap.y - y) <= 0.2 * r
     const cx = ok ? snap.x : x, cy = ok ? snap.y : y, cr = ok ? snap.r : r
     const ring = ringAt(frame, cx, cy, cr)
     if (!ring) return null
-    return new DiscTracker(o, cr, ring, { t, x: cx, y: cy, conf: 1, state: 'good' }, pair)
+    const tr = new DiscTracker(o, cr, ring, { t, x: cx, y: cy, conf: 1, state: 'good' }, pair)
+    tr.thrRef = thrRef
+    return tr
   }
 
   get last(): TrackSample { return this.samples[this.samples.length - 1]! }
@@ -97,7 +102,7 @@ export class DiscTracker {
     const pred = { x: last.x + vx * (t - last.t), y: last.y + vy * (t - last.t) }
 
     if (this.misses >= o.missesBeforeRecover) {
-      const { front: d, back } = trackPair(f, last.x, last.y, this.r, S * 3, this.pair)
+      const { front: d, back } = trackPair(f, last.x, last.y, this.r, S * 3, this.pair, this.thrRef)
       if (d && d.coverage >= o.recoverCoverage && Math.abs(d.r - this.r) <= o.radiusTol * this.r) {
         return this.accept(t, d.x, d.y, d.r, d.coverage, 'recovered', d.coverage, f)
       }
@@ -106,7 +111,7 @@ export class DiscTracker {
       return this.fail()
     }
 
-    const { front: d, back } = trackPair(f, pred.x, pred.y, this.r, S, this.pair)
+    const { front: d, back } = trackPair(f, pred.x, pred.y, this.r, S, this.pair, this.thrRef)
     let dev = Infinity, conf = 0
     if (d && Math.abs(d.r - this.r) <= o.radiusTol * this.r) {
       dev = Math.hypot(d.x - pred.x, d.y - pred.y) / this.r
@@ -162,7 +167,7 @@ export class DiscTracker {
 
   /** Depois de pedir ajuda: o utilizador tocou outra vez no centro do disco. */
   resume(f: GrayFrame, x: number, y: number, t: number): boolean {
-    const snap = trackDisc(f, x, y, this.r, this.r * 0.25)
+    const snap = trackDisc(f, x, y, this.r, this.r * 0.25, this.thrRef)
     const ok = snap && snap.coverage >= 0.6 && Math.hypot(snap.x - x, snap.y - y) <= 0.2 * this.r
     const cx = ok ? snap.x : x, cy = ok ? snap.y : y
     const ring = ringAt(f, cx, cy, this.r)
