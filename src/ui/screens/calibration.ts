@@ -141,7 +141,7 @@ export function calibration(): Screen {
   const paint = () => (drop ? paintDrop() : paintLift())
 
   /** Mede o achatamento do disco no frame que está no ecrã (centro e raio já confirmados). */
-  const measureFlat = () => { flow.discFlat = flow.target && flow.discR > 0 ? discFlattening(src.gray(), flow.target.x, flow.target.y, flow.discR) : null }
+  const measureFlat = () => { flow.discFlat = flow.target && flow.discR > 0 ? discFlattening(src.gray(), flow.target.x, flow.target.y, flow.discR, flow.pair && { x: flow.target.x + flow.pair.dx, y: flow.target.y + flow.pair.dy, r: flow.discR * flow.pair.ratio }) : null }
   const detect = async () => {
     const my = ++token
     phase = 'detecting'; flow.target = null; flow.discR = 0; paint()

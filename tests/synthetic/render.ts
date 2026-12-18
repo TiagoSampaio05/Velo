@@ -306,7 +306,7 @@ export const VARIANTS: Variant[] = [
   { name: 'outro disco parado perto', otherDisc: true },
   // dois discos da mesma barra, iguais; o de trás 3–10% mais pequeno e o da frente tapa-o
   { name: 'dois discos: sobreposição parcial (trás 7% menor)', twin: { dx: 60, dy: 40, ratio: 0.93 } },
-  { name: 'dois discos: sem sobreposição (trás 10% menor)', twin: { dx: 160, dy: 20, ratio: 0.9 } },
+  { name: 'dois discos: sem sobreposição (trás 10% menor)', twin: { dx: 120, dy: 20, ratio: 0.9 } },
   { name: 'dois discos: o de trás quase todo escondido (3% menor)', twin: { dx: 14, dy: 10, ratio: 0.97 } },
   { name: 'dois discos: frente tapada durante alguns frames', twin: { dx: 110, dy: 25, ratio: 0.93 }, coverFront: true },
   { name: 'supino com pausa de 1,5 s no peito', pauseS: 1.5 },

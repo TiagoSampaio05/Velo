@@ -268,23 +268,27 @@ const withBack = (f: GrayFrame, front: Disc): Disc => {
 }
 
 /**
- * O disco do outro lado da barra, quando também se vê. Com a câmara fora do eixo aparece deslocado e um pouco mais pequeno
- * (85–105% do raio da frente); o da frente tapa-o onde se sobrepõem, por isso só conta o contorno fora do disco da frente:
- * pelo menos 6 setores fora, 60% deles com contorno. Mais perto do que 0,12 raios é o mesmo disco.
- * `coverage` do resultado é a fração do arco visível com contorno.
+ * O disco do outro lado da barra, quando também se vê. Com a câmara fora do eixo aparece deslocado e mais pequeno (nos vídeos
+ * reais, 55% e 50% do raio da frente; nos sintéticos 90–97%); o da frente tapa-o onde se sobrepõem, por isso só conta o
+ * contorno fora do disco da frente. Critérios: raio 40–105% do da frente, centro a menos de 1,8 raios, pelo menos 18 dos
+ * 36 setores fora do da frente, 45% deles (e pelo menos 8) com contorno. Mais perto do que 0,12 raios é o mesmo disco.
+ * Escolhe-se a maior fração com contorno. `coverage` do resultado é essa fração.
+ * Limite: só um frame; o fundo também tem círculos, por isso os critérios são estritos e na dúvida não há par.
  */
 export function findBackDisc(f: GrayFrame, front: Disc, e: EdgeField | null = edgeField(f)): Disc | null {
   if (!e) return null
-  const cs = discCandidates(f, 0.85 * front.r, 1.05 * front.r, undefined, 30, { peakMin: 0.1, perBand: 8, e })
-  let best: Disc | null = null, bestHit = 0
+  const cs = discCandidates(f, 0.4 * front.r, 1.05 * front.r, undefined, 60, { peakMin: 0.05, perBand: 10, e })
+  const ok: Disc[] = []
   for (const c of cs) {
     const off = Math.hypot(c.x - front.x, c.y - front.y)
-    if (off < 0.12 * front.r || off > 2.4 * front.r) continue
+    if (off < 0.12 * front.r || off > 1.8 * front.r) continue
     const { visible, hit } = outsideCoverage(e, c, front)
-    if (visible < 6 || hit < 6 || hit < 0.6 * visible) continue
-    if (hit > bestHit) { bestHit = hit; best = { x: c.x, y: c.y, r: c.r, coverage: hit / visible } }
+    if (visible < 18 || hit < 8 || hit < 0.45 * visible) continue
+    ok.push({ x: c.x, y: c.y, r: c.r, coverage: hit / visible })
   }
-  return best
+  // um anel interior do mesmo disco (ou o miolo) também passa: fica o círculo maior concêntrico
+  const rim = ok.filter(a => !ok.some(b => b.r >= 1.25 * a.r && Math.hypot(a.x - b.x, a.y - b.y) < 0.3 * b.r))
+  return rim.reduce<Disc | null>((best, c) => (!best || c.coverage > best.coverage ? c : best), null)
 }
 
 /**
