@@ -5,6 +5,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e 
 
 ## [Por lançar]
 
+## [0.4.0] - 2026-12-18
+
 ### Corrigido
 - **Disco vermelho sobre fundo castanho** (primeiro vídeo de ginásio, agachamento de 70 kg): a app não detetava o disco, tomava o miolo escuro por disco (escala 2,4× e 134 cm de deslocamento) e perdia o seguimento. As arestas usam agora também a cor; o disco é o círculo com mais rebordo visível, sem um círculo concêntrico maior à volta; o seguimento fica no disco da frente (o mais perto da previsão), e a previsão usa o tempo. Resultado neste vídeo: disco de 113 px, seguimento sem pedir ajuda, 1 repetição de 65,2 cm, VM 0,51, VMP 0,52 m/s. Ver `docs/PLANO.md`.
 - O seguimento pára e pede ajuda depois de 20 frames seguidos sem confiança, em vez de procurar em todos os frames (a análise chegou a 13 s por segundo de vídeo).
@@ -19,7 +21,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e 
 - Teste de integração com o vídeo real (`tests/integration/agachamentoReal.test.ts`; salta sem o vídeo): a referência do deslocamento passou a ~61 cm (centro do disco seguido à parte), o critério é 56–68 cm e o resultado é 64,8 cm.
 
 ### Limitações conhecidas
-- Um só vídeo real de ginásio (um atleta, discos vermelhos, câmara quase de lado). A deteção sem ajuda falha em alguns frames com muito movimento; o deslocamento medido (65,2 cm) está acima da referência de ~55 cm (±15%).
+- Só dois vídeos reais de ginásio (um agachamento com discos vermelhos e um supino com discos amarelos, um atleta cada, câmara quase de lado). Agachamento: 64,8 cm contra uma referência de ~61 cm; supino: 51,1 e 49,7 cm contra ~48 ± 2 cm. A deteção sem ajuda falha em alguns frames com muito movimento.
+- O disco de trás deteta-se num só frame, com critérios estritos escolhidos sobre esses dois vídeos; o caminho "recuperada pelo disco de trás" só foi exercitado com sintéticos.
+- O rascunho automático só cobre levantamentos (não o teste de queda) e não testa o comportamento do Safari ao descartar o separador.
+- Sem comparação com encoder ou células fotoelétricas; sem teste no Safari do iPhone.
 
 ## [0.3.0] - 2026-12-18
 
@@ -126,7 +131,9 @@ Primeira versão. **Pré-lançamento: ainda não foi validada com vídeos reais 
 - **Câmara lenta do iPhone:** o fator é escolhido à mão e ainda não foi validado com o teste de queda.
 - **Por fazer:** Sprint (adiado até o ginásio estar validado), Histórico, Definições, vista de frente e teste de queda na interface.
 
-[Por lançar]: https://github.com/TiagoSampaio05/Velo/compare/v0.2.0...HEAD
+[Por lançar]: https://github.com/TiagoSampaio05/Velo/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/TiagoSampaio05/Velo/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/TiagoSampaio05/Velo/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/TiagoSampaio05/Velo/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/TiagoSampaio05/Velo/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/TiagoSampaio05/Velo/releases/tag/v0.1.0

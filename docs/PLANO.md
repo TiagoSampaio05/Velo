@@ -371,3 +371,9 @@ Decidido a 2026-12-17: a 1.0.0 só sai com documentação e ajuda para quem nunc
 - [x] Referência: há células fotoelétricas (sprint), disponíveis no próximo mês. Encoder linear: por confirmar.
 - [ ] Onde ficam os dados na fase 3 e quem gere as contas?
 - [x] Stack confirmada a 2026-12-17: a proposta do CLAUDE.md, com `vite-plugin-pwa` para o modo offline. Objetivo: a app corre toda no telemóvel, sem o PC.
+
+### Erro de escala assumido (2026-12-18)
+
+Nos dois vídeos reais o deslocamento da app sai **~4–6% acima** da referência medida à parte: agachamento 64,8 cm contra ~61 cm, supino 51,1 e 49,7 cm contra ~48 cm. Sai sempre a mais, por isso aponta para a escala: o círculo do disco ficaria um pouco por dentro do rebordo de fora. Se for isso, as velocidades e a potência também estão ~5% altas. As referências são estimativas (±5%), por isso **ainda não é um bug confirmado**: fica assumido e não se mexe na escala até haver medição com fita.
+
+**Validação marcada para terça, 2026-12-22:** fita na altura da barra (agachamento de pé e no fundo; supino nos suportes, braços esticados e no peito) e a mesma série gravada. Se confirmar, corrige-se a escala e apertam-se os intervalos dos testes de integração.
