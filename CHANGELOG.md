@@ -5,6 +5,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e 
 
 ## [Por lançar]
 
+## [0.3.0] - 2026-12-18
+
+**Pré-lançamento.** Só validado com vídeos sintéticos e com os dois vídeos reais da 0.2.0; nada com levantamentos reais no ginásio.
+
 ### Adicionado
 - **1RM real contra estimado** por semana de testes: 1RM real e a velocidade dessa repetição, perfil carga–velocidade dos aquecimentos (só as séries abaixo do 1RM), 1RM estimado, diferença em kg e % e a sua evolução de mês para mês. O guia manda filmar todas as séries da subida de cargas.
 - **Semanas de testes:** ao guardar, "É um teste" associa a análise a uma semana (mês e nome propostos, editáveis) e "Tentativa falhada" guarda-a sem contar como máximo. A repetição máxima da semana é a melhor repetição da carga mais alta conseguida.
@@ -35,6 +39,15 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e 
 ### Corrigido
 - A deteção automática do disco falhava com luz a piscar (faixas de brilho): o limiar de arestas tem agora um piso relativo ao p99,5.
 - Marcas do eixo das velocidades com 2 casas quando o passo é 0,25 (0,75 já não aparece como 0,8).
+
+### Limitações conhecidas
+
+- **Sem discos reais no ginásio:** nada foi testado com levantamentos reais, com discos verdadeiros.
+- **Limites que são palpites:** os das regras de repetição (tirar/pousar, falhada: 60%, 80%, 50%, 3 cm) e dos avisos ("a verificar", disco achatado: 10%) foram validados só com vídeos sintéticos.
+- **VM 1–4% abaixo do valor real** (sintéticos e barra falsa).
+- **O pico é sensível ao ruído do seguimento** em vídeo real.
+- **Sem comparação com encoder nem com células fotoelétricas.**
+- Safari do iPhone, offline instalado, importação de cópias reais de vários telemóveis e o 1RM estimado (velocidade mínima pessoal) por validar.
 
 ## [0.2.0] - 2026-12-17
 
