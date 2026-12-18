@@ -11,8 +11,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e 
 
 ### Adicionado
 - **Calibração:** o círculo verde mostra o que foi detetado, com a indicação de que tem de ser o disco inteiro. **"Não é este"** deixa tocar no rebordo certo (fica o círculo mais forte que passa por aí). Ao marcar o disco à mão, se à volta do centro há um círculo forte e maior (tocou-se no miolo), a app ajusta-se a ele.
-- **Aviso "câmara não perpendicular"** quando o seguimento vê o disco do outro lado da barra em pelo menos 5% dos frames: a análise fica "a verificar" nos Resultados. Na calibração (um só frame) não avisa: a verificação num frame dava falsos avisos num vídeo comprimido.
-- Guia de filmagem: "Fica a 2,5–3 m: o disco deve ocupar 1/5 a 1/4 da altura do vídeo" e "Se vires o disco do outro lado da barra, não estás de lado".
+- **Dois discos da mesma barra:** ver o disco do outro lado é normal, não há aviso. A calibração deteta os dois (o da frente, o maior e o que tapa o outro, é o alvo e a escala; o de trás só conta pelo arco que fica fora do da frente), guarda o vetor entre os centros e a razão dos raios, e mostra o de trás a tracejado azul, com "Trocar pelo disco de trás". No seguimento, um círculo em cima da posição do de trás nunca é aceite como o da frente; se o da frente está tapado ou com confiança baixa e o de trás se vê, a posição é a dele menos o vetor (estado "recuperada", contada nos Resultados como "recuperados pelo disco de trás"). Com um só disco visível nada muda. Limites: só se vê o par se o de trás tiver contorno suficiente no frame da calibração (nos dois vídeos reais não foi detetado: na agachada ainda não aparece, no supino está meio tapado) e o caminho "recuperada pelo disco de trás" só foi testado com sintéticos.
+- Guia de filmagem: "O mais de lado possível. Não faz mal se vires o disco do outro lado da barra." e "Fica a 2,5–3 m: o disco deve ocupar 1/5 a 1/4 da altura do vídeo".
 - Teste de integração com o vídeo real (`tests/integration/agachamentoReal.test.ts`; salta sem o vídeo): o critério do deslocamento (45–65 cm) falha por 0,2 cm (65,2 cm) e não foi afrouxado.
 
 ### Limitações conhecidas

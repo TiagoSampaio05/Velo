@@ -108,7 +108,7 @@ A regra que não tem exceções é o telemóvel estar completamente parado: num 
 **Levantamentos, vista de lado (recomendada):**
 
 - Telemóvel a 2,5–3 m, perpendicular à barra, mais ou menos à altura da anca (no supino, à altura do banco). O disco deve ocupar 1/5 a 1/4 da altura do vídeo (no primeiro vídeo de ginásio ocupava 27%, e funcionou).
-- Se se vê o disco do outro lado da barra, o telemóvel não está de lado: esconde-o atrás do da frente. A app avisa ("câmara não perpendicular", nos Resultados, depois de seguir o disco) quando o vê em pelo menos 5% dos frames.
+- Ver o disco do outro lado da barra não faz mal (decidido a 2026-12-18): é quase impossível escondê-lo. A app usa o disco da frente (o maior) para o alvo e a escala, e o de trás só como pista para o seguimento. Não há aviso por isso.
 - O movimento todo dentro do quadro, com margem em cima (sobretudo nos olímpicos).
 - Alvo: o disco inteiro ou a ponta metálica da manga. Autocolante só se der jeito, não é obrigatório.
 - Calibração: 45 cm nos discos olímpicos; nos discos técnicos ou de ferro mais pequenos medir e alterar o valor.
@@ -233,7 +233,7 @@ A demo (reference/demo-v1.html) funcionou bem no supino filmado no iPhone em vel
 
 ### Primeiro vídeo de ginásio: agachamento, 70 kg (2026-12-18)
 
-`test-videos/agachamento-real-70kg-60fps.mov` (git-ignored): iPhone, 1920×1080, 59,94 fps, 319 frames, 1 repetição, barra de 20 kg e dois discos vermelhos de 45 cm, câmara quase de lado. Referência medida à parte, com ±15%: deslocamento ~55 cm, VM ~0,45–0,5 m/s, descida a ~−1 m/s.
+`test-videos/agachamento-real-70kg-60fps.mov` (git-ignored): iPhone, 1920×1080, 59,94 fps, 319 frames, 1 repetição, barra de 20 kg e dois discos vermelhos de 45 cm, câmara quase de lado. Referência medida à parte: deslocamento ~61 cm (±5%, seguindo o centro do disco por template; a primeira estimativa, ~55 cm, vinha de uma caixa de cor que misturava a camisola vermelha e o disco de trás), VM ~0,45–0,55 m/s, descida a ~−1 m/s. A versão em desenvolvimento a 2026-12-18 deu 64 cm, VMP 0,51 m/s, 3 de 315 frames com confiança baixa.
 
 **Antes (0.3.0):** não detetava o disco, 228 de 229 frames com confiança baixa, 13 s por segundo de vídeo, deslocamento de 134 cm e VMP de 1,06 m/s. Causas, pela ordem em que se encontraram:
 
@@ -247,7 +247,16 @@ A demo (reference/demo-v1.html) funcionou bem no supino filmado no iPhone em vel
 
 **O que não passa:** o critério de deslocamento 45–65 cm falha por 0,2 cm (65,2). Não se afrouxou. O seguimento acompanha o disco: as imagens mostram que no fim da subida a barra sobe ~14 px (~5,6 cm) acima da altura em que o atleta fica de pé e volta a descer, e esse sobressalto conta para o deslocamento da subida (de ~248 px em baixo a ~84 px em cima, 163 px × 3,99 mm/px). Entre versões do seguimento o valor variou 64,2–65,2 cm, por isso a margem é menor do que o ruído do método. Se a referência de ~55 cm (±15%, até 63) estiver certa, falta ~2 cm: não se sabe se é a referência ou a escala (um disco de 45 cm tomado como 113 px).
 
-**Limites:** um só vídeo, um só atleta, um só disco vermelho, câmara quase de lado. O aviso de "câmara não perpendicular" vê o disco do outro lado em ~6% dos frames deste vídeo (limiar de 5%, palpite) e só corre durante o seguimento: o mesmo teste num único frame, na calibração, dava falsos avisos num vídeo comprimido (um círculo do mesmo tamanho, deslocado 0,32 raios, com 56% de cobertura), por isso não avisa aí. A deteção global, sem ajuda, falha nos frames com mais movimento (r 64–82 px nos frames 100, 110 e 310). Sem encoder nem células fotoelétricas.
+**Limites:** um só vídeo, um só atleta, um só disco vermelho, câmara quase de lado. O aviso "câmara não perpendicular" foi retirado a 2026-12-18 (ver a decisão dos dois discos). A deteção global, sem ajuda, falha nos frames com mais movimento (r 64–82 px nos frames 100, 110 e 310). Sem encoder nem células fotoelétricas.
+
+### Dois discos da mesma barra: implementação e resultados (2026-12-18)
+
+- **Calibração:** `findDisc` devolve o da frente (alvo e escala) e, se se vir, o de trás em `back`. O de trás só conta pelo arco que fica fora do da frente (o da frente tapa-o onde se sobrepõem): raio 85–105% do da frente, pelo menos 6 setores fora, 60% deles com contorno. Guarda-se o vetor entre centros e a razão dos raios (`flow.pair`). O ecrã mostra o de trás a tracejado azul, com "Trocar pelo disco de trás".
+- **Seguimento:** um círculo em cima de (previsão + vetor) nunca é aceite como o da frente; com o da frente tapado ou com confiança baixa e o de trás com cobertura ≥0,6 fora do da frente, a medida é a posição dele menos o vetor (estado `recovered`, `TrackSample.back`).
+- **Sintéticos** (`VARIANTS`, `twin`): sobreposição parcial (trás 7% menor), sem sobreposição (10% menor), quase todo escondido (3% menor, deslocado 0,23 raios) e frente tapada durante alguns frames. Passam todos, no agachamento e no supino, com VM e pico a menos de 5% e menos de 10% de frames sem confiança. No "quase todo escondido" não se exige ver o de trás (é um crescente de uns px): o comportamento é o de um só disco.
+- **Agachamento real:** no frame de calibração só se vê um disco (o segundo aparece a ~1,5 s), por isso não há par e o resultado é igual ao anterior (65,2 cm, VM 0,51, VMP 0,52; o critério dos 65 cm continua a falhar por 0,2 cm, não afrouxado). O caminho "recuperada pelo disco de trás" **não foi exercitado com vídeo real**, só com sintéticos.
+- **Supino real** (`supino-real-55kg-60fps.mov`, 1080×1920 vertical, 561 frames, disco amarelo r 78 px a 405×720): o disco de trás vê-se no frame 0, meio tapado pelo braço, e **não é detetado** com os limiares estritos: o melhor candidato tem 10 de 21 setores com contorno (48%) e há círculos de fundo (corpo, banco) com mais contorno (até 62%) que um só frame não separa. Preferiu-se não ter par a ter um par falso. Sem par o seguimento corre sem pedir ajuda e sem frames de confiança baixa: 2 repetições contadas (51,1 e 49,7 cm; VM 0,70 e 0,52; VMP 0,71 e 0,52; pico 1,13 e 0,78 m/s) e 3 subidas. **Não há referência medida nem tolerâncias combinadas para este vídeo**, por isso não há teste de integração nem se afirma que os valores estão certos.
+- **Por fazer:** confirmar o par em vários frames (hoje é um só frame) para aceitar discos meio tapados; aprender o par durante o seguimento quando o segundo disco só aparece mais tarde (agachamento real).
 
 ### Banco de vídeos sintéticos difíceis (2026-12-17)
 

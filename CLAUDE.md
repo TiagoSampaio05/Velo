@@ -78,6 +78,7 @@ App web (PWA) que mede a velocidade, a força e a potência da barra em levantam
 - F = m · (g + a); P = F · v. É a força na barra, não a força no chão.
 - Perda de velocidade = (melhor VMP − VMP da última repetição) / melhor VMP.
 - Velocidades mínimas para estimar o 1RM (aproximadas, a afinar por atleta): 0,31 m/s agachamento, 0,17 m/s supino.
+- **Dois discos da mesma barra (decidido a 2026-12-18):** ver o disco do outro lado da barra é normal e não é erro do utilizador. É quase impossível arranjar o ângulo exato que o esconde. Não há aviso de "câmara não perpendicular" nem texto a pedir para o esconder. O alvo e a escala vêm sempre só do disco da frente, que é o maior e tapa o outro. O de trás só serve de pista: o vetor entre os dois, medido na calibração, ajuda o seguimento quando o da frente está tapado. Tudo o que se mede no disco (raio, cobertura, achatamento) tem de ignorar o contorno do de trás.
 
 ## Números de referência para testes
 
@@ -85,6 +86,8 @@ App web (PWA) que mede a velocidade, a força e a potência da barra em levantam
 | --- | --- | --- | --- |
 | Agachamento sintético | Subidas de 50 cm em 0,95 s e 1,15 s, perfil cosseno, 60 fps (`reference/gen_squat_video.py`) | Pico 0,827 e 0,683 m/s; VM 0,526 e 0,435 m/s | Pico 0,83 e 0,69; VM 0,50 e 0,42 |
 | Queda livre sintética | Queda de 1,2 m filmada a 240 fps e lida a 30 fps (fator 8) | g = 9,81 m/s² com fator 8; fator sugerido 8 quando analisado com fator 1 | 9,81 e 8,0 |
+| Agachamento real 70 kg (`test-videos/agachamento-real-70kg-60fps.mov`) | iPhone, 60 fps, dois discos vermelhos, 1 repetição | Deslocamento ~61 cm (centro do disco seguido à parte, ±5%), VMP 0,45–0,55 m/s | — |
+| Supino real 55 kg (`test-videos/supino-real-55kg-60fps.mov`) | iPhone, 60 fps, dois discos amarelos sobrepostos, 2 repetições | Deslocamento ~48 cm (±2) por repetição, tirar e pousar não contam, sem aviso de disco achatado | — |
 
 ## Limitações do iPhone e do Safari a ter em conta
 
