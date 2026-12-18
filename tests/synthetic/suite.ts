@@ -21,6 +21,7 @@ export function defineVariantTests(ex: ExerciseName) {
         const exp = clip.motion.expected
         console.log(`${ex} · ${v.name}: ` + m.reps.map(r => `VM ${r.mv.toFixed(3)} pico ${r.pv.toFixed(3)} desl ${(r.disp * 100).toFixed(1)} cm`).join(' | ') + (m.autoCalibrated ? '' : ' (calibração manual)'))
         expect(m.helpAt, 'pediu ajuda').toBeNull()
+        expect(m.track.filter(p => p.other).length, 'sem falso aviso de disco do outro lado').toBeLessThan(0.05 * m.track.length)
         // dois discos iguais: a deteção automática pode apanhar o parado e o utilizador toca no certo; nas outras variantes tem de acertar sozinha
         if (!v.otherDisc) expect(m.autoCalibrated, 'deteção automática do disco').toBe(true)
         expect(m.reps, 'só as repetições verdadeiras contam').toHaveLength(exp.length)

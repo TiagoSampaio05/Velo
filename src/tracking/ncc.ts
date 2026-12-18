@@ -25,6 +25,16 @@ export function toGray(rgba: ArrayLike<number>, w: number, h: number): Float32Ar
   return g
 }
 
+/** RGBA para dois canais de cor, R−G e B−(R+G)/2: o rebordo de um disco colorido destaca-se aqui mesmo quando o cinzento o esconde. */
+export function toChroma(rgba: ArrayLike<number>, w: number, h: number): [Float32Array, Float32Array] {
+  const u = new Float32Array(w * h), v = new Float32Array(w * h)
+  for (let i = 0, j = 0; i < u.length; i++, j += 4) {
+    const r = rgba[j]!, g = rgba[j + 1]!, b = rgba[j + 2]!
+    u[i] = r - g; v[i] = b - (r + g) / 2
+  }
+  return [u, v]
+}
+
 /** Pontuação NCC (−1 a 1) do modelo centrado em (x, y); −2 se sair do recorte. */
 export function nccScore(reg: Region, tm: Template, x: number, y: number): number {
   const r = tm.r, T = 2 * r + 1, t = tm.t

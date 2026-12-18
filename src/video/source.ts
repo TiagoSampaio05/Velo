@@ -1,4 +1,4 @@
-import { toGray } from '../tracking/ncc'
+import { toChroma, toGray } from '../tracking/ncc'
 import type { GrayFrame } from '../tracking/manager'
 import { fpsFromTimestamps, resolveFrameTime } from './timebase'
 
@@ -80,7 +80,8 @@ export class VideoSource {
 
   /** Frame atual em tons de cinzento (novo buffer de cada vez, para poder ser transferido ao worker). */
   gray(): GrayFrame {
-    return { g: toGray(this.cx.getImageData(0, 0, this.w, this.h).data, this.w, this.h), w: this.w, h: this.h }
+    const d = this.cx.getImageData(0, 0, this.w, this.h).data
+    return { g: toGray(d, this.w, this.h), w: this.w, h: this.h, c: toChroma(d, this.w, this.h) }
   }
 
   /** fps do ficheiro pelos instantes de apresentação, a 0,25× de velocidade. Sem rVFC assume 30. */

@@ -1,4 +1,4 @@
-import { findDisc } from './disc'
+import { findDisc, findDiscHinted } from './disc'
 import { DiscTracker } from './discTracker'
 import { Tracker } from './manager'
 import type { Req, Res } from './protocol'
@@ -12,7 +12,7 @@ ctx.onmessage = e => {
   try {
     switch (m.type) {
       case 'findDisc':
-        return ctx.postMessage({ id: m.id, value: findDisc(m.frame, m.rMin, m.rMax) })
+        return ctx.postMessage({ id: m.id, value: m.hint ? findDiscHinted(m.frame, m.rMin, m.rMax, m.hint) : findDisc(m.frame, m.rMin, m.rMax) })
       case 'start':
         tracker = m.discRadius
           ? DiscTracker.start(m.frame, m.x, m.y, m.t, m.discRadius)

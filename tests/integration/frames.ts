@@ -21,10 +21,13 @@ export function decode(name: string, t0: number, t1: number): Decoded {
   const dir = mkdtempSync(join(tmpdir(), 'velo-frames-'))
   execFileSync('python3', ['-I', SCRIPT, videoPath(name), dir, String(t0), String(t1)], { stdio: 'inherit' })
   const { w, h, times } = JSON.parse(readFileSync(join(dir, 'meta.json'), 'utf8')) as { w: number; h: number; times: number[] }
-  const raw = readFileSync(join(dir, 'frames.bin'))
+  const raw = readFileSync(join(dir, 'frames.bin')), chroma = readFileSync(join(dir, 'chroma.bin'))
   return {
     w, h, times,
-    frame: i => ({ g: Float32Array.from(raw.subarray(i * w * h, (i + 1) * w * h)), w, h }),
+    frame: i => ({
+      g: Float32Array.from(raw.subarray(i * w * h, (i + 1) * w * h)), w, h,
+      c: [0, 1].map(k => Float32Array.from(chroma.subarray((2 * i + k) * w * h, (2 * i + k + 1) * w * h), x => x - 128)) as [Float32Array, Float32Array],
+    }),
     dispose: () => rmSync(dir, { recursive: true, force: true }),
   }
 }
