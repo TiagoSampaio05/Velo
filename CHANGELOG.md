@@ -5,6 +5,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e 
 
 ## [Por lançar]
 
+## [0.5.0] - 2026-12-18
+
+Resumo: meio agachamento como exercício separado, vista de frente (só validada com sintéticos), apagar análises com Desfazer, abrir análises guardadas, revisão da interface a 390 px e a Velo a comportar-se como app no iPhone (modo instalado, toques, lupa, ecrã sempre ligado). Pré-lançamento: nada foi testado no iPhone real nem comparado com encoder.
+
 ### Adicionado
 - **A Velo comporta-se como uma app no iPhone** (sobretudo instalada no ecrã principal):
   - **Toques:** `touch-action: manipulation` em toda a app (acaba o zoom do duplo toque; o scroll fica) e `none` no vídeo da calibração; sem seleção de texto, lupa nem menu do iOS ao manter premido (`user-select`, `-webkit-touch-callout`, `contextmenu` cancelado no vídeo); sem o realce azul do toque, com feedback `:active` nos botões; estilos `:hover` só com rato (`@media (hover: hover)`); campos com 16 px (o iOS não faz zoom ao focar); `overscroll-behavior: none` (sem elástico nem puxar para recarregar).
