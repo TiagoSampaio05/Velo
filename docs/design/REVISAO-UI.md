@@ -28,3 +28,51 @@ Lista acumulada de problemas de formatação. Primeira parte: prints do iPhone d
 ## Fluxo
 
 15. Sair dos Resultados sem guardar não avisa. O Tiago analisou vários vídeos da Petra e ficou com "0 análises". Ao sair por outro separador ou por "Nova análise" sem ter guardado, perguntar "Guardar esta análise?" (Guardar / Sair sem guardar). O rascunho só recupera a última e não aparece no Histórico.
+
+---
+
+## Revisão no Chrome a 390 px (develop depois do meio agachamento, da vista de frente e de apagar análises), 2026-12-18
+
+Feita com a app em `npm run preview`, numa moldura de 390×720 (iPhone sem a barra do Safari), nos temas claro e escuro. Dados de teste no Chrome do Mac: "Atleta UI", 3 agachamentos (2 na semana "Testes · dezembro 2026") e 1 supino.
+
+### Bugs de funcionamento (primeiro)
+
+16. **Vista de frente dá "✓" num vídeo de lado.** Com o vídeo do agachamento de lado e "De frente", a calibração marcou dois "discos" de 28 px em máquinas ao fundo (1 px = 16 mm), com ✓ verde e "Discos detetados". Precisa de testes de plausibilidade antes de aceitar: os dois à mesma altura (±10% da altura), alturas parecidas, afastados uma distância compatível com a barra, cada um com pelo menos ~8% da altura do vídeo, e a barra/atleta entre eles. Se falhar, nada de ✓: pedir para tocar nos discos.
+17. **O disco de trás pode ser a camisola.** Numa cópia comprimida do agachamento (720p, CRF 27), o tracejado azul do "disco de trás" ficou na camisola vermelha da Petra, por baixo do disco da frente. O disco de trás verdadeiro estava ao lado, à direita. A seguir o seguimento perdeu o alvo aos 1,8 s e aos 3,1 s e desceu para a camisola. Com a cópia boa (1080p, CRF 20) não apareceu par e a análise correu bem (VMP 0,52, 6 frames com confiança baixa). Verificar: (a) no vídeo original, onde está o par que o teste de integração dá como "visto" (desenhar o círculo num PNG); (b) exigir que o disco de trás tenha um rebordo de disco (anel, miolo) e não só uma mancha da mesma cor; (c) acrescentar ao teste de integração uma cópia comprimida (ffmpeg CRF 27–28), porque é o que acontece quando um vídeo passa por apps de mensagens.
+18. **Uma análise guardada não se pode abrir.** No Histórico (Treino) cada linha mostra só a data em ISO ("2026-12-18") e "Apagar": não diz carga, repetições nem VMP, e tocar não faz nada. É preciso: linha com data em PT ("18 dez, 16:20"), carga, n.º de repetições e melhor VMP; tocar abre os Resultados dessa análise (só leitura, com Incluir/Excluir se se quiser reavaliar).
+19. **Velocidade mínima pessoal impossível.** Com a semana de testes de exemplo, a "velocidade mínima pessoal" ficou 0,52 m/s (a repetição máxima foi a 0,52). Uma repetição a 0,52 m/s no agachamento não é um 1RM. Não usar como MVT pessoal uma repetição máxima com VMP acima de ~0,45 m/s (agachamento e meio agachamento) ou ~0,35 m/s (supino). Mostrar "A repetição máxima desta semana foi rápida demais para ser um 1RM real (0,52 m/s): não entra na velocidade mínima pessoal".
+20. **Início, "As últimas análises":** a ordem não parece ser da mais recente para a mais antiga (o supino, o último guardado, aparece no meio). Não mostra data, carga nem VMP, e tocar deve abrir a análise (como no 18).
+
+### Formatação
+
+21. **Corte da série (Calibração, passo 2) sai do cartão:** o puxador da direita, "Fim aqui" e "Usar o vídeo inteiro" passam da borda direita, nos dois temas e nas duas vistas.
+22. **Cabeçalho do vídeo colado:** "Agachamento · 70,0 kg00:00.00 / 00:05.32" fica sem espaço entre a carga e o tempo. Pôr o tempo numa linha própria ou com `gap`.
+23. **Calibração:** o texto de "Confirma o disco" tem 6 linhas quando há dois discos. Encurtar e passar a explicação do tracejado azul para um (?). "Diâmetro real do disco" fica colado aos botões "Não é este"/"Trocar…". Na vista de frente, "Não é o da esquerda" e "Não é o da direita" têm larguras diferentes; pô-los lado a lado com a mesma largura.
+24. **Vídeo na vertical** (supino filmado ao alto): o leitor fica com mais de 500 px de altura e empurra a confirmação do disco para muito abaixo. Limitar a altura do leitor (~55vh) e centrar.
+25. **Teste de queda, Calibração:** o cabeçalho ("Passo 2 de 4", "Define o alvo.") fica recuado ~70 px em relação aos outros ecrãs.
+26. **Processamento:** o aviso "Perdi o alvo aos 1,8 s" tem o título mais pequeno do que o texto (hierarquia ao contrário), e o vídeo onde é preciso tocar fica fora do ecrã, lá em cima. Ao perder o alvo, fazer scroll até ao vídeo ou pôr o aviso por cima do vídeo. O logo "V." a rodar fica sobreposto à borda do cartão do vídeo.
+27. **Resultados:** "É um teste" tem a etiqueta verde partida em duas linhas ("É um / teste") ao lado da explicação. Pôr a explicação por baixo, a toda a largura (o mesmo para "Tentativa falhada"). As opções da semana de testes aparecem por baixo do "Guardar análise": devem vir antes. "Guardado ✓" deve mudar de aspeto (botão secundário ou desativado). "Repetições 01" com zero à esquerda: usar "1". O mês aparece em inglês no Chrome ("December 2026", campo `type=month` nativo): usar um select de mês em PT.
+28. **Histórico:**
+    - Os cartões "Semana a semana", "Fiabilidade da estimativa", "Tentativas de cada semana" e a lista de análises perderam o padding da esquerda (o texto encosta à borda do cartão).
+    - Na tabela "Semana a semana", "Testes · dezembro 2026" parte em duas linhas e as colunas ficam sem cabeçalho visível.
+    - Gráfico "Evolução": as etiquetas dos eixos sobrepõem-se ("kg" em cima de "80", "m/s" em cima de "0,6"), os valores "0,52" e "70,0" ficam em cima do ponto, e o chip "kg · m/s" parte em duas linhas.
+    - "Selecionar" a toda a largura no topo, sozinho no separador "Semanas de testes", parece a ação principal.
+    - Os selects "Atleta" e "Exercício" não têm seta e parecem caixas de texto.
+    - Nas "Tentativas de cada semana" cada série mostra só a carga: acrescentar a VMP. As linhas separadoras não chegam ao fim.
+    - Depois de apagar, o detalhe da semana fecha-se sozinho.
+    - No diálogo "Apagar esta análise?" a data está em ISO ("2026-12-18").
+29. **Guia "Como filmar":**
+    - O passo 1 só fala de filmar de lado; falta "ou de frente, ver Filmar de frente".
+    - O passo 2 ainda diz "sem ficar tapado… por outro disco", o que contradiz a regra dos dois discos.
+    - No passo 3 o "Saltar" fica fora do ecrã (a folha passa da altura).
+    - "Anterior" está ativo no passo 1.
+    - Mistura aspas retas ("Gravado em câmara lenta?") com aspas curvas.
+30. **Guia "Filmar de frente"** abre a meio (scroll no fim) em vez de no topo.
+31. **Nova análise:**
+    - O cartão "Uma boa medição começa aqui" diz "perpendicular ao plano de movimento" (errado para a vista de frente) e "câmara lenta… no sprint" (adiado). Em telemóvel fica por baixo do "Continuar" e ninguém o lê: tirar no telemóvel ou pôr no topo, curto.
+    - O resumo de "Próxima série" não diz a vista (lado/frente).
+    - "Mudar" parece texto solto.
+    - O vídeo mostra a resolução de trabalho ("720×405") e não a do ficheiro.
+    - Os botões de carga são −2,5 / +2,5 / +5: falta −5.
+32. **Definições:** agora há 4 botões de guia empilhados, com larguras diferentes e sem espaço entre eles. Pôr uma lista de linhas com seta.
+33. **Sprint:** o ecrã diz "Este ecrã ainda não está feito. O fluxo Nova análise → … já funciona", que é texto para programadores. Esconder o separador até haver sprint (decisão do Tiago: sprint adiado).
