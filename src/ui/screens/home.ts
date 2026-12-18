@@ -1,14 +1,16 @@
 import { bestVelocity } from '../../analysis/history'
-import { LIFTS } from '../../analysis/exercises'
+import { LIFTS, type LiftKey } from '../../analysis/exercises'
 import { navigate, type Screen } from '../app'
 import { db } from '../db'
 import { el, esc, q } from '../dom'
 import { fmt } from '../format'
+import { clearDraft, loadDraft, restoreDraft } from '../draft'
 import { resetFlow } from '../state'
 
 export async function home(): Promise<Screen> {
   const repo = await db()
   const [series, athletes, sessions, drops] = await Promise.all([repo.all('series'), repo.all('athletes'), repo.all('sessions'), repo.all('drops')])
+  const draft = await loadDraft()
   const name = new Map(athletes.map(a => [a.id, a.nome]))
   const date_ = new Map(sessions.map(s => [s.id, s.data]))
   type Item = { date: string; row: string }
@@ -26,6 +28,8 @@ export async function home(): Promise<Screen> {
 
   const root = el(`<section>
     <div class="page-head home-head"><div><p class="eyebrow">A tua atividade</p><h1>Bom treino<span class="accent">.</span></h1><p class="muted">Mede a velocidade da barra só com o vídeo do telemóvel.</p></div><button class="btn primary home-primary" id="new"><span>＋</span> Nova análise</button></div>
+    ${draft ? `<div class="panel form-panel" id="draftBox"><b>Há uma análise por guardar</b><p class="muted">${esc(LIFTS[draft.dados.exercise as LiftKey].nome)} · ${esc(draft.dados.athleteName)} · ${fmt(draft.dados.massKg, 1)} kg · ${esc(new Date(draft.guardadoEm).toLocaleString('pt-PT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</p>
+      <div class="head-actions"><button class="btn primary" id="recover">Recuperar a última análise</button><button class="btn secondary" id="discard">Descartar</button></div></div>` : ''}
     <div class="section-head"><div><p class="eyebrow">Recente</p><h2>As últimas análises</h2></div></div>
     ${recent.length
       ? `<div class="panel table-panel home-recent"><div class="analysis-row table-head"><span>Exercício</span><span>Carga</span><span>VMP / pico</span><span>Data</span></div>${rows}</div>`
@@ -33,5 +37,9 @@ export async function home(): Promise<Screen> {
     <p class="muted version">Velo v${__APP_VERSION__}</p>
   </section>`)
   q(root, '#new').addEventListener('click', () => { resetFlow(); void navigate('new') })
+  if (draft) {
+    q(root, '#recover').addEventListener('click', () => { restoreDraft(draft); void navigate('results') })
+    q(root, '#discard').addEventListener('click', () => { void clearDraft().then(() => q(root, '#draftBox').remove()) })
+  }
   return { el: root }
 }

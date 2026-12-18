@@ -56,6 +56,7 @@ export function processing(): Screen {
     stats.videoS = stats.frames * dt
     flow.stats = { ...stats }
     flow.samples = samples
+    flow.decisions = []; flow.analysedAt = '' // análise nova: as decisões e a hora da anterior já não valem
     q(root, '#stTrack').textContent = '✓ Trajetória detetada'; q(root, '#stTrack').className = 'done'
     q(root, '#stCalc').textContent = '● A calcular métricas'; q(root, '#stCalc').className = 'current'
     void navigate('results')

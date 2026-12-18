@@ -6,6 +6,9 @@ import type { VideoSource } from '../video/source'
 import { LIFTS } from '../analysis/exercises'
 import { getPref } from './prefs'
 
+/** Decisão do utilizador sobre uma subida (identificada pelo índice `s` onde começa): incluída ou excluída. */
+export interface Decision { s: number; contada: boolean; rotulo?: string; motivo?: string }
+
 /** Estado da análise em curso (Nova análise → Calibração → A analisar → Resultados). */
 export interface Flow {
   athleteId: string
@@ -38,6 +41,11 @@ export interface Flow {
   refPts: Array<{ x: number; y: number }>
   refDistM: number
   samples: TrackSample[]
+  /** Subidas que o utilizador incluiu ou excluiu nos Resultados. */
+  decisions: Decision[]
+  /** fps do ficheiro de vídeo (guardado com o rascunho, que já não tem o vídeo) e instante em que a análise ficou pronta (ISO). */
+  fileFps: number
+  analysedAt: string
   /** Tempos da última análise (ms), para saber onde o tempo vai: ler o frame (seek), converter a cinzento e seguir. */
   stats: { frames: number; videoS: number; totalMs: number; seekMs: number; grayMs: number; trackMs: number } | null
 }
@@ -52,7 +60,7 @@ const fresh = (): Flow => ({
   athleteId: getPref('velo.athlete') ?? '', athleteName: '', exercise: defaultExercise(), massKg: 60, slow: 1, recFps: 0, repeat: false,
   fileName: '', src: null, trimStart: 0, trimEnd: 0, trimMode: 'none', target: null, discR: 0, discFlat: null, pair: null,
   diameterCm: Number(getPref('velo.diameter')) || 45, mPerPx: 0,
-  refPts: [], refDistM: Number(getPref('velo.refdist')) || 1, samples: [], stats: null,
+  refPts: [], refDistM: Number(getPref('velo.refdist')) || 1, samples: [], decisions: [], fileFps: 0, analysedAt: '', stats: null,
 })
 
 export const flow: Flow = fresh()

@@ -114,6 +114,7 @@ App web (PWA) que mede a velocidade, a força e a potência da barra em levantam
 
 - `npm run dev -- --host`: servidor de desenvolvimento acessível no iPhone (mesma Wi-Fi).
 - `npm run build`: typecheck + build + service worker (`dist/`).
+- **No ginásio testa-se com `npm run build && npm run preview -- --host`** (sem HMR: o `npm run dev` recarrega a página sozinho a cada gravação e perde a análise em curso). Mesmo assim os Resultados guardam um rascunho no IndexedDB (loja `drafts`) e o Início oferece "Recuperar a última análise"; apaga-se ao guardar ou ao descartar.
 - `npm run dev:https`: igual, mas em HTTPS com certificado autoassinado (contexto seguro no iPhone: `crypto.randomUUID`, `navigator.storage`). O Safari avisa do certificado; o service worker pode não registar sem o certificado confiado. `npm run preview:https` serve o build.
 - `npm test`: Vitest (`tests/**/*.test.ts`). `npm run typecheck`: só o tsc.
   - `tests/synthetic/` é o banco de vídeos sintéticos difíceis (TypeScript puro, sem vídeos nem Python, corre no CI): `render.ts` gera os frames com velocidade conhecida (variantes em `VARIANTS`), `measure.ts` corre o caminho da app (deteção do disco, `DiscTracker`, `analyseLift`), `suite.ts` aplica os critérios (repetições, VM e pico a menos de 5%, deslocamento a menos de 2 cm). Uma variante conhecida a falhar entra em `KNOWN_FAILING` (com a razão no `docs/PLANO.md`), nunca com o critério afrouxado. Para ver os números: `npx vitest run tests/synthetic --disable-console-intercept`.
