@@ -10,7 +10,7 @@ import { loadVelocityProfile, type Fit } from './profiles'
  * - Repetição máxima da semana = a melhor repetição (VMP; pico nos olímpicos) da série com a carga mais alta conseguida.
  *   Tentativas falhadas (marcadas, ou sem nenhuma repetição contada) aparecem, mas nunca contam como máximo.
  * - 1RM estimado da semana = reta carga–velocidade das séries válidas *abaixo* da carga máxima (a subida de cargas), levada até à
- *   velocidade mínima. Precisa de 3 cargas diferentes. Só existe nos exercícios com velocidade mínima (agachamento e supino).
+ *   velocidade mínima. Precisa de 3 cargas diferentes. Só existe nos exercícios com velocidade mínima (agachamento, meio agachamento e supino).
  * - Velocidade mínima usada: a pessoal (média da velocidade da repetição máxima das semanas *anteriores* com máximo) se existir,
  *   senão a de referência do exercício. Usar só as anteriores evita que o 1RM do mês dependa da própria repetição que se quer comparar.
  */
@@ -29,7 +29,17 @@ export interface WeekResult {
   diff: { kg: number; pct: number } | null
   /** Velocidade mínima usada e de onde veio; `semanas` = quantas semanas anteriores deram a pessoal. */
   mvt: { valor: number; origem: 'pessoal' | 'referencia'; semanas: number } | null
+  /** A repetição máxima desta semana, se pode servir de velocidade mínima pessoal (null se rápida demais: ver `MVT_MAX_V`). */
+  mvtMax: MaxRep | null
 }
+
+/**
+ * Velocidade acima da qual a repetição máxima não pode ser um 1RM real (VMP em m/s): não entra na velocidade mínima pessoal.
+ * Limites de 2026-12-18 (agachamento e meio agachamento 0,45, supino 0,35), palpites da revisão da interface: a mínima de
+ * referência é 0,31 / 0,33 / 0,17, por isso 0,52 m/s num agachamento é uma carga que ainda sobrava.
+ */
+export const MVT_MAX_V: Partial<Record<Series['exercicio'], number>> = { agach: 0.45, meioAgach: 0.45, supino: 0.35 }
+export const tooFastForMvt = (ex: Series['exercicio'], v: number): boolean => v > (MVT_MAX_V[ex] ?? Infinity)
 
 const isValid = (s: Pick<Series, 'falhada' | 'reps'>) => !s.falhada && s.reps.length > 0
 const metric = (s: Pick<Series, 'exercicio'>) => (r: Series['reps'][number]) => (LIFTS[s.exercicio].kind === 'oly' ? r.pv : r.mpv)
@@ -67,12 +77,13 @@ export function weekResults(series: Series[], weeks: TestWeek[], atletaId: strin
       max = { load: top, v: best.b.v, seriesId: best.s.id, repIndex: best.b.i }
     }
     const warmups = bestByLoad(valid.filter(s => !max || s.cargaKg < max.load))
-    const pers = personalMvt(out.map(r => r.max))
+    const mvtMax = max && !tooFastForMvt(exercicio, max.v) ? max : null
+    const pers = personalMvt(out.map(r => r.mvtMax))
     const mvt = ref === undefined ? null : pers ? { valor: pers.valor, origem: 'pessoal' as const, semanas: pers.semanas } : { valor: ref, origem: 'referencia' as const, semanas: 0 }
     const prof = mvt ? loadVelocityProfile(warmups.map(p => p.load), warmups.map(p => p.v), mvt.valor) : null
     const est = prof?.oneRM ?? null
     out.push({ week, attempts, max, warmups, oneRMEstimado: est, perfil: prof ? { a: prof.a, b: prof.b, r2: prof.r2 } : null,
-      diff: est !== null && max ? { kg: est - max.load, pct: (100 * (est - max.load)) / max.load } : null, mvt })
+      diff: est !== null && max ? { kg: est - max.load, pct: (100 * (est - max.load)) / max.load } : null, mvt, mvtMax })
   }
   return out
 }

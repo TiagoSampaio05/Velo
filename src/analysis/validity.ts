@@ -3,7 +3,7 @@ import type { Trajectory } from './trajectory'
 
 /**
  * Regras que separam repetições verdadeiras de movimentos que também sobem (tirar a barra dos suportes, passos de
- * saída no agachamento, pousar a barra). Só para supino e agachamento: nos olímpicos a barra sai do chão e a subida sem
+ * saída no agachamento, pousar a barra). Só para supino, agachamento e meio agachamento: nos olímpicos a barra sai do chão e a subida sem
  * descida antes é normal, por isso não se aplicam sem testar com esses exercícios.
  */
 export const RULES = {

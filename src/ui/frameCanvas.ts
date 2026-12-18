@@ -12,6 +12,8 @@ export class FrameCanvas {
   disc: (Pt & { r: number }) | null = null
   /** O disco do outro lado da barra, a tracejado, se se viu. */
   back: (Pt & { r: number }) | null = null
+  /** Vista de frente: os dois discos, como retângulos (x, y = centro). */
+  boxes: Array<Pt & { w: number; h: number }> = []
   /** Marca o alvo (centro do modelo de seguimento). */
   target: Pt | null = null
   path: Pt[] = []
@@ -44,6 +46,8 @@ export class FrameCanvas {
       this.pickCb?.(p)
     })
     this.el.addEventListener('pointercancel', () => { this.loupe = null; this.render() })
+    // manter premido nunca seleciona nem abre o menu/lupa do iOS
+    for (const ev of ['contextmenu', 'gesturestart', 'selectstart', 'dragstart']) this.el.addEventListener(ev, e => e.preventDefault())
   }
 
   /** Liga ou desliga a escolha de um ponto por toque. */
@@ -76,6 +80,11 @@ export class FrameCanvas {
       cx.beginPath(); cx.arc(d.x, d.y, d.r, 0, 7); cx.stroke()
       this.cross(d.x, d.y, Math.max(8, d.r * 0.15))
     }
+    for (const b of this.boxes) {
+      cx.strokeStyle = '#c5f36b'; cx.lineWidth = lw * 1.5
+      cx.strokeRect(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h)
+      this.cross(b.x, b.y, Math.max(8, b.h * 0.08))
+    }
     if (this.back) {
       const b = this.back
       cx.save(); cx.setLineDash([lw * 3, lw * 2]); cx.strokeStyle = '#7cc4ff'; cx.lineWidth = lw * 1.5
@@ -94,10 +103,13 @@ export class FrameCanvas {
     cx.beginPath(); cx.moveTo(x - s, y); cx.lineTo(x + s, y); cx.moveTo(x, y - s); cx.lineTo(x, y + s); cx.stroke()
   }
 
+  /** Lupa por cima do dedo (o dedo tapava o disco): ×2,5, com uma cruz no ponto, que fica onde se larga. Vira para baixo junto ao topo. */
   private drawLoupe(p: Pt, el: HTMLCanvasElement) {
     const { cx } = this
-    const r = Math.round(Math.min(el.width, el.height) * 0.2), z = 3
-    const lx = p.x < el.width / 2 ? el.width - r - 10 : r + 10, ly = r + 10
+    const r = Math.round(Math.min(el.width, el.height) * 0.16), z = 2.5
+    const lx = Math.max(r + 4, Math.min(el.width - r - 4, p.x))
+    const up = p.y - 1.5 * r - 8
+    const ly = up >= r + 4 ? up : Math.min(el.height - r - 4, p.y + 1.5 * r + 8)
     cx.save(); cx.beginPath(); cx.arc(lx, ly, r, 0, 7); cx.clip()
     cx.imageSmoothingEnabled = false
     cx.drawImage(this.src.canvas, p.x - r / z, p.y - r / z, (2 * r) / z, (2 * r) / z, lx - r, ly - r, 2 * r, 2 * r)

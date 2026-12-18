@@ -7,7 +7,11 @@ export interface TestWeek { id: string; nome: string; /** Mês, AAAA-MM. */ mes:
 export interface Session { id: string; data: string; local?: string; notas?: string }
 
 /** Trajetória bruta (px de vídeo, t em segundos do ficheiro) guardada para se poder recalcular. */
-export interface RawTrajectory { t: number[]; x: number[]; y: number[]; confianca: number[] }
+export interface RawTrajectory {
+  t: number[]; x: number[]; y: number[]; confianca: number[]
+  /** Vista de frente: y é a altura da barra em mm (metrosPorPixel 0,001), x é 0, e aqui vai a inclinação esquerda − direita em mm. */
+  inclinacao?: number[]
+}
 
 export interface Series {
   id: string
@@ -29,6 +33,8 @@ export interface Series {
   verificar?: string[]
   /** Semana de testes a que a análise pertence (ausente = análise de treino). */
   semanaId?: string
+  /** Quando a análise foi feita (ISO, com hora). Ausente nas guardadas antes da 0.4.1: aí só há o dia da sessão. */
+  guardadaEm?: string
   /** Tentativa falhada numa semana de testes: aparece, mas nunca conta como carga máxima. */
   falhada?: boolean
 }

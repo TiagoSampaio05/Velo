@@ -5,6 +5,8 @@ import { el, q } from '../dom'
 import { FrameCanvas, type Pt } from '../frameCanvas'
 import { fmtSec, fmtTime } from '../format'
 import { flow, tracking } from '../state'
+import { confirmDialog } from '../overlay'
+import { keepAwake, letSleep } from '../wakeLock'
 import type { GrayFrame, TrackSample } from '../../tracking/manager'
 
 export function processing(): Screen {
@@ -12,6 +14,8 @@ export function processing(): Screen {
   if (!src || !flow.target || !(flow.mPerPx > 0)) { void navigate('new'); return { el: el('<section></section>') } }
   const target = flow.target
   const drop = flow.exercise === DROP
+  const front = flow.view === 'frente' && !drop ? flow.front : null
+  if (flow.view === 'frente' && !drop && !front) { void navigate('calibration'); return { el: el('<section></section>') } }
 
   const root = el(`<section class="processing-wrap">
     <div class="processing-video">
@@ -34,6 +38,8 @@ export function processing(): Screen {
   q(root, '#view').append(fc.el)
   const tag = q(root, '#tag')
   let dead = false
+  let done = false
+  keepAwake()
   let waiting: ((p: Pt) => void) | null = null
 
   const samples: TrackSample[] = []
@@ -41,7 +47,11 @@ export function processing(): Screen {
   const t0 = flow.trimStart
   const n = Math.max(1, Math.floor((flow.trimEnd - t0) / dt))
 
-  const add = (s: TrackSample) => { samples.push(s); fc.path.push({ x: s.x, y: s.y }); fc.target = { x: s.x, y: s.y } }
+  const add = (s: TrackSample) => {
+    samples.push(s)
+    if (s.px) fc.ref = [{ x: s.px.lx, y: s.px.ly }, { x: s.px.rx, y: s.px.ry }] // de frente: uma linha entre os dois discos (mostra a inclinação)
+    else { fc.path.push({ x: s.x, y: s.y }); fc.target = { x: s.x, y: s.y } }
+  }
   const paint = (k: number) => {
     const p = Math.round((k / n) * 100)
     q(root, '#pct').textContent = `${p}%`
@@ -59,6 +69,8 @@ export function processing(): Screen {
     flow.decisions = []; flow.analysedAt = '' // análise nova: as decisões e a hora da anterior já não valem
     q(root, '#stTrack').textContent = '✓ Trajetória detetada'; q(root, '#stTrack').className = 'done'
     q(root, '#stCalc').textContent = '● A calcular métricas'; q(root, '#stCalc').className = 'current'
+    done = true
+    letSleep()
     void navigate('results')
   }
   q(root, '#finish').addEventListener('click', () => { if (waiting) { waiting = null; fc.pick(null) } ; stop = 'finish' })
@@ -71,6 +83,7 @@ export function processing(): Screen {
     tag.textContent = 'Alvo perdido'; tag.classList.remove('success')
     q(root, '#lostTitle').textContent = `Perdi o alvo aos ${fmtSec(t - t0)}`
     q(root, '#lost').classList.remove('hidden')
+    fc.el.scrollIntoView({ block: 'center', behavior: 'smooth' }) // o vídeo onde é preciso tocar fica à vista
     q(root, '#spin').style.animationPlayState = 'paused'
     return new Promise(res => {
       waiting = p => res(p)
@@ -95,7 +108,7 @@ export function processing(): Screen {
       const tFirst = await src.seek(t0)
       fc.path = []
       // levantamento: segue o disco pelo contorno (não depende da rotação); bola: por modelo pequeno
-      const first = await tr.start(src.gray(), target.x, target.y, tFirst, drop ? { templateRadius: DROP_TEMPLATE_RADIUS } : { discRadius: flow.discR > 0 ? flow.discR : undefined, pair: flow.pair })
+      const first = await (front ? tr.startFront(src.gray(), front.l, front.r, tFirst, flow.diameterCm / 100) : tr.start(src.gray(), target.x, target.y, tFirst, drop ? { templateRadius: DROP_TEMPLATE_RADIUS } : { discRadius: flow.discR > 0 ? flow.discR : undefined, pair: flow.pair }))
       if (!first) throw new Error('O alvo está demasiado perto da borda do vídeo. Volta à calibração e marca-o mais ao centro.')
       add(first)
       paint(0)
@@ -117,6 +130,9 @@ export function processing(): Screen {
         if (r.status === 'ok' || r.status === 'doubtful' || r.status === 'recovered') {
           if (r.sample.t > samples[samples.length - 1]!.t) add(r.sample)
         }
+        else if (r.status === 'help' && front) {
+          break // de frente não há ajuda manual: a análise usa o que já foi seguido (os dois discos perdidos)
+        }
         else if (r.status === 'help') {
           await nextP?.catch(() => null) // deixa a leitura em curso acabar e volta ao frame onde o alvo se perdeu
           await src.seek(t)
@@ -132,6 +148,7 @@ export function processing(): Screen {
       if (!dead) finish()
     } catch (e) {
       if (dead) return
+      letSleep() // com erro o ecrã já pode apagar
       tag.textContent = 'Erro'; tag.classList.remove('success')
       q(root, '#lostTitle').textContent = e instanceof Error ? e.message : String(e)
       q(root, '#lost').classList.remove('hidden')
@@ -140,6 +157,11 @@ export function processing(): Screen {
     }
   })()
 
-  return { el: root, destroy: () => { dead = true; fc.pick(null) } }
+  return {
+    el: root,
+    // voltar atrás (gesto, seta, separador) a meio da análise pergunta primeiro
+    beforeLeave: async () => dead || done || confirmDialog('Parar a análise?', '<p>A análise está a meio. Se saíres, perde-se o que já foi seguido.</p>', 'Parar a análise', true),
+    destroy: () => { dead = true; letSleep(); fc.pick(null) },
+  }
 }
 

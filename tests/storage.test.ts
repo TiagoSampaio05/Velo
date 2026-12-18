@@ -16,7 +16,7 @@ test('CSV: cabeçalho, BOM, vírgula decimal, aspas e uma linha por repetição'
   const lines = csv.replace('﻿', '').trim().split('\r\n')
   expect(csv.startsWith('﻿')).toBe(true)
   expect(lines).toHaveLength(3)
-  expect(lines[1]).toBe('"Silva; ""Zé""";2026-12-17;agach;100,0;1;0,500;0,600;0,800;0,500;1200;1500;700;900;1')
+  expect(lines[1]).toBe('"Silva; ""Zé""";2026-12-17;agach;100,0;1;0,500;0,600;0,800;0,500;1200;1500;700;900;1;lado;')
 })
 
 test('repositório: guarda, lê, lista e apaga', async () => {

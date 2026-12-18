@@ -15,7 +15,12 @@ export type SampleState = 'good' | 'doubtful' | 'recovered'
 
 /** Uma posição seguida, com a confiança (NCC) e o estado, para diagnóstico. t em segundos do ficheiro. */
 /** `back`: posição recuperada pelo disco de trás (o da frente estava tapado ou com confiança baixa). */
-export interface TrackSample { t: number; x: number; y: number; conf: number; state: SampleState; back?: true }
+export interface TrackSample {
+  t: number; x: number; y: number; conf: number; state: SampleState; back?: true
+  /** Só na vista de frente: altura esquerda − direita da barra (mm, relativa ao início) e os centros dos dois discos em px (para desenhar). */
+  tilt?: number
+  px?: { lx: number; ly: number; rx: number; ry: number }
+}
 
 export interface TrackerOptions {
   /** Raio do modelo, em px. */

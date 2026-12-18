@@ -4,7 +4,7 @@ import { db } from './db'
 import { flow, resetFlow, type Flow } from './state'
 
 /** O que se guarda da análise (tudo menos o vídeo, que não sobrevive a um recarregamento). */
-const KEYS = ['athleteId', 'athleteName', 'exercise', 'massKg', 'slow', 'recFps', 'fileName', 'trimStart', 'trimEnd', 'trimMode', 'target', 'discR', 'diameterCm', 'mPerPx', 'discFlat', 'pair', 'samples', 'decisions', 'fileFps', 'analysedAt', 'stats'] as const
+const KEYS = ['athleteId', 'athleteName', 'exercise', 'massKg', 'slow', 'recFps', 'fileName', 'trimStart', 'trimEnd', 'trimMode', 'target', 'discR', 'diameterCm', 'mPerPx', 'discFlat', 'pair', 'view', 'front', 'samples', 'decisions', 'fileFps', 'analysedAt', 'stats'] as const
 
 /** Guarda o rascunho da análise em curso (substitui o anterior). Nunca falha para o utilizador: sem IndexedDB só não há rascunho. */
 export async function saveDraft(): Promise<void> {

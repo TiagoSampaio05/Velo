@@ -19,6 +19,7 @@ test('próxima série e carga inicial', async ({ page }) => {
   await expect(page.locator('.metric-grid')).toBeVisible({ timeout: 200_000 })
 
   await page.click('#nextSet')
+  await page.getByRole('dialog', { name: 'Guardar esta análise?' }).getByRole('button', { name: 'Sair sem guardar' }).click() // não guardada: pergunta
   await expect(page.locator('#repeatNote')).toContainText('Atleta série')
   await expect(page.locator('#repeatNote')).toContainText('Agachamento')
   await expect(page.locator('#fAthlete')).toBeHidden()

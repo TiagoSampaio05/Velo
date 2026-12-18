@@ -16,14 +16,15 @@ export default defineConfig({
       registerType: 'autoUpdate',
       // por defeito o Workbox não guarda fontes: sem isto a app ficaria sem letra offline
       workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest}'] },
-      includeAssets: ['favicon.svg', 'icon-192.png'],
+      includeAssets: ['favicon.svg', 'icon-192.png', 'apple-touch-icon.png'],
       manifest: {
         name: 'Velo',
         short_name: 'Velo',
         lang: 'pt-PT',
         description: 'Velocidade, força e potência da barra a partir de vídeo.',
-        theme_color: '#0b0f14',
-        background_color: '#0b0f14',
+        // o manifest só tem uma cor: a do tema claro; o escuro vem das <meta theme-color> com media e do tema escolhido na app
+        theme_color: '#f4f5f1',
+        background_color: '#f4f5f1',
         display: 'standalone',
         orientation: 'any',
         icons: [

@@ -8,7 +8,7 @@ import { motionFor } from '../synthetic/render'
  * Corre duas vezes: por localhost (contexto seguro) e pelo IP da rede em http (contexto não seguro, como o iPhone
  * a abrir http://192.168.x.x: aí não existem crypto.randomUUID, navigator.clipboard nem service worker).
  */
-const PORT = 4173
+const PORT = Number(process.env.VELO_E2E_PORT ?? 4173)
 const lanIp = Object.values(networkInterfaces()).flat().find(i => i && i.family === 'IPv4' && !i.internal)?.address
 
 const targets = [

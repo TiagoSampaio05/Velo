@@ -13,7 +13,8 @@ const KNOWN_FAILING = new Set<string>([])
 export function defineVariantTests(ex: ExerciseName) {
   describe(`sintético difícil: ${ex}`, () => {
     for (const v of VARIANTS) {
-      if ((v.steps || v.pauseS) && ex !== (v.steps ? 'agach' : 'supino')) continue // passos só no agachamento, pausa só no supino // passos de saída só no agachamento
+      if (v.steps && ex === 'supino') continue // passos de saída só nos agachamentos
+      if (v.pauseS && ex !== 'supino') continue // pausa no peito só no supino
       const run = KNOWN_FAILING.has(`${ex}|${v.name}`) ? test.fails : test
       run(v.name, () => {
         const clip = makeClip(ex, v)

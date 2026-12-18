@@ -20,6 +20,8 @@ export interface Rep {
   rotulo?: string
   /** true se o utilizador decidiu incluir ou excluir esta subida, por cima das regras. */
   manual?: boolean
+  /** Só na vista de frente: inclinação máxima da barra (esquerda − direita, em módulo) durante a subida, em cm. */
+  incl?: number
 }
 
 /** Uma repetição conta se não foi marcada como não contada. */

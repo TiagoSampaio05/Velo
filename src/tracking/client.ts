@@ -1,4 +1,5 @@
 import type { Disc, PairHint } from './disc'
+import type { Box } from './frontDisc'
 import type { GrayFrame, StepResult, TrackSample } from './manager'
 import type { DiscHint, Req, Res, ValueMap } from './protocol'
 
@@ -35,6 +36,13 @@ export class TrackingClient {
   /** Com `hint`, procura o círculo que o utilizador indicou (por um ponto do rebordo ou pelo centro). */
   findDisc(frame: GrayFrame, rMin: number, rMax: number, hint?: DiscHint): Promise<Disc | null> {
     return this.call<'findDisc'>({ type: 'findDisc', frame, rMin, rMax, hint })
+  }
+  /** Vista de frente: os dois discos (sem `tap`) ou o disco tocado (com `tap`, em `left`). */
+  findFront(frame: GrayFrame, hMin: number, hMax: number, tap?: { x: number; y: number }): Promise<{ left: Box; right: Box | null } | null> {
+    return this.call<'findFront'>({ type: 'findFront', frame, hMin, hMax, tap })
+  }
+  startFront(frame: GrayFrame, l: Box, r: Box, t: number, diameterM: number): Promise<TrackSample | null> {
+    return this.call<'startFront'>({ type: 'startFront', frame, l, r, t, diameterM })
   }
   /** `discRadius` (px) segue o disco pelo contorno; `templateRadius` segue por modelo (bola, sem disco). */
   start(frame: GrayFrame, x: number, y: number, t: number, opts: { templateRadius?: number; discRadius?: number; pair?: PairHint | null } = {}): Promise<TrackSample | null> {

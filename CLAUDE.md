@@ -1,28 +1,32 @@
 # Velo
 
-App web (PWA) que mede a velocidade, a força e a potência da barra em levantamentos (agachamento, supino, arranque, metida, arremesso) e a velocidade no sprint, só a partir de vídeos filmados no telemóvel. É para uma equipa de atletismo: cada atleta usa no seu telemóvel e o treinador vê o grupo. O dono do projeto é o Tiago (atleta e estudante de engenharia informática).
+App web (PWA) que mede a velocidade, a força e a potência da barra em levantamentos (agachamento, meio agachamento, supino, arranque, metida, arremesso) e a velocidade no sprint, só a partir de vídeos filmados no telemóvel. É para uma equipa de atletismo: cada atleta usa no seu telemóvel e o treinador vê o grupo. O dono do projeto é o Tiago (atleta e estudante de engenharia informática).
 
 ## Ler antes de começar
 
 1. `docs/PLANO.md`: o plano completo. Decisões, métricas, protocolo de filmagem, validação, resultados dos testes, fases, riscos.
 2. `docs/ARQUITETURA.md`: a arquitetura proposta, com diagramas, modelo de dados e o mapa da demo para os módulos novos.
 3. `reference/README.md`: a demo v1 que já funciona e o gerador de vídeos sintéticos.
+4. `docs/design/REVISAO-UI.md`: a lista de problemas de interface encontrados no iPhone e no Chrome a 390 px. Marca cada ponto quando o corrigires (✅ e o commit) e não apagues a lista.
+5. `docs/dados/`: resultados reais de testes sem vídeo (CSV) e `LEIA-ME.md` com o significado de cada coluna e o que fica de fora.
+
+Os prompts do Tiago são tarefas, não regras. Sempre que um prompt trouxer uma **decisão** (uma regra do domínio, um limite, um valor de referência, uma coisa que a app nunca deve fazer), escreve-a aqui ou no `docs/PLANO.md` no mesmo commit, com a data. O que é só a lista de passos da tarefa fica no CHANGELOG.
 
 ## Estado atual
 
-- **Versão 0.4.0 (pré-lançamento, 2026-12-18).** Projeto: Vite + TS strict + Vitest + vite-plugin-pwa (stack confirmada a 2026-12-17). Repo: `TiagoSampaio05/Velo` (público); trabalho na `develop`, `main` é o que vai para o Pages (https://tiagosampaio05.github.io/Velo/).
+- **Versão 0.5.0 (pré-lançamento, 2026-12-18).** Projeto: Vite + TS strict + Vitest + vite-plugin-pwa (stack confirmada a 2026-12-17). Repo: `TiagoSampaio05/Velo` (público); trabalho na `develop`, `main` é o que vai para o Pages (https://tiagosampaio05.github.io/Velo/).
 - **Lógica pura, com testes de resposta conhecida:**
   - `src/analysis`: `signal`, `trajectory`, `lift` (VM, VMP, pico, F, P, perda de velocidade; subidas com duração mínima `minDur` por exercício e junção de subidas separadas por menos de 0,2 s), `dropTest`, `sprint`, `profiles` (carga-velocidade e 1RM).
   - `src/tracking`: `discTracker` (contorno circular local perto da previsão, invariante à rotação, anel do rebordo em `ring` como apoio, confiança que baixa com saltos) é o seguidor dos levantamentos; `manager` (`Tracker` por modelo NCC) segue a bola do teste de queda (modelo de 6 px, o de 12 px falha); `disc` (deteção do disco, `trackDisc` local, autocalibração); `ncc`, `frame`.
   - `src/video` (`timebase`, `source`) e `src/storage` (modelo, CSV, IndexedDB v2 com a loja `drops`, `newId` sem depender de contexto seguro).
-- **Interface:** fluxo Nova análise → Calibração → A analisar → Resultados, mais o Início (últimas análises, levantamentos e testes de queda) e Guardar no IndexedDB. Seguimento e deteção do disco num Web Worker; vídeo lido frame a frame por seek. **Teste de queda** na Nova análise: dois pontos com distância real (por defeito 1,00 m), bola à mão, resultado com g, erro face a 9,81 e fator sugerido. A câmara lenta pergunta-se (Não / 120 / 240 fps, por defeito "Não": os metadados do .mov não servem para a detetar, ver `docs/PLANO.md`). Erros de botões aparecem num aviso no ecrã. **Histórico** (por atleta e exercício, gráfico carga-velocidade com reta e R², Copiar CSV), **guia de filmagem** na primeira utilização (revisível em "Mais") e **explicação das métricas** ao tocar nelas nos Resultados (texto em `docs/guia/*.md`, partilhado com o futuro README). **Definições** (atletas, valores por defeito, cópia de segurança JSON) e **corte automático** na calibração (corre sozinho ao detetar o disco; "Proposto automaticamente"). **Semanas de testes** (uso principal do Histórico: `src/analysis/testWeeks.ts`, regras em `docs/PLANO.md`; importação do treinador pelo id; guia `docs/guia/semana-de-testes.md`). **Supino e agachamento:** subidas que não são repetições (tirar, passos de saída, ajustes, pousar) ficam "não contadas" (`src/analysis/validity.ts`, regras em `docs/PLANO.md`), o utilizador inclui ou exclui nos Resultados; só validado com sintéticos, olímpicos fora; só o Sprint é marcador "em desenvolvimento".
+- **Interface:** fluxo Nova análise → Calibração → A analisar → Resultados, mais o Início (últimas análises, levantamentos e testes de queda) e Guardar no IndexedDB. Seguimento e deteção do disco num Web Worker; vídeo lido frame a frame por seek. **Teste de queda** na Nova análise: dois pontos com distância real (por defeito 1,00 m), bola à mão, resultado com g, erro face a 9,81 e fator sugerido. A câmara lenta pergunta-se (Não / 120 / 240 fps, por defeito "Não": os metadados do .mov não servem para a detetar, ver `docs/PLANO.md`). Erros de botões aparecem num aviso no ecrã. **Histórico** (por atleta e exercício, gráfico carga-velocidade com reta e R², Copiar CSV), **guia de filmagem** na primeira utilização (revisível em "Mais") e **explicação das métricas** ao tocar nelas nos Resultados (texto em `docs/guia/*.md`, partilhado com o futuro README). **Definições** (atletas, valores por defeito, cópia de segurança JSON) e **corte automático** na calibração (corre sozinho ao detetar o disco; "Proposto automaticamente"). **Apagar análises** (Histórico: por linha e seleção múltipla, "Desfazer" 8 s antes de sair do IndexedDB; `src/storage/remove.ts`; perfis e 1RM calculam-se das séries, não se guardam). **Semanas de testes** (uso principal do Histórico: `src/analysis/testWeeks.ts`, regras em `docs/PLANO.md`; importação do treinador pelo id; guia `docs/guia/semana-de-testes.md`). **Supino e agachamento:** subidas que não são repetições (tirar, passos de saída, ajustes, pousar) ficam "não contadas" (`src/analysis/validity.ts`, regras em `docs/PLANO.md`), o utilizador inclui ou exclui nos Resultados; só validado com sintéticos, olímpicos fora; só o Sprint é marcador "em desenvolvimento".
 - **Validado só em condições limitadas** (testes de integração com vídeos reais em `test-videos/`, git-ignored; precisam de `python3` com OpenCV e saltam sem eles):
   - Queda em câmara lenta (iPhone 12, fator 8, 0,891 m): g = 10,06 m/s², +2,6%, fator sugerido 7,9. Um só vídeo.
   - Barra falsa (sinal de 70 cm, 60 fps): 2 subidas, 68 e 73 cm, VM 0,74 e 0,85 m/s (referência 0,79 e 0,89), pico 1,31 e 1,49.
   - Vídeos sintéticos (agachamento e queda).
   - **Um vídeo real de ginásio (2026-12-18):** agachamento de 70 kg, 60 fps, discos vermelhos de 45 cm (`tests/integration/agachamentoReal.test.ts`). Disco de 113 px, seguimento sem pedir ajuda, 1 repetição de 65,2 cm, VM 0,51, VMP 0,52 m/s; a referência medida à parte (±15%) é ~55 cm e VM 0,45–0,5. Deslocamento 64,8 cm contra uma referência de ~61 cm (critério 56–68 cm), VMP 0,52. Só um atleta, uma cor de disco, câmara quase de lado. O disco vermelho sobre fundo castanho exigiu arestas na cor (ver `docs/PLANO.md`).
   - **Nada comparado com encoder ou células fotoelétricas**, nem com mais levantamentos reais.
-- **Falta:** mais vídeos reais de ginásio (outras cores de disco, supino, olímpicos; os limites das regras de repetição e dos avisos são palpites, só com sintéticos; VM 1–4% abaixo; pico sensível ao ruído); teste no Safari do iPhone (layout a 390 px, tempos, offline e service worker em HTTPS: `npm run dev:https` / `preview:https`);  vista de frente; ícones definitivos; afinar `minDur`. Sprint adiado até o ginásio estar validado (ver `docs/PLANO.md`).
+- **Falta:** mais vídeos reais de ginásio (outras cores de disco, supino, olímpicos; os limites das regras de repetição e dos avisos são palpites, só com sintéticos; VM 1–4% abaixo; pico sensível ao ruído); teste no Safari do iPhone (layout a 390 px, tempos, offline e service worker em HTTPS: `npm run dev:https` / `preview:https`);  vista de frente; ícones definitivos; afinar `minDur`; **vista de frente só validada com sintéticos** (sem vídeo real; ver `docs/PLANO.md`). Sprint adiado até o ginásio estar validado (ver `docs/PLANO.md`).
 - Fase atual: entre a 0 e a 1 (ver `docs/PLANO.md`, secção Fases).
 
 ### Problemas e pendentes
@@ -63,7 +67,7 @@ App web (PWA) que mede a velocidade, a força e a potência da barra em levantam
 4. ~~**Deteção do disco**~~ (feita em `src/tracking/disc`, só testada com sintéticos) **Deteção do disco** (contorno circular, centro = ponta da barra) com autocalibração pelo diâmetro (45 cm por defeito). Não depender de autocolantes: não é viável colá-los em todos os discos.
 5. Seguir a ponta metálica da manga como alternativa quando o disco estiver tapado. Evitar logótipos, que rodam com o disco.
 6. Câmara lenta do iPhone: detetar ou perguntar o fator e validar com o teste de queda. O início e o fim de um vídeo em câmara lenta do iPhone estão a velocidade normal.
-7. Resto da fase 1: ecrãs do plano, histórico em IndexedDB, exportação CSV e vista de frente. **Sprint por cones adiado** para depois de o ginásio (supino, agachamento, olímpicos) estar validado.
+7. Resto da fase 1: ecrãs do plano, histórico em IndexedDB, exportação CSV (vista de frente feita a 2026-12-18, só sintético). **Sprint por cones adiado** para depois de o ginásio (supino, agachamento, olímpicos) estar validado.
 
 ## Regras do domínio (não mudar sem atualizar o plano)
 
@@ -71,13 +75,14 @@ App web (PWA) que mede a velocidade, a força e a potência da barra em levantam
 
 - Unidades SI. g = 9,81 m/s². y positivo para cima. Massa = massa total da barra (barra + discos), em kg.
 - Tempo real = tempo do ficheiro / fator de câmara lenta.
-- Filtro: Butterworth passa-baixo de 2.ª ordem, aplicado ida e volta, depois de reamostrar a frequência constante. Corte por defeito: 6 Hz (agachamento, supino), 8 Hz (olímpicos), 10 Hz (teste de queda), sempre abaixo de 0,3 × fs.
+- Filtro: Butterworth passa-baixo de 2.ª ordem, aplicado ida e volta, depois de reamostrar a frequência constante. Corte por defeito: 6 Hz (agachamento, meio agachamento, supino), 8 Hz (olímpicos), 10 Hz (teste de queda), sempre abaixo de 0,3 × fs.
 - Velocidade e aceleração por diferenças centrais da posição filtrada.
-- Subida (fase concêntrica): velocidade vertical positiva, com deslocamento mínimo por exercício (12 cm agachamento, 8 cm supino, 25 cm arranque, 20 cm metida, 10 cm arremesso).
+- Subida (fase concêntrica): velocidade vertical positiva, com deslocamento mínimo por exercício (12 cm agachamento, 10 cm meio agachamento, 8 cm supino, 25 cm arranque, 20 cm metida, 10 cm arremesso).
 - VMP: média da velocidade desde o início da subida até ao primeiro instante, depois do pico, em que a aceleração fica abaixo de −g.
 - F = m · (g + a); P = F · v. É a força na barra, não a força no chão.
 - Perda de velocidade = (melhor VMP − VMP da última repetição) / melhor VMP.
-- Velocidades mínimas para estimar o 1RM (aproximadas, a afinar por atleta): 0,31 m/s agachamento, 0,17 m/s supino.
+- A repetição máxima de uma semana só entra na velocidade mínima pessoal se a VMP for ≤ 0,45 m/s (agachamento, meio agachamento) ou ≤ 0,35 m/s (supino); acima disso é rápida demais para ser um 1RM real (palpite de 2026-12-18; `MVT_MAX_V` em `testWeeks.ts`).
+- Velocidades mínimas para estimar o 1RM (aproximadas, a afinar por atleta): 0,31 m/s agachamento, 0,33 m/s meio agachamento (Conceição et al. 2016), 0,17 m/s supino. O meio agachamento é um exercício separado do agachamento em tudo (perfil, 1RM, MVT pessoal, semanas, histórico, filtros, CSV): nunca misturar.
 - **Dois discos da mesma barra (decidido a 2026-12-18):** ver o disco do outro lado da barra é normal e não é erro do utilizador. É quase impossível arranjar o ângulo exato que o esconde. Não há aviso de "câmara não perpendicular" nem texto a pedir para o esconder. O alvo e a escala vêm sempre só do disco da frente, que é o maior e tapa o outro. O de trás só serve de pista: o vetor entre os dois, medido na calibração, ajuda o seguimento quando o da frente está tapado. Tudo o que se mede no disco (raio, cobertura, achatamento) tem de ignorar o contorno do de trás.
 
 ## Números de referência para testes
@@ -102,6 +107,12 @@ App web (PWA) que mede a velocidade, a força e a potência da barra em levantam
 - **Tudo o que vai para a `main` é uma release:** versão semântica (0.x enquanto não estiver validado com vídeos reais; patch para correções, minor para funcionalidades novas), tag anotada `vX.Y.Z`, entrada no `CHANGELOG.md` e release no GitHub (pré-lançamento enquanto for 0.x e não validado).
 - **Nunca fazer merge para a `main` sem pedido do Tiago.** O trabalho corre na `develop`; o CI (job `ci`) corre em push para a `develop` e em pull request para a `main`.
 - Passos de uma release: subir a versão em `package.json` (`npm version X.Y.Z --no-git-tag-version`), atualizar o `CHANGELOG.md`, merge da `develop` na `main`, tag anotada, push da `main` e da tag, `gh release create` com as notas do changelog, acompanhar o workflow Deploy e confirmar que a app abre com a versão nova.
+
+## App no iPhone (decidido a 2026-12-18)
+
+- É para usar **instalada no ecrã principal**: sem barra do Safari, por isso cada ecrã que não é separador tem seta de voltar e o histórico do browser (`navigate` em `src/ui/app.ts`). O gesto de voltar nunca sai da app nem deixa uma análise em curso ou por guardar sem perguntar (`beforeLeave`).
+- Nada seleciona texto nem abre menus ao manter premido (exceto inputs); `touch-action: manipulation` em tudo e `none` no vídeo; `:hover` só em `@media (hover: hover)`; inputs com 16 px. As setas de frame dão 1 frame por toque e repetem ao manter premido (`src/ui/hold.ts`). O ecrã fica ligado durante a análise (`src/ui/wakeLock.ts`).
+- Só testado em Chromium com toque emulado: falta o iPhone real.
 
 ## O que não fazer
 

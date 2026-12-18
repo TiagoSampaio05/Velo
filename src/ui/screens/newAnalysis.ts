@@ -7,10 +7,11 @@ import { navigate, type Screen } from '../app'
 import { db } from '../db'
 import { el, esc, q } from '../dom'
 import { fmtTime } from '../format'
+import { showFrontGuide, showHalfSquatGuide } from '../guide'
 import { lastLoad, saveLoad, setPref, stepLoad } from '../prefs'
 import { flow } from '../state'
 
-const ICONS: Record<LiftKey, string> = { agach: '▥', supino: '↗', arranque: '⇡', metida: '⇧', arremesso: '↟' }
+const ICONS: Record<LiftKey, string> = { agach: '▥', meioAgach: '▤', supino: '↗', arranque: '⇡', metida: '⇧', arremesso: '↟' }
 const NEW = '__new__'
 
 export async function newAnalysis(): Promise<Screen> {
@@ -32,9 +33,12 @@ export async function newAnalysis(): Promise<Screen> {
           ${(Object.keys(LIFTS) as LiftKey[]).map(k => `<button class="exercise" data-ex="${k}"><span aria-hidden="true">${ICONS[k]}</span><b>${LIFTS[k].nome}</b></button>`).join('')}
           <button class="exercise exercise-validate" data-ex="${DROP}"><span aria-hidden="true">⤓</span><b>Teste de queda (validação)</b></button>
         </div>
+          <p class="drop-note hidden" id="halfNote">Meio agachamento: desce até ~90° de joelho, sempre à mesma profundidade. <button type="button" class="text-btn" id="halfGuide">O que conta como meio agachamento</button></p>
           <p class="drop-note hidden" id="dropNote">Larga uma bola de uma altura conhecida, em frente a dois pontos de distância medida com fita (por exemplo 1,00 m), e filma com o telemóvel parado. O resultado diz se a escala e o fator de câmara lenta estão certos: a gravidade tem de dar perto de 9,81 m/s².</p></div>
+        <div class="field" id="fView"><label id="viewLabel">Vista</label><div class="segmented" role="radiogroup" aria-labelledby="viewLabel"><button class="seg" role="radio" data-view="lado">De lado</button><button class="seg" role="radio" data-view="frente">De frente</button></div>
+          <small class="hint hidden" id="viewHint">Os dois discos têm de se ver inteiros durante toda a série. Só mede o movimento vertical. <button type="button" class="text-btn" id="frontGuide">Filmar de frente</button></small></div>
         <div class="field" id="fLoad"><label for="load">Carga utilizada</label><div class="input-unit"><input id="load" type="number" inputmode="decimal" min="0" step="0.5"><span>kg</span></div>
-          <div class="load-steps" role="group" aria-label="Ajustar a carga">${[-2.5, 2.5, 5].map(d => `<button type="button" class="btn secondary" data-step="${d}">${d > 0 ? '+' : '−'}${String(Math.abs(d)).replace('.', ',')} kg</button>`).join('')}</div><small class="hint">Inclui o peso total da barra e dos discos.</small></div>
+          <div class="load-steps" role="group" aria-label="Ajustar a carga">${[-5, -2.5, 2.5, 5].map(d => `<button type="button" class="btn secondary" data-step="${d}">${d > 0 ? '+' : '−'}${String(Math.abs(d)).replace('.', ',')} kg</button>`).join('')}</div><small class="hint">Inclui o peso total da barra e dos discos.</small></div>
         <div class="field" id="fSlow"><label id="slowLabel">Gravado em câmara lenta?</label><div class="segmented" role="radiogroup" aria-labelledby="slowLabel"><button class="seg" role="radio" data-rec="0">Não</button><button class="seg" role="radio" data-rec="120">120 fps</button><button class="seg" role="radio" data-rec="240">240 fps</button></div>
           <small class="hint" id="slowhint"></small></div>
         <div class="field"><label>Vídeo da série</label>
@@ -45,7 +49,7 @@ export async function newAnalysis(): Promise<Screen> {
         <p class="field-error hidden" id="formError" role="alert"></p>
         <div class="form-bottom"><span class="privacy"><span>▣</span> Processamento 100% local</span><button class="btn primary" id="next" disabled>Continuar <span>→</span></button></div>
       </div>
-      <aside class="side-tip"><div class="tip-icon" aria-hidden="true">✳</div><h3>Uma boa medição começa aqui.</h3><p>Coloca o telemóvel estável, perpendicular ao plano de movimento e com a barra visível durante toda a repetição.</p><div class="tip-divider"></div><span class="eyebrow">Dica Velo</span><b>60 fps</b><small>Recomendado para supino e agachamento. Usa câmara lenta nos olímpicos e no sprint.</small></aside>
+      <aside class="side-tip"><div class="tip-icon" aria-hidden="true">✳</div><h3>Uma boa medição começa aqui.</h3><p>Telemóvel estável e a barra visível durante toda a repetição: de lado, ou de frente com os dois discos inteiros.</p><div class="tip-divider"></div><span class="eyebrow">Dica Velo</span><b>60 fps</b><small>Recomendado para supino e agachamento. Usa câmara lenta nos olímpicos.</small></aside>
     </div>
   </section>`)
 
@@ -53,6 +57,9 @@ export async function newAnalysis(): Promise<Screen> {
   const load = q<HTMLInputElement>(root, '#load'), next = q<HTMLButtonElement>(root, '#next')
   const file = q<HTMLInputElement>(root, '#file'), vError = q(root, '#vError'), formError = q(root, '#formError')
 
+  q(root, '#halfGuide').addEventListener('click', showHalfSquatGuide)
+  q(root, '#frontGuide').addEventListener('click', showFrontGuide)
+  root.querySelectorAll<HTMLElement>('.seg[data-view]').forEach(b => b.addEventListener('click', () => { flow.view = b.dataset.view as 'lado' | 'frente'; sync() }))
   const sync = () => {
     aname.classList.toggle('hidden', athlete.value !== NEW)
     const drop = flow.exercise === DROP
@@ -62,10 +69,17 @@ export async function newAnalysis(): Promise<Screen> {
     q(root, '#fEx').classList.toggle('hidden', rep)
     q(root, '#fSlow').classList.toggle('hidden', rep)
     q(root, '#repeatNote').classList.toggle('hidden', !rep)
-    if (rep) q(root, '#repeatNote').innerHTML = `<b>Próxima série:</b> ${esc(flow.athleteName)} · ${esc(LIFTS[flow.exercise as LiftKey].nome)} · disco de ${flow.diameterCm} cm · ${recFps ? `câmara lenta ${recFps} fps` : 'sem câmara lenta'}. <button type="button" class="text-btn" id="changeCfg">Mudar</button>`
+    if (rep) q(root, '#repeatNote').innerHTML = `<b>Próxima série:</b> ${esc(flow.athleteName)} · ${esc(LIFTS[flow.exercise as LiftKey].nome)} · ${flow.view === 'frente' ? 'de frente' : 'de lado'} · disco de ${flow.diameterCm} cm · ${recFps ? `câmara lenta ${recFps} fps` : 'sem câmara lenta'}. <button type="button" class="text-btn" id="changeCfg">Mudar</button>`
+    // vista: só no agachamento, meio agachamento e supino (os olímpicos ficam de lado)
+    const canFront = flow.exercise === 'agach' || flow.exercise === 'meioAgach' || flow.exercise === 'supino'
+    if (!canFront) flow.view = 'lado'
+    q(root, '#fView').classList.toggle('hidden', !canFront || rep)
+    root.querySelectorAll<HTMLElement>('.seg[data-view]').forEach(b => { const on = b.dataset.view === flow.view; b.classList.toggle('active', on); b.setAttribute('aria-checked', String(on)) })
+    q(root, '#viewHint').classList.toggle('hidden', flow.view !== 'frente')
     q(root, '#fLoad').classList.toggle('hidden', drop)
     q(root, '#dropNote').classList.toggle('hidden', !drop)
-    root.querySelectorAll<HTMLElement>('.seg').forEach(b => { const on = Number(b.dataset.rec) === recFps; b.classList.toggle('active', on); b.setAttribute('aria-checked', String(on)) })
+    q(root, '#halfNote').classList.toggle('hidden', flow.exercise !== 'meioAgach')
+    root.querySelectorAll<HTMLElement>('.seg[data-rec]').forEach(b => { const on = Number(b.dataset.rec) === recFps; b.classList.toggle('active', on); b.setAttribute('aria-checked', String(on)) })
     const fps = flow.src?.fps
     const factor = fps ? (flow.src ? slowFactor(recFps, flow.src.fps) : 1) : 0
     q(root, '#slowhint').textContent = (
@@ -83,7 +97,7 @@ export async function newAnalysis(): Promise<Screen> {
   root.querySelectorAll<HTMLElement>('[data-step]').forEach(b => b.addEventListener('click', () => { load.value = String(stepLoad(load.value, Number(b.dataset.step))) }))
   q(root, '#repeatNote').addEventListener('click', e => { if ((e.target as HTMLElement).id === 'changeCfg') { flow.repeat = false; sync() } })
   root.querySelectorAll<HTMLElement>('.exercise').forEach(b => b.addEventListener('click', () => { flow.exercise = b.dataset.ex as ExerciseKey; applyLastLoad(); sync() }))
-  root.querySelectorAll<HTMLElement>('.seg').forEach(b => b.addEventListener('click', () => { recFps = Number(b.dataset.rec); sync() }))
+  root.querySelectorAll<HTMLElement>('.seg[data-rec]').forEach(b => b.addEventListener('click', () => { recFps = Number(b.dataset.rec); sync() }))
   athlete.addEventListener('change', () => { applyLastLoad(); sync() })
   q(root, '#upload').addEventListener('click', () => file.click())
 
@@ -109,7 +123,7 @@ export async function newAnalysis(): Promise<Screen> {
       flow.refPts = []
       q(root, '#uhdWarn').classList.toggle('hidden', !isUhd(src.nativeW, src.nativeH))
       q(root, '#uptitle').textContent = f.name
-      q(root, '#upsub').textContent = `${fmtTime(src.duration)} · ${src.w}×${src.h} · ~${src.fps} fps · toca para trocar`
+      q(root, '#upsub').textContent = `${fmtTime(src.duration)} · ${src.nativeW}×${src.nativeH} · ~${src.fps} fps · toca para trocar`
     } catch (e) {
       src.dispose()
       q(root, '#uptitle').textContent = 'Escolher vídeo'

@@ -11,7 +11,7 @@ A app mede a velocidade, a força e a potência da barra, e a velocidade no spri
 | Plataforma | App web (Safari ou Chrome), que pode ficar no ecrã principal como uma app (PWA) |
 | Telemóvel de teste | iPhone, com câmara lenta |
 | Forma de medir | Só vídeo |
-| Exercícios | Agachamento, supino, arranque, metida, arremesso e sprint |
+| Exercícios | Agachamento, meio agachamento, supino, arranque, metida, arremesso e sprint |
 | Quem usa | Cada atleta no seu telemóvel e o treinador |
 | Histórico | Sim, por atleta; serve também para validar se as velocidades fazem sentido |
 | Tripé | Opcional: basta o telemóvel estar completamente parado |
@@ -21,6 +21,7 @@ A app mede a velocidade, a força e a potência da barra, e a velocidade no spri
 | Marcador | Sem autocolante obrigatório: detetar o disco inteiro, com a ponta da barra como alternativa (ver "Resultados dos primeiros testes") |
 | Início e fim de cada subida (VM) | Fica o limiar de 0,01 m/s (decidido a 2026-12-17). O cruzamento por zero piora a VM em 4% a 10%. Uma fronteira relativa ao pico (~3%) só se decide com vídeos do ginásio ou um encoder |
 | Seguimento em frame reduzido | Não entra (2026-12-17): mudou o pico em 1% a 8% no vídeo real, ver "Seguimento em frame reduzido" |
+| Meio agachamento (2026-12-18) | Exercício à parte do agachamento (`meioAgach`): fc 6 Hz, subida mínima 10 cm, duração mínima 0,3 s (palpites), velocidade mínima do 1RM 0,33 m/s (Conceição et al. 2016: 1RM com VMP 0,33 ± 0,05 no meio agachamento, 0,29 no completo; aproximado, a afinar por atleta), limite de plausibilidade 55 cm. Mesmas regras de tirar/pousar e passos de saída. Nunca se mistura com o agachamento. Só validado com sintéticos (subidas de 35 cm), nenhum vídeo real |
 | Rebordo do disco (2026-12-18) | As arestas usam também a cor (R−G e B−(R+G)/2), com o canal mais forte por pixel; o disco é o círculo com mais contorno visível (cobertura² × raio) sem um círculo concêntrico maior e forte à volta; no seguimento fica o círculo mais perto da previsão (o disco da frente). Ver "Primeiro vídeo de ginásio" |
 
 ## Utilizadores e plataforma
@@ -42,8 +43,9 @@ A app só mede a posição da barra (ou do atleta) ao longo do tempo. Tudo o res
 
 | Exercício | Vista | fps | Métricas principais |
 | --- | --- | --- | --- |
-| Agachamento | Lado ou frente | 60 | VM, VMP, pico de velocidade, perda de velocidade na série |
-| Supino | Lado | 60 | VM, VMP, pico de velocidade, perda de velocidade na série |
+| Agachamento | Lado ou frente (implementado a 2026-12-18, só sintético) | 60 | VM, VMP, pico de velocidade, perda de velocidade na série |
+| Meio agachamento | Lado ou frente (idem) | 60 | As do agachamento. Exercício separado: perfil carga–velocidade, 1RM estimado, velocidade mínima pessoal, semanas de testes, histórico, filtros e CSV próprios (decidido a 2026-12-18) |
+| Supino | Lado ou frente (idem) | 60 | VM, VMP, pico de velocidade, perda de velocidade na série |
 | Arranque | Lado (frente sem trajetória) | 120 | Pico de velocidade, altura máxima da barra, trajetória |
 | Metida | Lado (frente sem trajetória) | 120 | Pico de velocidade, altura máxima da barra, trajetória |
 | Arremesso | Lado (frente sem trajetória) | 120 | As da metida, mais o pico de velocidade na impulsão do arremesso |
@@ -75,11 +77,11 @@ A força calculada assim é a que o atleta aplica na barra, não a força no ch�
 v(t) = v_max · (1 − e^(−t/τ))
 ```
 
-### Subidas que não são repetições (supino e agachamento; decidido a 2026-12-17)
+### Subidas que não são repetições (supino, agachamento e meio agachamento; decidido a 2026-12-17)
 
-Tirar a barra dos suportes, os passos de saída do agachamento, os ajustes e pousar a barra no fim também são subidas. Regras (`src/analysis/validity.ts`, só para supino e agachamento):
+Tirar a barra dos suportes, os passos de saída do agachamento, os ajustes e pousar a barra no fim também são subidas. Regras (`src/analysis/validity.ts`, só para supino, agachamento e meio agachamento):
 
-1. **Candidatas:** subidas de pelo menos 3 cm (as repetições continuam a exigir o mínimo do exercício: 12 cm agachamento, 8 cm supino). A junção de subidas separadas por menos de 0,2 s continua a usar o mínimo do exercício.
+1. **Candidatas:** subidas de pelo menos 3 cm (as repetições continuam a exigir o mínimo do exercício: 12 cm agachamento, 10 cm meio agachamento, 8 cm supino). A junção de subidas separadas por menos de 0,2 s continua a usar o mínimo do exercício.
 2. **Descida antes:** a descida entre o fim da subida anterior (ou o início) e o início desta tem de ser pelo menos 60% da subida.
 3. **Vertical:** o deslocamento horizontal (máx − mín de x durante a subida) é no máximo 50% do vertical.
 4. **Amplitude:** pelo menos 50% da mediana das subidas que cumprem as regras 2 e 3 (e o mínimo do exercício).
@@ -121,6 +123,16 @@ A regra que não tem exceções é o telemóvel estar completamente parado: num 
 - Calibração pela altura do disco, que de frente continua a ser 45 cm.
 - Perde-se a trajetória para a frente e para trás; ganha-se a inclinação da barra (assimetria esquerda/direita).
 
+**Vista de frente: implementação (2026-12-18; só agachamento, meio agachamento e supino; os olímpicos ficam de lado; só validada com sintéticos, sem vídeo real):**
+
+- Na Nova análise escolhe-se "Vista: De lado / De frente" (por defeito de lado); fica na série (`vista`) e no CSV (colunas `vista` e `inclinacao_max_cm`, no fim).
+- **Modelo do disco:** de frente os discos são retângulos altos e estreitos (`src/tracking/frontDisc.ts`). A altura vertical é o diâmetro (45 cm): escala de cada disco = 0,45 m ÷ altura em px. **Não se ajusta uma elipse** (como se pensou): o detetor é um retângulo (arestas de cima e de baixo, e dos lados, em imagens integrais, com alturas em passos de 8%); um disco visto quase de lado (círculo) não se deteta sozinho e marca-se à mão com um toque.
+- **Calibração:** deteta os dois discos (altos e estreitos, à mesma altura, com alturas até 25% diferentes, separados e parecidos: correlação dos recortes ≥ 0,2, o que rejeita as arestas do corpo, que são a imagem espelhada uma da outra). Mostra dois retângulos verdes, com "Não é o da esquerda" / "Não é o da direita" (tocar no disco certo) e, se não deteta, o utilizador toca nos dois. Aviso se as alturas diferem mais de 10% (o atleta não está de frente): na calibração e como "a verificar" nos Resultados.
+- **Seguimento (no worker):** cada disco por NCC de um modelo retangular em torno da previsão no tempo, e o **vertical pelas arestas de cima e de baixo** (centroide sub-pixel do gradiente): o NCC de um retângulo de 150 px de altura quase não distingue posições verticais vizinhas (erros de vários px) e a parábola do NCC tem enviesamento para posições inteiras (a velocidade de pico saía 10% fora). Cada lado na sua escala; a barra = média dos dois (em mm, x = 0); a escala é a do frame inicial (uma aproximação à câmara de ±2% dá ≤2% de erro). Se um disco se perde (NCC < 0,4), usa-se o outro mais o último desnível medido (estado "recuperada"). Se perde os dois durante 12 frames, a análise pára e usa o que já tem (não há ajuda manual de frente).
+- **Resultados:** sem trajetória nem desvio horizontal; "Inclinação da barra" = altura esquerda − direita ao longo do tempo (cm, **relativa ao início**, positiva = esquerda mais alta) e o máximo por repetição (`Rep.incl`).
+- **Sintéticos** (`tests/synthetic/front.test.ts`, 3 exercícios × 5 variantes: base, inclinação de ±3 cm, aproximação de ±2%, disco da esquerda tapado alguns frames, compressão forte): os mesmos VM e pico que de lado, dentro de 5% (deslocamento a menos de 2 cm), sem pedir ajuda, inclinação medida ±6 mm (30 mm) e <10 mm de ruído quando não há. O disco detetado tem ~2% menos altura que o desenhado (a aresta é onde está o gradiente), por isso o deslocamento sai ~2% acima (51,1 contra 50 cm).
+- **Limites:** nenhum vídeo real de frente (a gravar na terça, de lado e de frente ao mesmo tempo, com fita métrica, para o teste de integração); modelo retangular e sem textura (discos reais têm logótipos e várias anilhas empilhadas); o modelo do disco não se atualiza durante a série; a inclinação não distingue a assimetria da barra de uma câmara torta (usa-se a diferença relativa ao início); tempos medidos só em Node (~22 ms/frame).
+
 **Sprint, método dos cones:**
 
 - Cones ou estacas à beira da pista, a distâncias medidas com fita (por exemplo 0, 5, 10, 20 e 30 m).
@@ -131,7 +143,8 @@ A regra que não tem exceções é o telemóvel estar completamente parado: num 
 
 **Definições do iPhone:**
 
-- Vídeo normal a 60 fps (Definições › Câmara › Gravar vídeo) para supino e agachamento.
+- Vídeo normal a 60 fps (Definições › Câmara › Gravar vídeo) para supino, agachamento e meio agachamento.
+- Meio agachamento: descer até ~90° de joelho, sempre à mesma profundidade (guia `docs/guia/meio-agachamento.md`). A profundidade muda a velocidade, por isso tem de ser igual para comparar ao longo do ciclo.
 - Câmara lenta a 120 fps para olímpicos e sprint; 240 fps só com boa luz. A câmara lenta do iPhone tem início e fim a velocidade normal.
 - Se os vídeos forem abertos em Android: Definições › Câmara › Formatos › Mais compatível.
 - Luz de frente ou de lado, nunca o atleta à frente de uma janela.
@@ -161,6 +174,8 @@ A regra que não tem exceções é o telemóvel estar completamente parado: num 
 | Definições | Diâmetro do disco, fps por defeito, unidades |
 
 ## Histórico e dados
+
+**Apagar (2026-12-18):** apaga-se uma análise ou teste de queda de cada vez, ou várias (Selecionar). Confirmação com o resumo; "Desfazer" 8 s e só então sai do IndexedDB (o apagamento pendente fecha-se ao mudar de ecrã). Nada derivado se guarda (perfil, 1RM estimado, MVT pessoal, evolução calculam-se de `series` + `weeks`), por isso recalcula-se sozinho; a sessão que fica sem séries nem testes de queda apaga-se; a semana que fica vazia só se apaga se o utilizador disser. O atleta nunca se apaga aqui. Limites: um apagamento pendente de cada vez; as semanas vazias que já existiam ficam como estão.
 
 A app guarda as métricas e também a trajetória bruta de cada repetição, para que todas as análises antigas possam ser recalculadas quando o algoritmo melhorar. Os vídeos não são guardados pela app; ficam na galeria do telemóvel.
 
@@ -336,7 +351,7 @@ O uso principal do histórico é **uma semana de testes por mês**: comparar, ao
 - **Repetição máxima:** entre as séries *válidas* (não falhadas e com pelo menos uma repetição contada), a de carga mais alta; nela, a melhor repetição (VMP; pico nos olímpicos). Tentativas falhadas aparecem, mas não contam. Pode guardar-se uma tentativa sem repetições.
 - **1RM estimado da semana** (só agachamento e supino, os que têm velocidade mínima): reta carga–velocidade das séries válidas *abaixo* da carga máxima (a subida de cargas; precisa de 3 cargas diferentes), até à velocidade mínima. Comparar com o 1RM real (a carga máxima) mostra quão fiável é a estimativa.
 - **1RM real contra estimado:** o 1RM real é a carga mais alta conseguida da semana (não há hora por série, por isso "última tentativa conseguida" = a de carga mais alta válida). Diferença = estimado − real, em kg e % do real; a tabela mostra também a variação em pontos percentuais face ao mês anterior. Sem 3 cargas filmadas abaixo do 1RM não há perfil nem diferença.
-- **Velocidade mínima pessoal:** média da velocidade da repetição máxima das semanas *anteriores* com máximo; sem nenhuma, usa a de referência (0,31 agachamento, 0,17 supino). Só as anteriores, para o 1RM do mês não depender da própria repetição que se quer comparar. Fica derivada dos dados guardados (não há valor guardado à parte, nada fica dessincronizado na cópia de segurança). Ao fim de poucas semanas é uma média de poucos valores: a precisão não está validada.
+- **Velocidade mínima pessoal:** média da velocidade da repetição máxima das semanas *anteriores* com máximo; sem nenhuma, usa a de referência (0,31 agachamento, 0,33 meio agachamento, 0,17 supino). Só as anteriores, para o 1RM do mês não depender da própria repetição que se quer comparar. Fica derivada dos dados guardados (não há valor guardado à parte, nada fica dessincronizado na cópia de segurança). Ao fim de poucas semanas é uma média de poucos valores: a precisão não está validada.
 - **Cargas de referência:** as que aparecem (séries válidas) em 2 ou mais semanas; diferença = última − primeira semana com essa carga (m/s e %).
 - **Treinador:** os atletas juntam-se pelo id, nunca pelo nome; nomes iguais com ids diferentes mostram-se com uma referência de 4 letras do id (também nos CSV). Semanas com o mesmo nome em telemóveis diferentes juntam-se (as séries passam a apontar para a semana que já existe). Nada disto foi testado com cópias reais de vários telemóveis, só com bases simuladas.
 
@@ -363,6 +378,14 @@ Decidido a 2026-12-17: a 1.0.0 só sai com documentação e ajuda para quem nunc
 | Telemóvel a mexer | Vibração do chão quando a barra cai | Apoio firme e longe da plataforma; cortar o vídeo antes da largada |
 | Histórico perdido | Dados do Safari apagados | Exportar CSV; servidor na fase 3 |
 
+## Comportamento de app no iPhone (2026-12-18)
+
+Decisões (implementação em CHANGELOG, "Por lançar"): a Velo é para usar instalada no ecrã principal, por isso:
+- Sem barra do Safari não há "voltar": os ecrãs que não são separadores têm uma seta no topo e usam o histórico do browser. O gesto de voltar nunca sai da app e nunca abandona uma análise em curso ou por guardar sem perguntar.
+- O ecrã fica ligado enquanto a análise corre (Wake Lock, melhor esforço: sem suporte, nada muda).
+- Nada na interface seleciona texto nem abre menus ao manter premido, exceto campos de texto; o zoom do duplo toque está desligado (o zoom por pinça fica, por acessibilidade).
+- **Por validar:** tudo isto só foi testado em Chromium com toque emulado; o comportamento real do Safari (zoom, lupa do iOS, Wake Lock, gesto de voltar em modo instalado, safe-area) tem de ser confirmado no iPhone.
+
 ## Decisões em aberto
 
 - [ ] (Adiado com o sprint) No sprint, o tempo começa no primeiro movimento do atleta ou num sinal de partida?
@@ -377,3 +400,18 @@ Decidido a 2026-12-17: a 1.0.0 só sai com documentação e ajuda para quem nunc
 Nos dois vídeos reais o deslocamento da app sai **~4–6% acima** da referência medida à parte: agachamento 64,8 cm contra ~61 cm, supino 51,1 e 49,7 cm contra ~48 cm. Sai sempre a mais, por isso aponta para a escala: o círculo do disco ficaria um pouco por dentro do rebordo de fora. Se for isso, as velocidades e a potência também estão ~5% altas. As referências são estimativas (±5%), por isso **ainda não é um bug confirmado**: fica assumido e não se mexe na escala até haver medição com fita.
 
 **Validação marcada para terça, 2026-12-22:** fita na altura da barra (agachamento de pé e no fundo; supino nos suportes, braços esticados e no peito) e a mesma série gravada. Se confirmar, corrige-se a escala e apertam-se os intervalos dos testes de integração.
+
+### Android (anotado a 2026-12-18, adiado)
+
+Ainda não foi testada num Android. Deve funcionar no Chrome (as mesmas APIs que o Chromium dos testes), mas falta confirmar:
+
+- **Câmara lenta:** depende da marca. Uns guardam o ficheiro esticado a ~30 fps, como o iPhone; outros guardam-no mesmo a 120/240 fps. Com o fator do iPhone, os segundos davam velocidades 4–8× mais baixas. Ideia para depois: decidir pelos fps reais do ficheiro (~120 → fator 1; ~30 com câmara lenta → perguntar o fator).
+- O desempenho em telemóveis médios.
+- Os textos do guia que só servem para iPhone.
+
+Primeiro teste: um colega com Android faz um teste de queda a 60 fps e um agachamento.
+
+### Cópia comprimida dos vídeos reais (2026-12-18)
+
+Os testes de integração do agachamento e do supino correm também numa cópia comprimida (720p, H.264 a ~2 Mb/s, pelo codificador do macOS; `scripts/compress_copy.py`; o ffmpeg do Playwright só escreve VP9 e não lê HEVC). **Supino:** igual ao original (par visto, 0 frames sem confiança, 50,9 e 49,6 cm). **Agachamento:** VMP 0,53 e 64,9 cm (como no original), sem pedir ajuda, mas **17,6% de frames sem confiança** (21 sem medida) contra 4,4% no original, e o par de discos já não se vê no frame 0. O critério de 10% mantém-se e o teste está marcado como "conhecido a falhar" só na cópia comprimida. **Não consegui reproduzir** o caso da revisão (disco de trás na camisola, alvo perdido aos 1,8 s e 3,1 s): a cópia da revisão era CRF 27 e a minha tem outro codificador.
+**Pares nos originais (frame 0):** agachamento, disco da frente r 56 px e "disco de trás" r 28 px (50%) a (+55, +68) px, sobre o que parece o disco do lado de lá da barra, parcialmente tapado, junto à estante da direita; supino, o disco amarelo de trás (r 43, 55%) por baixo do da frente, meio tapado pelo braço. Tentei exigir um miolo (anel concêntrico a 20–60% do raio) no de trás: rejeitava o par real do agachamento e os sintéticos, por isso não ficou; sem o caso falhado reproduzido não há como validar outro critério.
