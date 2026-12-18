@@ -175,7 +175,7 @@ A regra que não tem exceções é o telemóvel estar completamente parado: num 
 
 ## Histórico e dados
 
-**Apagar (2026-12-18):** apaga-se uma análise ou teste de queda de cada vez, ou várias (Selecionar). Confirmação com o resumo; "Desfazer" 6 s e só então sai do IndexedDB (o apagamento pendente fecha-se ao mudar de ecrã). Nada derivado se guarda (perfil, 1RM estimado, MVT pessoal, evolução calculam-se de `series` + `weeks`), por isso recalcula-se sozinho; a sessão que fica sem séries nem testes de queda apaga-se; a semana que fica vazia só se apaga se o utilizador disser. O atleta nunca se apaga aqui. Limites: um apagamento pendente de cada vez; as semanas vazias que já existiam ficam como estão.
+**Apagar (2026-12-18):** apaga-se uma análise ou teste de queda de cada vez, ou várias (Selecionar). Confirmação com o resumo; "Desfazer" 8 s e só então sai do IndexedDB (o apagamento pendente fecha-se ao mudar de ecrã). Nada derivado se guarda (perfil, 1RM estimado, MVT pessoal, evolução calculam-se de `series` + `weeks`), por isso recalcula-se sozinho; a sessão que fica sem séries nem testes de queda apaga-se; a semana que fica vazia só se apaga se o utilizador disser. O atleta nunca se apaga aqui. Limites: um apagamento pendente de cada vez; as semanas vazias que já existiam ficam como estão.
 
 A app guarda as métricas e também a trajetória bruta de cada repetição, para que todas as análises antigas possam ser recalculadas quando o algoritmo melhorar. Os vídeos não são guardados pela app; ficam na galeria do telemóvel.
 

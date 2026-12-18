@@ -55,12 +55,13 @@ test('semanas de testes: guardar, evolução entre meses e tentativa falhada', a
   await expect(weekRows.nth(1)).toContainText('dezembro 2026')
   await expect(weekRows.nth(1)).toContainText('100,0 kg') // a tentativa falhada de 110 kg não é o máximo
   await expect(weekRows.nth(1)).not.toContainText('110')
-  // velocidade mínima pessoal (agachamento: referência 0,31): depois de uma semana com máximo já há valor pessoal
-  await expect(page.locator('.mvt-card')).toContainText('média da repetição máxima de 2 semanas')
+  // velocidade mínima pessoal: a repetição máxima do vídeo de teste (VMP ~0,52 m/s) é rápida demais para ser um 1RM real
+  // (limite 0,45 no agachamento), por isso não entra: continua a de referência (0,31) e o ecrã explica porquê
+  await expect(page.locator('.mvt-card')).toContainText('Ainda sem valor pessoal')
+  await expect(page.locator('.mvt-card')).toContainText('rápida demais para ser um 1RM real')
   await expect(page.locator('.mvt-card')).toContainText('0,31 m/s')
-  // a segunda semana usou a pessoal da primeira, a primeira usou a de referência
   await expect(weekRows.nth(0)).toContainText('de referência')
-  await expect(weekRows.nth(1)).toContainText('pessoal (média de 1 semana anterior)')
+  await expect(weekRows.nth(1)).toContainText('de referência')
   // carga de referência repetida entre meses
   const ref = page.locator('.ref-row:not(.table-head)')
   await expect(ref).toHaveCount(1)

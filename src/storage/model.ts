@@ -33,6 +33,8 @@ export interface Series {
   verificar?: string[]
   /** Semana de testes a que a análise pertence (ausente = análise de treino). */
   semanaId?: string
+  /** Quando a análise foi feita (ISO, com hora). Ausente nas guardadas antes da 0.4.1: aí só há o dia da sessão. */
+  guardadaEm?: string
   /** Tentativa falhada numa semana de testes: aparece, mas nunca conta como carga máxima. */
   falhada?: boolean
 }

@@ -2,6 +2,7 @@ import type { ExerciseKey } from '../analysis/exercises'
 import type { TrackSample } from '../tracking/manager'
 import type { PairHint } from '../tracking/disc'
 import type { Box } from '../tracking/frontDisc'
+import type { Series } from '../storage/model'
 import { TrackingClient } from '../tracking/client'
 import type { VideoSource } from '../video/source'
 import { LIFTS } from '../analysis/exercises'
@@ -46,6 +47,8 @@ export interface Flow {
   refPts: Array<{ x: number; y: number }>
   refDistM: number
   samples: TrackSample[]
+  /** Análise guardada aberta no Histórico ou no Início (Resultados com as subidas incluídas/excluídas e "Atualizar"); null numa análise nova. */
+  saved: Series | null
   /** Subidas que o utilizador incluiu ou excluiu nos Resultados. */
   decisions: Decision[]
   /** fps do ficheiro de vídeo (guardado com o rascunho, que já não tem o vídeo) e instante em que a análise ficou pronta (ISO). */
@@ -65,7 +68,7 @@ const fresh = (): Flow => ({
   athleteId: getPref('velo.athlete') ?? '', athleteName: '', exercise: defaultExercise(), massKg: 60, slow: 1, recFps: 0, repeat: false, view: 'lado', front: null,
   fileName: '', src: null, trimStart: 0, trimEnd: 0, trimMode: 'none', target: null, discR: 0, discFlat: null, pair: null,
   diameterCm: Number(getPref('velo.diameter')) || 45, mPerPx: 0,
-  refPts: [], refDistM: Number(getPref('velo.refdist')) || 1, samples: [], decisions: [], fileFps: 0, analysedAt: '', stats: null,
+  refPts: [], refDistM: Number(getPref('velo.refdist')) || 1, samples: [], saved: null, decisions: [], fileFps: 0, analysedAt: '', stats: null,
 })
 
 export const flow: Flow = fresh()

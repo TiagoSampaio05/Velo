@@ -12,13 +12,14 @@ import { el, esc, q } from '../dom'
 import { fmt } from '../format'
 import { showTestWeekGuide } from '../guide'
 import { resetFlow } from '../state'
+import { fmtWhen, openSaved, sortKey } from '../saved'
 import { flushPending, hasPending, setPending } from '../pending'
 import { confirmDialog } from '../overlay'
 import { commitRemoval, emptiedWeeks, weeksOf, type Removal } from '../../storage/remove'
 
 const ALL = '__all__'
 /** Quanto tempo o "Desfazer" fica à vista; só depois disto se apaga do IndexedDB (se a app fechar antes, a análise fica). */
-export const UNDO_MS = 6000
+export const UNDO_MS = 8000
 
 /** Botão "Apagar" (ou a caixa de seleção) à direita de uma linha; a linha fica à esquerda, com a grelha própria. */
 const rowWrap = (id: string, kind: 's' | 'd', row: string, selecting: boolean, sel: Set<string>) =>
@@ -53,17 +54,19 @@ function testesHtml(res: WeekResult[], mine: Series[], lift: LiftKey, selecting:
     ${res.map((r, i) => `<div class="analysis-row vs-row"><span><b>${esc(r.week.nome)}</b></span><span>${r.max ? `${fmt(r.max.load, 1)} <small>(${fmt(r.max.v)} m/s)</small>` : '—'}</span><span>${r.oneRMEstimado ? fmt(r.oneRMEstimado, 1) : '—'}</span><span>${r.diff ? `${sign(r.diff.kg, 1)} kg (${sign(r.diff.pct, 1)}%)` : '—'}</span><span>${trend[i] === null || trend[i] === undefined ? '—' : `${sign(trend[i]!, 1)} pontos`}</span></div>`).join('')}
     <p class="muted note">Diferença = estimado − real. Perto de 0 quer dizer que o perfil carga–velocidade dos aquecimentos previu bem o 1RM; positivo, que passou o real. Cada semana tem o seu perfil nos detalhes abaixo.</p></div>`
   const refMvt = LIFTS[lift].mvt
-  const pers = personalMvt(res.map(r => r.max))
+  const pers = personalMvt(res.map(r => r.mvtMax))
+  const fast = res.filter(r => r.max && !r.mvtMax)
   const mvtCard = refMvt === undefined ? '' : `<div class="panel form-panel mvt-card"><span class="eyebrow">Velocidade mínima pessoal</span>
     <p><b>${pers ? `${fmt(pers.valor, 2)} m/s` : 'Ainda sem valor pessoal'}</b> <span class="muted">${pers ? `(média da repetição máxima de ${pers.semanas} ${pers.semanas === 1 ? 'semana' : 'semanas'})` : ''}</span></p>
-    <p class="muted">Valor de referência do exercício: ${fmt(refMvt, 2)} m/s. ${pers ? 'O 1RM estimado da próxima semana de testes usa o pessoal.' : 'Até haver uma semana de testes com repetição máxima, o 1RM estimado usa o de referência.'}</p></div>`
+    <p class="muted">Valor de referência do exercício: ${fmt(refMvt, 2)} m/s. ${pers ? 'O 1RM estimado da próxima semana de testes usa o pessoal.' : 'Até haver uma semana de testes com repetição máxima, o 1RM estimado usa o de referência.'}</p>
+    ${fast.map(r => `<p class="muted">A repetição máxima de “${esc(r.week.nome)}” foi rápida demais para ser um 1RM real (${fmt(r.max!.v, 2)} m/s): não entra na velocidade mínima pessoal.</p>`).join('')}</div>`
   const ref = referenceLoads(mine, res)
   const refTable = res.length < 2 ? '' : `<div class="panel table-panel history-group"><div class="table-title"><div><span class="eyebrow">Mesma carga, meses diferentes</span><h3>Cargas de referência</h3></div><span class="chart-unit">${vName} (m/s)</span></div>
     ${ref.length ? `<div class="ref-scroll"><div class="analysis-row ref-row table-head" style="grid-template-columns:90px repeat(${res.length},minmax(70px,1fr)) 120px"><span>Carga</span>${res.map(r => `<span>${esc(monthLabel(r.week.mes))}</span>`).join('')}<span>Diferença</span></div>
       ${ref.map(r => `<div class="analysis-row ref-row" style="grid-template-columns:90px repeat(${res.length},minmax(70px,1fr)) 120px"><b>${fmt(r.load, 1)} kg</b>${r.v.map(v => `<span>${v === null ? '—' : fmt(v)}</span>`).join('')}<span class="${r.diff >= 0 ? 'diff-up' : 'diff-down'}">${sign(r.diff)} (${sign(r.diffPct, 1)}%)</span></div>`).join('')}</div>` : '<p class="muted">Ainda não há nenhuma carga repetida em dois meses. Quando houver, aparece aqui com a diferença.</p>'}</div>`
   const attempts = `<div class="panel table-panel history-group"><div class="table-title"><div><span class="eyebrow">Detalhe</span><h3>Tentativas de cada semana</h3></div></div>
     ${[...res].reverse().map(r => `<details class="week-details"><summary><b>${esc(r.week.nome)}</b> <span class="muted">${r.attempts.length} ${r.attempts.length === 1 ? 'série' : 'séries'}</span></summary>
-      ${r.attempts.map(a => rowWrap(a.seriesId, 's', `<div class="analysis-row"><span>${fmt(a.load, 1)} kg${a.seriesId === r.max?.seriesId ? ' <i class="max-tag">máxima</i>' : ''}</span><b>${a.v === null ? '—' : `${fmt(a.v)} m/s`}</b><span>${a.falhada ? '<em class="check-tag">falhada</em>' : 'válida'}${a.verificar ? ' <em class="check-tag">a verificar</em>' : ''}</span></div>`, selecting, sel)).join('')}
+      ${r.attempts.map(a => rowWrap(a.seriesId, 's', `<div class="analysis-row open-row" data-open="${esc(a.seriesId)}" role="button" tabindex="0" aria-label="Abrir a análise"><span>${fmt(a.load, 1)} kg${a.seriesId === r.max?.seriesId ? ' <i class="max-tag">máxima</i>' : ''}</span><b>${a.v === null ? '—' : `${fmt(a.v)} m/s`}</b><span>${a.falhada ? '<em class="check-tag">falhada</em>' : 'válida'}${a.verificar ? ' <em class="check-tag">a verificar</em>' : ''}</span></div>`, selecting, sel)).join('')}
       ${r.perfil ? `<div class="week-profile"><div class="muted">Perfil dos aquecimentos (${r.warmups.length} cargas, R² ${fmt(r.perfil.r2, 2)}): 1RM real ${r.max ? fmt(r.max.load, 1) : '—'} kg, estimado ${r.oneRMEstimado ? fmt(r.oneRMEstimado, 1) : '—'} kg${r.diff ? ` (${sign(r.diff.kg, 1)} kg, ${sign(r.diff.pct, 1)}%)` : ''}.</div><div class="chart-box" data-profile="${esc(r.week.id)}"></div></div>` : '<p class="muted">Sem perfil: precisa de 3 cargas abaixo do 1RM, todas filmadas.</p>'}
       <button class="btn secondary" data-weekcsv="${esc(r.week.id)}">Copiar CSV da semana</button></details>`).join('')}</div>`
   return `${kpis}${mvtCard}<div class="panel chart-panel"><div class="chart-heading"><div><span class="eyebrow">Evolução</span><h3>Carga máxima e velocidade da repetição máxima</h3></div><span class="chart-unit">kg · m/s</span></div><div class="chart-box" id="wk"></div></div>${table}${vsTable}${refTable}${attempts}`
@@ -79,6 +82,7 @@ export async function history(): Promise<Screen> {
   const nome = athleteLabels(athletes)
   const dia = new Map(sessions.map(s => [s.id, s.data]))
   const dateOf = (s: { sessaoId: string }) => dia.get(s.sessaoId) ?? s.sessaoId
+  const whenOf = (s: Series) => fmtWhen(s.guardadaEm ?? dateOf(s))
 
   if (!series.length && !drops.length) {
     const empty = el(`<section><div class="page-head"><div><p class="eyebrow">Dados no dispositivo</p><h1>Histórico<span class="accent">.</span></h1><p class="muted">A evolução é mais importante do que um resultado isolado.</p></div></div>
@@ -113,7 +117,7 @@ export async function history(): Promise<Screen> {
   fa.value = fAthlete; fl.value = fLift
 
   const filtered = () => series.filter(s => (fAthlete === ALL || s.atletaId === fAthlete) && (fLift === ALL || s.exercicio === fLift))
-    .sort((a, b) => dateOf(b).localeCompare(dateOf(a)))
+    .sort((a, b) => sortKey(b, dateOf(b)).localeCompare(sortKey(a, dateOf(a))))
 
   const renderTreino = () => {
     const rows = filtered()
@@ -136,7 +140,7 @@ export async function history(): Promise<Screen> {
       const [aid, ex] = k.split('|') as [string, LiftKey]
       return `<div class="panel table-panel history-group"><div class="table-title"><div><span class="eyebrow">${esc(nome.get(aid) ?? 'Sem nome')}</span><h3>${LIFTS[ex].nome}</h3></div><span class="chart-unit">${g.length} ${g.length === 1 ? 'análise' : 'análises'}</span></div>
         <div class="analysis-row table-head"><span>Data</span><span>Carga</span><span>${LIFTS[ex].kind === 'oly' ? 'Pico' : 'VMP'}</span><span>Repetições</span></div>
-        ${g.map(s => rowWrap(s.id, 's', `<div class="analysis-row"><span>${esc(dateOf(s))}</span><span>${fmt(s.cargaKg, 1)} kg</span><b>${fmt(bestVelocity(s))} m/s</b><span>${s.reps.length}${s.verificar?.length ? ` <em class="check-tag" title="${esc(s.verificar.join('; '))}">a verificar</em>` : ''}</span></div>`, selecting, sel)).join('')}</div>`
+        ${g.map(s => rowWrap(s.id, 's', `<div class="analysis-row open-row" data-open="${esc(s.id)}" role="button" tabindex="0" aria-label="Abrir a análise"><span>${esc(whenOf(s))}</span><span>${fmt(s.cargaKg, 1)} kg</span><b>${fmt(bestVelocity(s))} m/s</b><span>${s.reps.length}${s.verificar?.length ? ` <em class="check-tag" title="${esc(s.verificar.join('; '))}">a verificar</em>` : ''}</span></div>`, selecting, sel)).join('')}</div>`
     }).join('')
     const dropHtml = showDrops ? `<div class="panel table-panel history-group"><div class="table-title"><div><span class="eyebrow">Validação</span><h3>Testes de queda</h3></div><span class="chart-unit">${drops.length}</span></div>
         <div class="analysis-row table-head"><span>Data</span><span>Câmara lenta</span><span>g</span><span>Erro</span></div>
@@ -196,6 +200,12 @@ export async function history(): Promise<Screen> {
     q(root, '#selCount').textContent = `${sel.size} ${sel.size === 1 ? 'escolhida' : 'escolhidas'}`
     q<HTMLButtonElement>(root, '#selDel').disabled = sel.size === 0
     body.querySelectorAll<HTMLInputElement>('[data-sel]').forEach(c => c.addEventListener('change', () => { if (c.checked) sel.add(c.dataset.sel!); else sel.delete(c.dataset.sel!); render() }))
+    const open = (id: string) => { const s = series.find(x => x.id === id); if (s) openSaved(s, nome.get(s.atletaId) ?? '', dateOf(s)) }
+    body.querySelectorAll<HTMLElement>('[data-open]').forEach(r => {
+      if (selecting) { r.removeAttribute('role'); return }
+      r.addEventListener('click', () => open(r.dataset.open!))
+      r.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(r.dataset.open!) } })
+    })
     body.querySelectorAll<HTMLElement>('[data-del]').forEach(b => b.addEventListener('click', () => void askDelete([b.dataset.del!])))
   }
   const setTab = (t: typeof tab) => {
@@ -229,7 +239,7 @@ export async function history(): Promise<Screen> {
     const sIds = ids.filter(id => series.some(s => s.id === id)), dIds = ids.filter(id => drops.some(d => d.id === id))
     const total = sIds.length + dIds.length
     if (!total) return
-    const line = (s: Series) => `${LIFTS[s.exercicio].nome}, ${fmt(s.cargaKg, 1)} kg, ${esc(dateOf(s))}, melhor ${LIFTS[s.exercicio].kind === 'oly' ? 'pico' : 'VMP'} ${s.reps.length ? `${fmt(bestVelocity(s))} m/s` : '—'}`
+    const line = (s: Series) => `${LIFTS[s.exercicio].nome}, ${fmt(s.cargaKg, 1)} kg, ${esc(whenOf(s))}, melhor ${LIFTS[s.exercicio].kind === 'oly' ? 'pico' : 'VMP'} ${s.reps.length ? `${fmt(bestVelocity(s))} m/s` : '—'}`
     const dline = (d: (typeof drops)[number]) => `Teste de queda, ${esc(d.data.slice(0, 10))}, g ${fmt(d.gMs2)} m/s²`
     const items = [...sIds.map(id => line(series.find(s => s.id === id)!)), ...dIds.map(id => dline(drops.find(d => d.id === id)!))]
     const inWeeks = weeksOf(series, weeks, sIds)

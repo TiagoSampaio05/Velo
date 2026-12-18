@@ -138,3 +138,22 @@ describe('1RM estimado contra o real', () => {
     expect(r!.diff).toBeNull()
   })
 })
+
+describe('velocidade mínima pessoal: repetição máxima rápida demais', () => {
+  const mk = (id: string, kg: number, v: number, semana: string, ex: 'agach' | 'supino' | 'arranque' = 'agach') =>
+    ({ id, atletaId: 'a1', sessaoId: 'd', exercicio: ex, cargaKg: kg, semanaId: semana, reps: [{ mpv: v, pv: v + 0.2, mv: v } as never] }) as never
+  const wk = (id: string, mes: string) => ({ id, nome: id, mes })
+
+  test('0,52 m/s no agachamento não entra; 0,40 entra (limite 0,45); supino limite 0,35', () => {
+    const w = [wk('w1', '2026-11'), wk('w2', '2026-12')]
+    const [a, b] = weekResults([mk('s1', 100, 0.52, 'w1'), mk('s2', 110, 0.4, 'w2')], w, 'a1', 'agach')
+    expect(a!.mvtMax).toBeNull()
+    expect(b!.mvt).toMatchObject({ origem: 'referencia' }) // a semana anterior não conta
+    const [c, d] = weekResults([mk('s1', 100, 0.4, 'w1'), mk('s2', 110, 0.4, 'w2')], w, 'a1', 'agach')
+    expect(c!.mvtMax).not.toBeNull()
+    expect(d!.mvt).toMatchObject({ origem: 'pessoal', semanas: 1 })
+    const [e, f] = weekResults([mk('s1', 60, 0.4, 'w1', 'supino'), mk('s2', 70, 0.3, 'w2', 'supino')], w, 'a1', 'supino')
+    expect(e!.mvtMax).toBeNull() // 0,4 > 0,35 no supino
+    expect(f!.mvt).toMatchObject({ origem: 'referencia' })
+  })
+})

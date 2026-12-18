@@ -16,6 +16,7 @@ import { fmt } from '../format'
 import { showMetric, type MetricKey } from '../metricHelp'
 import { clearDraft, saveDraft } from '../draft'
 import { flow, nextSeries, resetFlow } from '../state'
+import { fmtWhen } from '../saved'
 import { dropResults } from './dropResults'
 
 const msg = (title: string, text: string, back: string) => ({
@@ -52,11 +53,12 @@ export function results(): Screen {
     const a = ascents.find(x => x.s === d.s)
     if (a) { a.contada = d.contada; a.manual = true; a.rotulo = d.rotulo; a.motivo = d.motivo }
   }
-  const when = new Date(flow.analysedAt).toLocaleString('pt-PT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+  const saved = flow.saved
+  const when = fmtWhen(flow.analysedAt)
   const lowConf = flow.samples.filter(s => s.state !== 'good').length
   const backN = flow.samples.filter(s => s.back).length
   /** Id da análise já guardada: guardar outra vez, depois de mudar o que conta, atualiza em vez de duplicar. */
-  let savedId: string | null = null
+  let savedId: string | null = saved?.id ?? null
   const disposers: Array<() => void> = []
 
   const root = el(`<section>
@@ -109,7 +111,7 @@ export function results(): Screen {
       const why = on ? (a.manual ? 'Incluída por ti' : '') : `${esc(label(a))}${a.motivo ? ` · ${esc(a.motivo)}` : ''}`
       return `<div class="asc-row${on ? '' : ' off'}"><b>${num}</b><span>${fmt(r.t[a.s]!, 1)} s · ${fmt(a.disp * 100, 0)} cm</span><span class="asc-why">${why}</span><button class="text-btn" data-asc="${i}" aria-label="${on ? 'Excluir' : 'Incluir'} a subida às ${fmt(r.t[a.s]!, 1)} s">${on ? 'Excluir' : 'Incluir'}</button></div>`
     }
-    q(root, '#titleBox').innerHTML = `<p class="eyebrow">Análise concluída · ${when}</p><h1>${esc(ex.nome)}<span class="accent">.</span></h1><p class="muted">${esc(flow.athleteName)} · ${fmt(flow.massKg, 1)} kg · ${reps.length} ${reps.length === 1 ? 'repetição' : 'repetições'}</p>`
+    q(root, '#titleBox').innerHTML = `<p class="eyebrow">${saved ? 'Análise guardada' : 'Análise concluída'} · ${when}</p><h1>${esc(ex.nome)}<span class="accent">.</span></h1><p class="muted">${esc(flow.athleteName)} · ${fmt(flow.massKg, 1)} kg · ${reps.length} ${reps.length === 1 ? 'repetição' : 'repetições'}</p>`
     q(root, '#body').innerHTML = `
     ${issues.length ? `<div class="error-demo check-banner" role="status"><span class="error-icon">?</span><div><b>A verificar</b><ul>${issues.map(i => `<li>${esc(i)}</li>`).join('')}</ul></div></div>` : ''}
     ${reps.length ? '' : '<div class="error-demo" role="status"><span class="error-icon">!</span><div><b>Nenhuma subida conta.</b><p>Toca numa subida (no gráfico ou na lista) para a incluir.</p></div></div>'}
@@ -162,24 +164,32 @@ export function results(): Screen {
   }
   root.addEventListener('click', e => { act(e.target) })
   root.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && (e.target as HTMLElement).closest('[data-metric], svg [data-asc]') && act(e.target)) e.preventDefault() })
-  q(root, '#again').addEventListener('click', () => { void clearDraft(); resetFlow(); void navigate('new') })
-  q(root, '#nextSet').addEventListener('click', () => { void clearDraft(); nextSeries(); void navigate('new') })
-
   const save = q<HTMLButtonElement>(root, '#save')
+  if (saved) { // análise guardada: voltar ao Histórico; o resto (teste, próxima série) não se aplica
+    q(root, '#again').textContent = 'Voltar'
+    q(root, '#again').addEventListener('click', () => { resetFlow(); void navigate('history') })
+    q(root, '#nextSet').classList.add('hidden'); q(root, '#testBox').classList.add('hidden')
+    save.disabled = true; save.textContent = 'Guardada'
+  } else {
+    q(root, '#again').addEventListener('click', () => { void clearDraft(); resetFlow(); void navigate('new') })
+    q(root, '#nextSet').addEventListener('click', () => { void clearDraft(); nextSeries(); void navigate('new') })
+  }
+
   save.addEventListener('click', async () => {
     const reps = ascents.filter(isCounted)
     const err = q(root, '#saveErr')
     err.classList.add('hidden')
     const test = isTest.checked
-    if (!reps.length && !(test && failedAttempt.checked)) { err.textContent = 'Inclui pelo menos uma repetição para guardar (ou marca "Tentativa falhada" num teste).'; err.classList.remove('hidden'); return }
+    if (!reps.length && !(test && failedAttempt.checked) && !saved?.falhada) { err.textContent = 'Inclui pelo menos uma repetição para guardar (ou marca "Tentativa falhada" num teste).'; err.classList.remove('hidden'); return }
     if (test && (!weekName.value.trim() || !/^\d{4}-\d{2}$/.test(weekMonth.value))) { err.textContent = 'Escolhe o mês e o nome da semana de testes.'; err.classList.remove('hidden'); return }
     save.disabled = true; save.textContent = 'A guardar…'
     try {
       const repo = await db()
-      const day = new Date().toISOString().slice(0, 10)
-      await repo.put('sessions', { id: day, data: day })
+      const day = saved?.sessaoId ?? new Date().toISOString().slice(0, 10)
+      if (!saved) await repo.put('sessions', { id: day, data: day })
       const s: Series = {
-        id: savedId ?? newId(), atletaId: flow.athleteId, sessaoId: day, exercicio: key, cargaKg: flow.massKg,
+        ...(saved ?? {}), // atualizar mantém a semana de testes, a tentativa falhada e o dia
+        id: savedId ?? newId(), atletaId: flow.athleteId, sessaoId: day, guardadaEm: saved?.guardadaEm ?? flow.analysedAt, exercicio: key, cargaKg: flow.massKg,
         vista: flow.view, fpsFicheiro: flow.fileFps, fatorCamaraLenta: flow.slow, metrosPorPixel: flow.mPerPx, versaoAlgoritmo: ALGORITHM_VERSION,
         trajetoria: { t: flow.samples.map(p => p.t), x: flow.samples.map(p => p.x), y: flow.samples.map(p => p.y), confianca: flow.samples.map(p => p.conf), ...(isFront ? { inclinacao: flow.samples.map(p => p.tilt ?? 0) } : {}) },
         reps,
@@ -195,7 +205,7 @@ export function results(): Screen {
       }
       await repo.put('series', s)
       savedId = s.id
-      await clearDraft()
+      if (!saved) await clearDraft()
       void requestPersistence()
       save.textContent = 'Guardado ✓'
     } catch (e) {
@@ -204,7 +214,7 @@ export function results(): Screen {
     }
   })
   paint()
-  void saveDraft() // rede de segurança: se a página recarregar, a análise recupera-se do Início
+  if (!saved) void saveDraft() // rede de segurança: se a página recarregar, a análise recupera-se do Início
   return { el: root, destroy: () => disposers.splice(0).forEach(d => d()) }
 }
 
