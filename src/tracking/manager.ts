@@ -20,6 +20,10 @@ export interface TrackSample {
   /** Só na vista de frente: altura esquerda − direita da barra (mm, relativa ao início) e os centros dos dois discos em px (para desenhar). */
   tilt?: number
   px?: { lx: number; ly: number; rx: number; ry: number }
+  /** Só na vista de frente: altura dos discos em px, medida pelas arestas só em frames nítidos (sem arrasto) e bem seguidos; serve para a escala (`perspective.ts`). */
+  hl?: number; hr?: number
+  /** Só no 1.º frame da vista de frente: o que a correção de perspetiva precisa da calibração (`perspective.ts`). */
+  cal?: { yc: number; y0l: number; y0r: number; sl: number; sr: number; hl0: number; hr0: number }
 }
 
 export interface TrackerOptions {

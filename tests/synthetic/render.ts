@@ -425,6 +425,6 @@ export const FRONT_OLY_VARIANTS: Variant[] = [
   { name: 'olímpico de frente: base (120 fps, fator 4)', ...OLY_FRONT },
   { name: 'olímpico de frente: arrasto, aproximação ±15 cm a 4 m (tamanho dos discos) e inclinação de 2 cm', ...OLY_FRONT, smear: 1, approach: 0.0375, frontTiltCm: 2 },
   { name: 'olímpico de frente: disco da esquerda tapado alguns frames', ...OLY_FRONT, smear: 1, hideLeft: true },
+  // perspetiva a sério: a aproximação de ±15 cm a 4 m muda também a escala das posições, não só o tamanho dos discos
+  { name: 'olímpico de frente: aproximação ±15 cm a 4 m com perspetiva (as posições também mudam de escala)', ...OLY_FRONT, smear: 1, approach: 0.0375, persp: true, frontTiltCm: 2 },
 ]
-/** Com perspetiva a sério: a aproximação de ±15 cm a 4 m estica também as posições (o deslocamento aparente e a velocidade crescem até ~3,75%), o que a escala da calibração não corrige. */
-export const FRONT_OLY_PERSPECTIVE: Variant = { name: 'olímpico de frente: aproximação ±15 cm a 4 m com perspetiva (as posições também mudam de escala)', ...OLY_FRONT, smear: 1, approach: 0.0375, persp: true, frontTiltCm: 2 }

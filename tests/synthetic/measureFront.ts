@@ -5,6 +5,7 @@ import { LIFTS } from '../../src/analysis/exercises'
 import type { LiftKey } from '../../src/analysis/exercises'
 import { detectFrontDiscs, FRONT_VMAX_OLY, frontRange, FrontTracker, type Box } from '../../src/tracking/frontDisc'
 import type { TrackSample } from '../../src/tracking/manager'
+import { perspectiveCorrect } from '../../src/tracking/perspective'
 import type { Clip } from './render'
 
 export interface MeasuredFront {
@@ -38,10 +39,11 @@ export function measureFront(clip: Clip, ex: LiftKey, load = 100): MeasuredFront
     if (r.status === 'help') { helpAt = clip.times[i]!; break }
     if (r.status !== 'miss') track.push(r.sample)
   }
-  const res = analyseLift(track.map(p => ({ t: p.t, x: p.x, y: p.y })), 0.001, clip.slow, ex, load)
+  const corrected = perspectiveCorrect(track)
+  const res = analyseLift(corrected.map(p => ({ t: p.t, x: p.x, y: p.y })), 0.001, clip.slow, ex, load)
   if ('err' in res) throw new Error(res.err)
-  const tiltCm = tiltSeries(track, res.t, clip.slow)
+  const tiltCm = tiltSeries(corrected, res.t, clip.slow)
   const tiltMax = res.reps.map(r => 10 * maxTilt(tiltCm, r)) // mm
   const olyM = oly ? olympicFrontMetrics(res, res.reps, tiltCm) : null
-  return { reps: res.reps, ascents: res.ascents, track, helpAt, detected, tiltMax, trackMs, oly: olyM }
+  return { reps: res.reps, ascents: res.ascents, track: corrected, helpAt, detected, tiltMax, trackMs, oly: olyM }
 }

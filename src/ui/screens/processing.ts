@@ -1,5 +1,6 @@
 import { DROP, LIFTS, type LiftKey } from '../../analysis/exercises'
 import { FRONT_VMAX_OLY } from '../../tracking/frontDisc'
+import { perspectiveCorrect } from '../../tracking/perspective'
 import { DROP_TEMPLATE_RADIUS } from '../../tracking/manager'
 import { navigate, type Screen } from '../app'
 import { el, q } from '../dom'
@@ -66,7 +67,7 @@ export function processing(): Screen {
     stats.totalMs = performance.now() - runStart
     stats.videoS = stats.frames * dt
     flow.stats = { ...stats }
-    flow.samples = samples
+    flow.samples = front ? perspectiveCorrect(samples) : samples // de frente: escala que varia com a aproximação à câmara
     flow.decisions = []; flow.analysedAt = '' // análise nova: as decisões e a hora da anterior já não valem
     q(root, '#stTrack').textContent = '✓ Trajetória detetada'; q(root, '#stTrack').className = 'done'
     q(root, '#stCalc').textContent = '● A calcular métricas'; q(root, '#stCalc').className = 'current'

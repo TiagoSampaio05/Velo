@@ -205,7 +205,7 @@ const makeSide = (f: GrayFrame, b: Box, diameterM: number): Side | null => {
 }
 
 /** Procura o modelo perto de (px, py): vertical ±Sy em passos de 2 e depois ±1, horizontal ±Sx; refina com parábola no vertical. */
-function search(f: GrayFrame, s: Side, px: number, py: number, Sy: number, Sx: number, blur = 0): { x: number; y: number; ncc: number } | null {
+function search(f: GrayFrame, s: Side, px: number, py: number, Sy: number, Sx: number, blur = 0): { x: number; y: number; ncc: number; hm?: number } | null {
   const cx = Math.round(px - s.tw / 2), cy = Math.round(py - s.th / 2)
   let best = -2, bx = cx, by = cy
   for (let dy = -Sy; dy <= Sy; dy += 2) for (let dx = -Sx; dx <= Sx; dx++) {
@@ -219,7 +219,9 @@ function search(f: GrayFrame, s: Side, px: number, py: number, Sy: number, Sx: n
   const den = a - 2 * best + c
   const off = a > -1 && c > -1 && den < 0 ? Math.max(-0.5, Math.min(0.5, (0.5 * (a - c)) / den)) : 0
   const yc = by + s.th / 2 + off
-  return { x: bx + s.tw / 2, y: edgeCentre(f, bx + s.tw / 2, yc, s, blur) ?? yc, ncc: best }
+  const ec = edgeCentre(f, bx + s.tw / 2, yc, s, blur)
+  // altura medida pelas arestas só sem arrasto: com arrasto a altura do frame inclui o esticão do obturador e nunca serve
+  return { x: bx + s.tw / 2, y: ec ? ec.c : yc, ncc: best, ...(ec && blur === 0 ? { hm: ec.h } : {}) }
 }
 
 /**
@@ -234,7 +236,7 @@ function search(f: GrayFrame, s: Side, px: number, py: number, Sy: number, Sx: n
  * a janela de cada aresta e a tolerância da altura crescem com `blur`, e a altura do disco NESTE frame nunca serve para a escala (a
  * escala vem só da calibração, com o disco parado: `s.s`).
  */
-function edgeCentre(f: GrayFrame, cx: number, cy: number, s: Side, blur = 0): number | null {
+export function edgeCentre(f: GrayFrame, cx: number, cy: number, s: { tw: number; h: number }, blur = 0): { c: number; h: number } | null {
   const hw = Math.max(2, Math.floor((s.tw - 2 * M) * 0.3))
   const x0 = Math.round(cx) - hw, x1 = Math.round(cx) + hw
   const half = s.h / 2, R = 8
@@ -259,7 +261,7 @@ function edgeCentre(f: GrayFrame, cx: number, cy: number, s: Side, blur = 0): nu
   }
   const top = edge(cy + bd - half), bot = edge(cy + bd + half)
   if (top === null || bot === null || Math.abs(bot - top - s.h) > 0.08 * s.h + 1.2 * blur) return null
-  return (top + bot) / 2
+  return { c: (top + bot) / 2, h: bot - top }
 }
 
 export interface FrontOptions {
@@ -286,10 +288,10 @@ export class FrontTracker {
   private L: Side
   private R: Side
   private o: FrontOptions
-  private constructor(L: Side, R: Side, o: FrontOptions, t: number) {
+  private constructor(L: Side, R: Side, o: FrontOptions, t: number, cal: NonNullable<TrackSample['cal']>) {
     this.L = L; this.R = R; this.o = o
     L.t = R.t = t
-    this.samples.push({ t, x: 0, y: 0, conf: 1, state: 'good', tilt: 0, px: { lx: L.x, ly: L.y, rx: R.x, ry: R.y } })
+    this.samples.push({ t, x: 0, y: 0, conf: 1, state: 'good', tilt: 0, px: { lx: L.x, ly: L.y, rx: R.x, ry: R.y }, cal })
   }
 
   static start(f: GrayFrame, l: Box, r: Box, t: number, diameterM: number, opts: Partial<FrontOptions> = {}): FrontTracker | null {
@@ -299,7 +301,10 @@ export class FrontTracker {
     // disco, e uma escala diferente em cada lado dava inclinação que não existe (1,10 m × 4% = 4 cm). Até 6% usa-se a média nos dois;
     // a partir daí a diferença é real (o atleta não está de frente para a câmara) e cada disco mantém a sua escala.
     if (Math.abs(l.h - r.h) <= 0.06 * ((l.h + r.h) / 2)) a.s = b.s = diameterM / ((l.h + r.h) / 2)
-    return new FrontTracker(a, b, { ...DEFAULTS, ...opts }, t)
+    // alturas de referência medidas como nos frames seguintes (pelas arestas), não pela caixa da deteção: o que conta é a razão
+    const hm = (s: Side) => edgeCentre(f, s.x, s.y, s, 0)?.h ?? s.h
+    const cal = { yc: f.h / 2, y0l: a.y, y0r: b.y, sl: a.s, sr: b.s, hl0: hm(a), hr0: hm(b) }
+    return new FrontTracker(a, b, { ...DEFAULTS, ...opts }, t, cal)
   }
 
   get last(): TrackSample { return this.samples[this.samples.length - 1]! }
@@ -309,7 +314,7 @@ export class FrontTracker {
   private zOf = (s: Side) => (s.y0 - s.y) * s.s * 1000
 
 
-  private one(f: GrayFrame, s: Side, predY: number, dtFile: number): { x: number; y: number; ncc: number; state: 'good' | 'doubtful' } | null {
+  private one(f: GrayFrame, s: Side, predY: number, dtFile: number): { x: number; y: number; ncc: number; hm?: number; state: 'good' | 'doubtful' } | null {
     const Sy = searchReach(s.h, s.s, dtFile, this.o.slow, this.o.vMax), Sx = Math.max(4, Math.round(0.25 * s.tw))
     const py = predY
     const step = Math.abs(s.vy) * dtFile
@@ -347,7 +352,8 @@ export class FrontTracker {
     const via = !(a && b)
     const state = via ? 'recovered' : a!.state === 'good' && b!.state === 'good' ? 'good' : 'doubtful'
     const conf = via ? Math.min(0.5, (a ?? b)!.ncc) : Math.min(a!.ncc, b!.ncc)
-    const sample: TrackSample = { t, x: 0, y: -(zl + zr) / 2, conf, state, tilt: zl - zr, px: { lx: L.x, ly: L.y, rx: R.x, ry: R.y }, ...(via ? { back: true as const } : {}) }
+    const hl = a && a.state === 'good' ? a.hm : undefined, hr = b && b.state === 'good' ? b.hm : undefined
+    const sample: TrackSample = { t, x: 0, y: -(zl + zr) / 2, conf, state, tilt: zl - zr, px: { lx: L.x, ly: L.y, rx: R.x, ry: R.y }, ...(hl ? { hl } : {}), ...(hr ? { hr } : {}), ...(via ? { back: true as const } : {}) }
     this.samples.push(sample)
     return { status: state === 'good' ? 'ok' : state, sample }
   }
