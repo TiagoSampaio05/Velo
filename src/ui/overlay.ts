@@ -33,7 +33,8 @@ export function openModal(content: HTMLElement, label: string, onClose?: () => v
   back.addEventListener('pointerdown', e => { if (e.target === back) close() })
   document.addEventListener('keydown', onKey, true)
   document.body.append(back)
-  ;(box.querySelector<HTMLElement>('[data-autofocus]') ?? box.querySelector<HTMLElement>(FOCUSABLE) ?? box).focus()
+  ;(box.querySelector<HTMLElement>('[data-autofocus]') ?? box.querySelector<HTMLElement>(FOCUSABLE) ?? box).focus({ preventScroll: true }) // sem scroll: a janela abre no topo
+  box.scrollTop = 0
   return close
 }
 

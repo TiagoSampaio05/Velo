@@ -10,6 +10,13 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e 
 - **Velocidade mínima pessoal impossível** (ponto 19): uma repetição máxima com VMP acima de 0,45 m/s (agachamento, meio agachamento) ou 0,35 m/s (supino) não entra na velocidade mínima pessoal; o Histórico explica-o. Os limites são palpites.
 - "Desfazer" ao apagar passa de 6 para 8 s.
 
+### Alterado
+- **Revisão da interface a 390 px** (`docs/design/REVISAO-UI.md`; estado no fim desse ficheiro): números na fonte principal com algarismos tabulares (sem a DM Mono, que tinha o zero cortado e o espaçamento largo); barra do topo fixa por baixo da barra de estado do iPhone (`env(safe-area-inset-top)`); padding dos cartões do Histórico; as linhas do Início e do Histórico mostram data, carga, VMP e repetições; tabela de métricas com "Rep." fixa, sombra e dica de scroll; corte da série dentro do cartão; rótulos dos gráficos sem sobreposição (rótulos curtos: "tirar"); Definições com os guias em lista e campos alinhados; Resultados com as opções do teste antes do botão Guardar, mês em PT (select) e "Guardado ✓" a secundário; guias sem o "Saltar" fora do ecrã e a abrir no topo; Nova análise com −5 kg, resolução do ficheiro e a vista na "Próxima série".
+- **Sair dos Resultados sem guardar pergunta** "Guardar esta análise?" (Guardar / Sair sem guardar; Esc ou fora = ficar).
+- O separador **Sprint** deixa de aparecer na navegação até haver sprint.
+- O Histórico mantém os detalhes das semanas abertos depois de apagar.
+- Testes e2e a 390×720 (claro e escuro) sem scroll horizontal nos ecrãs principais (`tests/e2e/mobile.spec.ts`); `VELO_E2E_PORT` muda a porta do servidor de teste.
+
 ### Adicionado
 - **Abrir uma análise guardada** (pontos 18 e 20): tocar numa linha do Início ou do Histórico (Treino e tentativas das semanas) abre os Resultados dessa análise, recalculados das amostras guardadas, com Incluir/Excluir e "Atualizar análise guardada" (mantém a semana de testes). As linhas mostram data PT com hora ("18 dez, 16:20"), carga, repetições e melhor VMP; o Início ordena do mais recente. As análises passam a guardar a hora (`guardadaEm`); as antigas mostram só o dia e ordenam por ele.
 - Testes de integração do agachamento e do supino também numa cópia comprimida (720p, H.264 a ~2 Mb/s). No agachamento a cópia dá 17,6% de frames sem confiança contra 4,4% no original (VMP e deslocamento iguais): esse critério está marcado como conhecido a falhar na cópia (ver `docs/PLANO.md`).

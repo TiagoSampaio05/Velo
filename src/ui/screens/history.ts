@@ -32,7 +32,7 @@ const monthLabel = (mes: string) => { const [y, m] = mes.split('-').map(Number) 
 const sign = (x: number, d = 2) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${fmt(Math.abs(x), d)}`
 
 /** Vista principal do Histórico: evolução entre semanas de testes de um atleta e um exercício. */
-function testesHtml(res: WeekResult[], mine: Series[], lift: LiftKey, selecting: boolean, sel: Set<string>): string {
+function testesHtml(res: WeekResult[], mine: Series[], lift: LiftKey, selecting: boolean, sel: Set<string>, openWeeks: Set<string>): string {
   const oly = LIFTS[lift].kind === 'oly'
   const vName = oly ? 'Pico' : 'VMP'
   const last = res[res.length - 1]!
@@ -44,14 +44,14 @@ function testesHtml(res: WeekResult[], mine: Series[], lift: LiftKey, selecting:
     <div class="metric-card"><span>Carga máxima</span><b>${last.max ? fmt(last.max.load, 1) : '—'} <small>kg</small></b><em>${esc(last.week.nome)}${dLoad !== null ? ` · ${sign(dLoad, 1)} kg face à anterior` : ''}</em></div>
     <div class="metric-card"><span>${vName} da repetição máxima</span><b>${last.max ? fmt(last.max.v) : '—'} <small>m/s</small></b><em>${dV !== null ? `${sign(dV)} m/s face à anterior` : 'Sem semana anterior para comparar'}</em></div>
     <div class="metric-card"><span>1RM estimado</span><b>${last.oneRMEstimado ? fmt(last.oneRMEstimado, 1) : '—'} <small>${last.oneRMEstimado ? 'kg' : ''}</small></b><em>${oly ? 'Só no agachamento e no supino' : last.oneRMEstimado ? `Vel. mínima ${mvtText(last)}` : 'Precisa de 3 cargas abaixo da máxima'}</em></div></div>`
-  const weekRow = (r: WeekResult) => `<div class="analysis-row week-row"><span><b>${esc(r.week.nome)}</b></span><span>${r.max ? `${fmt(r.max.load, 1)} kg` : '—'}</span><b>${r.max ? `${fmt(r.max.v)} m/s` : '—'}</b><span>${r.oneRMEstimado ? `${fmt(r.oneRMEstimado, 1)} kg` : '—'}</span><span class="mvt-used">${esc(mvtText(r))}</span></div>`
+  const weekRow = (r: WeekResult) => `<div class="analysis-row week-row"><span><b>${esc(r.week.nome)}</b></span><span><small class="cell-l">Carga máxima</small>${r.max ? `${fmt(r.max.load, 1)} kg` : '—'}</span><span><small class="cell-l">${vName}</small><b>${r.max ? `${fmt(r.max.v)} m/s` : '—'}</b></span><span><small class="cell-l">1RM estimado</small>${r.oneRMEstimado ? `${fmt(r.oneRMEstimado, 1)} kg` : '—'}</span><span class="mvt-used"><small class="cell-l">Velocidade mínima usada</small>${esc(mvtText(r))}</span></div>`
   const table = `<div class="panel table-panel history-group"><div class="table-title"><div><span class="eyebrow">Semana a semana</span><h3>Repetição máxima e 1RM estimado</h3></div><span class="chart-unit">${res.length} ${res.length === 1 ? 'semana' : 'semanas'}</span></div>
     <div class="analysis-row week-row table-head"><span>Semana</span><span>Carga máxima</span><span>${vName}</span><span>1RM estimado</span><span>Velocidade mínima usada</span></div>${res.map(weekRow).join('')}
     <p class="muted note">1RM estimado: reta carga–velocidade das séries abaixo da carga máxima, até à velocidade mínima. Usa a velocidade mínima pessoal (a da repetição máxima das semanas anteriores) quando existe, senão a de referência do exercício.</p></div>`
   const trend = diffTrend(res)
   const vsTable = LIFTS[lift].mvt === undefined ? '' : `<div class="panel table-panel history-group"><div class="table-title"><div><span class="eyebrow">Fiabilidade da estimativa</span><h3>1RM real e estimado</h3></div><span class="chart-unit">kg</span></div>
     <div class="analysis-row vs-row table-head"><span>Semana</span><span>1RM real</span><span>Estimado</span><span>Diferença</span><span>Face ao mês anterior</span></div>
-    ${res.map((r, i) => `<div class="analysis-row vs-row"><span><b>${esc(r.week.nome)}</b></span><span>${r.max ? `${fmt(r.max.load, 1)} <small>(${fmt(r.max.v)} m/s)</small>` : '—'}</span><span>${r.oneRMEstimado ? fmt(r.oneRMEstimado, 1) : '—'}</span><span>${r.diff ? `${sign(r.diff.kg, 1)} kg (${sign(r.diff.pct, 1)}%)` : '—'}</span><span>${trend[i] === null || trend[i] === undefined ? '—' : `${sign(trend[i]!, 1)} pontos`}</span></div>`).join('')}
+    ${res.map((r, i) => `<div class="analysis-row vs-row"><span><b>${esc(r.week.nome)}</b></span><span><small class="cell-l">1RM real</small>${r.max ? `${fmt(r.max.load, 1)} <small>(${fmt(r.max.v)} m/s)</small>` : '—'}</span><span><small class="cell-l">Estimado</small>${r.oneRMEstimado ? fmt(r.oneRMEstimado, 1) : '—'}</span><span><small class="cell-l">Diferença</small>${r.diff ? `${sign(r.diff.kg, 1)} kg (${sign(r.diff.pct, 1)}%)` : '—'}</span><span><small class="cell-l">Face ao mês anterior</small>${trend[i] === null || trend[i] === undefined ? '—' : `${sign(trend[i]!, 1)} pontos`}</span></div>`).join('')}
     <p class="muted note">Diferença = estimado − real. Perto de 0 quer dizer que o perfil carga–velocidade dos aquecimentos previu bem o 1RM; positivo, que passou o real. Cada semana tem o seu perfil nos detalhes abaixo.</p></div>`
   const refMvt = LIFTS[lift].mvt
   const pers = personalMvt(res.map(r => r.mvtMax))
@@ -65,7 +65,7 @@ function testesHtml(res: WeekResult[], mine: Series[], lift: LiftKey, selecting:
     ${ref.length ? `<div class="ref-scroll"><div class="analysis-row ref-row table-head" style="grid-template-columns:90px repeat(${res.length},minmax(70px,1fr)) 120px"><span>Carga</span>${res.map(r => `<span>${esc(monthLabel(r.week.mes))}</span>`).join('')}<span>Diferença</span></div>
       ${ref.map(r => `<div class="analysis-row ref-row" style="grid-template-columns:90px repeat(${res.length},minmax(70px,1fr)) 120px"><b>${fmt(r.load, 1)} kg</b>${r.v.map(v => `<span>${v === null ? '—' : fmt(v)}</span>`).join('')}<span class="${r.diff >= 0 ? 'diff-up' : 'diff-down'}">${sign(r.diff)} (${sign(r.diffPct, 1)}%)</span></div>`).join('')}</div>` : '<p class="muted">Ainda não há nenhuma carga repetida em dois meses. Quando houver, aparece aqui com a diferença.</p>'}</div>`
   const attempts = `<div class="panel table-panel history-group"><div class="table-title"><div><span class="eyebrow">Detalhe</span><h3>Tentativas de cada semana</h3></div></div>
-    ${[...res].reverse().map(r => `<details class="week-details"><summary><b>${esc(r.week.nome)}</b> <span class="muted">${r.attempts.length} ${r.attempts.length === 1 ? 'série' : 'séries'}</span></summary>
+    ${[...res].reverse().map(r => `<details class="week-details" data-week="${esc(r.week.id)}"${openWeeks.has(r.week.id) ? ' open' : ''}><summary><b>${esc(r.week.nome)}</b> <span class="muted">${r.attempts.length} ${r.attempts.length === 1 ? 'série' : 'séries'}</span></summary>
       ${r.attempts.map(a => rowWrap(a.seriesId, 's', `<div class="analysis-row open-row" data-open="${esc(a.seriesId)}" role="button" tabindex="0" aria-label="Abrir a análise"><span>${fmt(a.load, 1)} kg${a.seriesId === r.max?.seriesId ? ' <i class="max-tag">máxima</i>' : ''}</span><b>${a.v === null ? '—' : `${fmt(a.v)} m/s`}</b><span>${a.falhada ? '<em class="check-tag">falhada</em>' : 'válida'}${a.verificar ? ' <em class="check-tag">a verificar</em>' : ''}</span></div>`, selecting, sel)).join('')}
       ${r.perfil ? `<div class="week-profile"><div class="muted">Perfil dos aquecimentos (${r.warmups.length} cargas, R² ${fmt(r.perfil.r2, 2)}): 1RM real ${r.max ? fmt(r.max.load, 1) : '—'} kg, estimado ${r.oneRMEstimado ? fmt(r.oneRMEstimado, 1) : '—'} kg${r.diff ? ` (${sign(r.diff.kg, 1)} kg, ${sign(r.diff.pct, 1)}%)` : ''}.</div><div class="chart-box" data-profile="${esc(r.week.id)}"></div></div>` : '<p class="muted">Sem perfil: precisa de 3 cargas abaixo do 1RM, todas filmadas.</p>'}
       <button class="btn secondary" data-weekcsv="${esc(r.week.id)}">Copiar CSV da semana</button></details>`).join('')}</div>`
@@ -78,6 +78,7 @@ export async function history(): Promise<Screen> {
   await flushPending()
   const [series, athletes, sessions, drops, weeks] = await Promise.all([repo.all('series'), repo.all('athletes'), repo.all('sessions'), repo.all('drops'), repo.all('weeks')])
   let selecting = false
+  const openWeeks = new Set<string>() // detalhes de semana abertos: ficam abertos depois de apagar
   const sel = new Set<string>()
   const nome = athleteLabels(athletes)
   const dia = new Map(sessions.map(s => [s.id, s.data]))
@@ -105,11 +106,11 @@ export async function history(): Promise<Screen> {
   if (latestTest) { fAthlete = latestTest.atletaId; fLift = latestTest.exercicio }
 
   const root = el(`<section>
-    <div class="page-head"><div><p class="eyebrow">Dados no dispositivo</p><h1>Histórico<span class="accent">.</span></h1><p class="muted">A evolução é mais importante do que um resultado isolado.</p></div><div class="head-actions"><button class="btn secondary" id="selBtn">Selecionar</button> <button class="btn secondary" id="csv">Copiar CSV</button></div></div>
+    <div class="page-head"><div><p class="eyebrow">Dados no dispositivo</p><h1>Histórico<span class="accent">.</span></h1><p class="muted">A evolução é mais importante do que um resultado isolado.</p></div><div class="head-actions"><button class="text-btn" id="selBtn">Selecionar</button> <button class="btn secondary" id="csv">Copiar CSV</button></div></div>
     <p class="field-error hidden" id="csvErr" role="alert"></p>
     <div class="panel sel-bar hidden" id="selBar"><span id="selCount"></span><button class="btn danger" id="selDel" disabled>Apagar</button></div>
-    <div class="filters panel"><div class="filter-field"><label for="fa">Atleta</label><select id="fa"><option value="${ALL}">Todos os atletas</option>${athleteIds.map(id => `<option value="${esc(id)}">${esc(nome.get(id) ?? 'Sem nome')}</option>`).join('')}</select></div>
-      <div class="filter-field"><label for="fl">Exercício</label><select id="fl"><option value="${ALL}">Todos</option>${lifts.map(k => `<option value="${k}">${LIFTS[k].nome}</option>`).join('')}</select></div></div>
+    <div class="filters panel"><div class="filter-field"><label for="fa">Atleta</label><div class="select-wrap"><select id="fa"><option value="${ALL}">Todos os atletas</option>${athleteIds.map(id => `<option value="${esc(id)}">${esc(nome.get(id) ?? 'Sem nome')}</option>`).join('')}</select><span>⌄</span></div></div>
+      <div class="filter-field"><label for="fl">Exercício</label><div class="select-wrap"><select id="fl"><option value="${ALL}">Todos</option>${lifts.map(k => `<option value="${k}">${LIFTS[k].nome}</option>`).join('')}</select><span>⌄</span></div></div></div>
     <div class="segmented tabs" role="tablist"><button class="seg" role="tab" id="tabT">Semanas de testes</button><button class="seg" role="tab" id="tabN">Treino</button></div>
     <div id="body"></div>
   </section>`)
@@ -176,7 +177,8 @@ export async function history(): Promise<Screen> {
       body.querySelector('#howWeek')?.addEventListener('click', showTestWeekGuide)
       return
     }
-    body.innerHTML = testesHtml(res, mine, lift, selecting, sel)
+    body.innerHTML = testesHtml(res, mine, lift, selecting, sel, openWeeks)
+    body.querySelectorAll<HTMLDetailsElement>('details[data-week]').forEach(d => d.addEventListener('toggle', () => { if (d.open) openWeeks.add(d.dataset.week!); else openWeeks.delete(d.dataset.week!) }))
     const box = body.querySelector<HTMLElement>('#wk')
     if (box) responsive(box, 230, (w, h) => weeksChart(res.map(r => ({ label: monthLabel(r.week.mes), load: r.max?.load ?? null, v: r.max?.v ?? null })), w, h))
     body.querySelectorAll<HTMLElement>('[data-profile]').forEach(b => {

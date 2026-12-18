@@ -24,7 +24,7 @@ test('meio agachamento: análise, semana de testes e Histórico separado', async
   await expect(page.locator('.check-banner')).toHaveCount(0) // 35 cm está dentro do normal
 
   await page.check('#isTest')
-  await page.fill('#weekMonth', '2026-12')
+  await page.selectOption('#weekMonth', '2026-12')
   await page.click('#save')
   await expect(page.locator('#save')).toHaveText('Guardado ✓')
 

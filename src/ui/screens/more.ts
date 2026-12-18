@@ -23,8 +23,13 @@ export async function more(): Promise<Screen> {
   const root = el(`<section>
     <div class="page-head"><div><p class="eyebrow">Preferências</p><h1>Definições<span class="accent">.</span></h1><p class="muted">Atletas, medição, ajuda e dados guardados neste dispositivo.</p></div></div>
     <div class="panel form-panel"><div class="chart-heading"><div><span class="eyebrow">Guia</span><h3>Como filmar</h3></div></div>
-      <p class="muted">Quatro ecrãs curtos: telemóvel parado e de lado, disco inteiro no quadro, 60 fps e câmara lenta, e um vídeo por série.</p>
-      <button class="btn primary" id="guide">Ver o guia</button> <button class="btn secondary" id="weekGuide">Como fazer uma semana de testes</button> <button class="btn secondary" id="frontGuideBtn">Filmar de frente</button> <button class="btn secondary" id="halfGuideBtn">Meio agachamento: que profundidade</button></div>
+      <p class="muted">Telemóvel parado, de lado ou de frente, disco inteiro no quadro, 60 fps e um vídeo por série.</p>
+      <div class="guide-list">
+        <button class="list-row" id="guide"><span>Ver o guia</span><span aria-hidden="true">›</span></button>
+        <button class="list-row" id="frontGuideBtn"><span>Filmar de frente</span><span aria-hidden="true">›</span></button>
+        <button class="list-row" id="halfGuideBtn"><span>Meio agachamento: que profundidade</span><span aria-hidden="true">›</span></button>
+        <button class="list-row" id="weekGuide"><span>Como fazer uma semana de testes</span><span aria-hidden="true">›</span></button>
+      </div></div>
     <div class="panel form-panel"><div class="chart-heading"><div><span class="eyebrow">Equipa</span><h3>Atletas</h3></div></div>
       <div id="athletes"></div>
       <div class="inline-add"><input id="newName" class="text-input" type="text" placeholder="Nome do novo atleta" autocomplete="off" maxlength="60" aria-label="Nome do novo atleta"><button class="btn secondary" id="addAthlete">Acrescentar</button></div>
@@ -34,7 +39,7 @@ export async function more(): Promise<Screen> {
       <div class="field"><label for="defDiam">Diâmetro do disco</label><div class="input-unit"><input id="defDiam" type="number" inputmode="decimal" min="10" max="80" step="0.5"><span>cm</span></div><small class="hint">45 cm nos discos olímpicos. Mede e altera se usares discos mais pequenos.</small></div>
       <p class="field-error hidden" id="defErr" role="alert"></p></div>
     <div class="panel form-panel"><div class="chart-heading"><div><span class="eyebrow">Dados</span><h3>Cópia de segurança</h3></div></div>
-      <p class="muted">Os dados só existem neste dispositivo: se o Safari os apagar ou perderes o telemóvel, perdem-se. Guarda uma cópia de vez em quando (ficheiro JSON com atletas, análises e testes de queda; os vídeos não entram). Para restaurar noutro telemóvel, escolhe o ficheiro aqui.</p>
+      <div class="muted">Os dados só existem neste telemóvel: guarda uma cópia de vez em quando. <details class="more-info"><summary>Saber mais</summary>Se o Safari os apagar ou perderes o telemóvel, perdem-se. A cópia é um ficheiro JSON com atletas, análises e testes de queda (os vídeos não entram). Para restaurar noutro telemóvel, escolhe o ficheiro aqui.</details></div>
       <div class="side-actions"><button class="btn primary" id="export">Guardar cópia</button><button class="btn secondary" id="import">Restaurar cópia…</button></div>
       <input id="importFile" type="file" accept="application/json,.json" class="hidden">
       <p class="muted small-copy" id="persist"></p>

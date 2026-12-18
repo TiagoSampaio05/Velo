@@ -26,7 +26,10 @@ export function responsive(box: HTMLElement, h: number, draw: (w: number, h: num
   return () => ro.disconnect()
 }
 
-const AX = 'fill="var(--muted)" font-family="DM Mono,ui-monospace,monospace" font-size="12"'
+/** Rótulo curto de uma subida não contada, para caber no gráfico. */
+const shortLabel = (r?: string) => esc(r === 'tirar da barra' ? 'tirar' : r ?? 'excluída')
+
+const AX = 'fill="var(--muted)" font-family="DM Sans,system-ui,sans-serif" font-size="12"'
 
 /**
  * Velocidade vertical ao longo do tempo; subidas contadas sombreadas a verde com o pico assinalado, as não contadas a cinzento
@@ -58,7 +61,9 @@ export function velocityChart(r: LiftResult, asc: Rep[], w: number, h: number): 
     const on = isCounted(p)
     const x0 = X(r.t[p.s]!), x1 = X(r.t[p.e]!), mid = (x0 + x1) / 2
     s += `<circle cx="${X(r.t[p.pk]!)}" cy="${Y(r.v[p.pk]!)}" r="5" fill="${on ? 'var(--accent-strong)' : 'var(--muted)'}" stroke="var(--panel)" stroke-width="2"/>`
-    s += `<text x="${mid}" y="${T + 13}" text-anchor="middle" ${AX} font-size="11">${on ? ++n : esc(p.rotulo ?? 'excluída')}</text>`
+    // o rótulo fica dentro do gráfico (nunca por cima do eixo) e os das não contadas descem um nível para não tocar nos números
+    const txt = on ? String(++n) : shortLabel(p.rotulo)
+    s += `<text x="${Math.min(w - R - 14, Math.max(L + 14, mid))}" y="${T + (on ? 13 : 26)}" text-anchor="middle" ${AX} font-size="11">${txt}</text>`
     // zona tocável, com pelo menos 32 px de largura (um dedo)
     const hw = Math.max(32, x1 - x0)
     s += `<rect data-asc="${i}" role="button" tabindex="0" aria-label="${on ? 'Excluir' : 'Incluir'} a subida ${i + 1}" x="${mid - hw / 2}" y="${T}" width="${hw}" height="${ph}" fill="transparent" style="cursor:pointer"/>`
@@ -97,7 +102,7 @@ export function pathChart(r: LiftResult, asc: Rep[], best: number, w: number, h:
     if (isCounted(asc[i]!)) { if (i !== best) s += line(p, 2, 0.35); return }
     const end = p[p.length - 1]!
     s += `<path d="${p.map((q, k) => `${k ? 'L' : 'M'}${X(q[0]).toFixed(1)} ${Y(q[1]).toFixed(1)}`).join('')}" fill="none" stroke="var(--muted)" stroke-width="2.5" stroke-dasharray="5 4" stroke-linecap="round"/>`
-    s += `<text x="${X(end[0]) + 6}" y="${Y(end[1]) + 4}" ${AX} font-size="11">${esc(asc[i]!.rotulo ?? 'excluída')}</text>`
+    s += `<text x="${X(end[0]) + 6}" y="${Y(end[1]) + 4}" ${AX} font-size="11">${shortLabel(asc[i]!.rotulo)}</text>`
   })
   const b = best >= 0 ? paths[best]! : null
   if (b) {
@@ -187,7 +192,7 @@ export interface WeekPoint { label: string; load: number | null; v: number | nul
  * máxima (m/s, eixo da direita), uma coluna por semana.
  */
 export function weeksChart(points: WeekPoint[], w: number, h: number): string {
-  const L = 46, R = 46, T = 14, B = 30
+  const L = 46, R = 46, T = 30, B = 30
   const pw = w - L - R, ph = h - T - B
   const n = points.length
   const loadTop = Math.max(1, ...points.map(p => p.load ?? 0)), lStep = niceStep(loadTop, 4), lTop = Math.ceil(loadTop / lStep) * lStep
@@ -199,15 +204,15 @@ export function weeksChart(points: WeekPoint[], w: number, h: number): string {
   for (let l = 0; l <= lTop + 1e-9; l += lStep)
     s += `<line x1="${L}" x2="${w - R}" y1="${YL(l)}" y2="${YL(l)}" stroke="var(--line)"/><text x="${L - 6}" y="${YL(l) + 4}" text-anchor="end" ${AX}>${fmt(l, 0)}</text>`
   for (let v = 0; v <= vTop + 1e-9; v += vStep) s += `<text x="${w - R + 6}" y="${YV(v) + 4}" ${AX}>${fmt(v, tickDecimals(vStep))}</text>`
-  s += `<text x="${L - 6}" y="9" text-anchor="end" ${AX}>kg</text><text x="${w - R + 6}" y="9" ${AX}>m/s</text>`
+  s += `<text x="${L - 6}" y="10" text-anchor="end" ${AX}>kg</text><text x="${w - R + 6}" y="10" ${AX}>m/s</text>`
   points.forEach((p, i) => {
     s += `<text x="${cx(i)}" y="${h - 8}" text-anchor="middle" ${AX}>${esc(p.label)}</text>`
-    if (p.load !== null) s += `<rect x="${cx(i) - bw / 2}" y="${YL(p.load)}" width="${bw}" height="${T + ph - YL(p.load)}" fill="var(--accent)" opacity=".28"><title>${fmt(p.load, 1)} kg</title></rect><text x="${cx(i)}" y="${Math.min(T + ph - 4, YL(p.load) + 15)}" text-anchor="middle" ${AX} font-size="11">${fmt(p.load, 1)}</text>`
+    if (p.load !== null) s += `<rect x="${cx(i) - bw / 2}" y="${YL(p.load)}" width="${bw}" height="${T + ph - YL(p.load)}" fill="var(--accent)" opacity=".28"><title>${fmt(p.load, 1)} kg</title></rect><text x="${cx(i)}" y="${T + ph - 6}" text-anchor="middle" ${AX} font-size="11">${fmt(p.load, 1)}</text>`
   })
   const pts = points.map((p, i) => (p.v === null ? null : [cx(i), YV(p.v)] as const))
   let d = ''
   pts.forEach(p => { if (p) d += `${d ? 'L' : 'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}` })
   if (d) s += `<path d="${d}" fill="none" stroke="var(--chart-line)" stroke-width="2.5" stroke-linejoin="round"/>`
-  points.forEach((p, i) => { if (p.v !== null) s += `<circle cx="${cx(i)}" cy="${YV(p.v)}" r="6" fill="var(--accent-strong)" stroke="var(--panel)" stroke-width="2"><title>${fmt(p.v)} m/s</title></circle><text x="${cx(i)}" y="${YV(p.v) - 10}" text-anchor="middle" ${AX} font-size="11">${fmt(p.v)}</text>` })
+  points.forEach((p, i) => { if (p.v !== null) s += `<circle cx="${cx(i)}" cy="${YV(p.v)}" r="6" fill="var(--accent-strong)" stroke="var(--panel)" stroke-width="2"><title>${fmt(p.v)} m/s</title></circle><text x="${cx(i)}" y="${Math.max(T - 2, YV(p.v) - 10)}" text-anchor="middle" ${AX} font-size="11">${fmt(p.v)}</text>` })
   return s + '</svg>'
 }

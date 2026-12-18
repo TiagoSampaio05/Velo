@@ -7,7 +7,7 @@ async function analyseAndSave(page: Page, load: string, week?: string) {
   await expect(page.locator('#ok')).toBeEnabled({ timeout: 90_000 })
   await page.click('#ok')
   await expect(page.locator('.metric-grid')).toBeVisible({ timeout: 200_000 })
-  if (week) { await page.check('#isTest'); await page.fill('#weekMonth', week) }
+  if (week) { await page.check('#isTest'); await page.selectOption('#weekMonth', week) }
   await page.click('#save')
   await expect(page.locator('#save')).toHaveText('Guardado ✓')
 }

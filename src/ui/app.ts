@@ -3,7 +3,7 @@ import { el, q } from './dom'
 import { getPref, setPref } from './prefs'
 
 export type ScreenName = 'home' | 'new' | 'calibration' | 'processing' | 'results' | 'sprint' | 'history' | 'settings'
-export interface Screen { el: HTMLElement; destroy?: () => void }
+export interface Screen { el: HTMLElement; destroy?: () => void; /** Pergunta antes de sair do ecrã (false = ficar). */ beforeLeave?: () => Promise<boolean> }
 
 const TITLES: Record<ScreenName, string> = {
   home: 'Início', new: 'Nova análise', calibration: 'Nova análise · Calibração', processing: 'Nova análise · A analisar',
@@ -28,6 +28,7 @@ function applyTheme(dark: boolean) {
 
 /** Mostra um ecrã, destruindo o anterior (para cancelar trabalho em curso). */
 export async function navigate(name: ScreenName): Promise<void> {
+  if (current?.beforeLeave && !(await current.beforeLeave())) return
   current?.destroy?.()
   current = null
   const build = builders[name]

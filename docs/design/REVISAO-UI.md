@@ -76,3 +76,13 @@ Feita com a app em `npm run preview`, numa moldura de 390×720 (iPhone sem a bar
     - Os botões de carga são −2,5 / +2,5 / +5: falta −5.
 32. **Definições:** agora há 4 botões de guia empilhados, com larguras diferentes e sem espaço entre eles. Pôr uma lista de linhas com seta.
 33. **Sprint:** o ecrã diz "Este ecrã ainda não está feito. O fluxo Nova análise → … já funciona", que é texto para programadores. Esconder o separador até haver sprint (decisão do Tiago: sprint adiado).
+
+---
+
+## Estado (2026-12-18, depois da primeira passagem)
+
+**Bugs de funcionamento:** 16 feito (plausibilidade do par de frente; testado com os dois vídeos reais de lado e sintéticos); 17 só em parte (pares desenhados e explicados em `docs/PLANO.md`; teste com cópia comprimida criado, mas **o caso da camisola não se reproduziu** e a exigência de miolo no disco de trás rejeitava o par real, por isso não entrou); 18, 19 e 20 feitos.
+
+**Formatação, feito (verificado só em Chrome 390×720, claro e escuro):** 2, 4, 5, 6 (parte), 7, 8, 9, 10, 11 (rótulo curto; "um por linha" no rodapé), 12, 13, 14, 15, 21, 22, 23 (texto encurtado; botões de frente com a mesma largura), 24 (leitor centrado; o limite de 55svh já existia), 27, 28 (exceto "linhas separadoras até ao fim"), 29, 30, 31 (exceto o cartão de dica, que só se esconde no telemóvel), 32, 33 (separador escondido).
+
+**Por fazer ou por confirmar:** 1 (a barra fica fixa com a safe-area, mas o Chrome sem entalhe não mostra o inset: **confirmar no iPhone**); 3 feito (separador escondido, ecrã mantém-se no código); 6 (espaço a mais no fundo do cartão Medição: não confirmado); 25 (cabeçalho do teste de queda recuado: não investigado); 26 (logo "V." a rodar sobre a borda do vídeo e hierarquia do aviso: só mudei os tamanhos e o scroll até ao vídeo; o logo não); 23 (explicação do tracejado azul num "?": só encurtei o texto); 24 com vídeo na vertical (não verificado); 28 (linhas separadoras das tentativas); pontos do tema escuro não revistos um a um.

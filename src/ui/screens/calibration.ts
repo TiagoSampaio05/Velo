@@ -115,8 +115,8 @@ export function calibration(): Screen {
     else if (phase === 'edge') { setPanel('Toca no rebordo do disco', 'Agora toca num ponto do rebordo do disco, para eu saber o tamanho.', false); info('Alvo manual', 'Falta o rebordo', false) }
     else if (phase === 'rim') { setPanel('Toca no rebordo certo', 'Toca num ponto da borda de fora do disco inteiro (não no miolo escuro nem no anel de dentro).', false); info('Disco', 'Falta o rebordo', false) }
     else {
-      const two = flow.pair ? ' Vi os dois discos da barra: o da frente é o círculo verde (o maior, o que tapa o outro) e o de trás está a tracejado azul. Se escolhi o errado, toca em “Trocar pelo disco de trás”.' : ''
-      setPanel('Confirma o disco', `O círculo verde tem de ser o disco inteiro, até à borda de fora. Se não for, toca em “Não é este”; para mexer só o centro, toca nele.${two}`, mpp > 0)
+      const two = flow.pair ? ' Vi também o disco de trás (a tracejado azul); se o verde for esse, toca em “Trocar pelo disco de trás”.' : ''
+      setPanel('Confirma o disco', `O círculo verde tem de ser o disco inteiro. Se não for, toca em “Não é este”.${two}`, mpp > 0)
       info('Disco olímpico', mpp ? `${fmt(flow.discR * 2, 0)} px · 1 px = ${fmt(mpp * 1000, 2)} mm` : '—', mpp > 0)
     }
     q(root, '#notDisc').classList.toggle('hidden', phase !== 'ready')

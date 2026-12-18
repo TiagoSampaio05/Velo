@@ -23,7 +23,7 @@ test('semanas de testes: guardar, evolução entre meses e tentativa falhada', a
   // proposta automática pelo mês de hoje, editável
   await page.check('#isTest')
   await expect(page.locator('#weekName')).toHaveValue(/^Testes · \p{L}+ \d{4}$/u)
-  await page.fill('#weekMonth', '2026-11')
+  await page.selectOption('#weekMonth', '2026-11')
   await expect(page.locator('#weekName')).toHaveValue('Testes · novembro 2026')
   await page.click('#save')
   await expect(page.locator('#save')).toHaveText('Guardado ✓')
@@ -32,7 +32,7 @@ test('semanas de testes: guardar, evolução entre meses e tentativa falhada', a
   await page.fill('#load', '100')
   await analyse(page)
   await page.check('#isTest')
-  await page.fill('#weekMonth', '2026-12')
+  await page.selectOption('#weekMonth', '2026-12')
   await page.click('#save')
   await expect(page.locator('#save')).toHaveText('Guardado ✓')
 
@@ -40,7 +40,7 @@ test('semanas de testes: guardar, evolução entre meses e tentativa falhada', a
   await page.fill('#load', '110')
   await analyse(page)
   await page.check('#isTest')
-  await page.fill('#weekMonth', '2026-12')
+  await page.selectOption('#weekMonth', '2026-12')
   await page.check('#failedAttempt')
   await page.click('#save')
   await expect(page.locator('#save')).toHaveText('Guardado ✓')

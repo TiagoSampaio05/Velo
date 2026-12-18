@@ -38,7 +38,7 @@ export async function newAnalysis(): Promise<Screen> {
         <div class="field" id="fView"><label id="viewLabel">Vista</label><div class="segmented" role="radiogroup" aria-labelledby="viewLabel"><button class="seg" role="radio" data-view="lado">De lado</button><button class="seg" role="radio" data-view="frente">De frente</button></div>
           <small class="hint hidden" id="viewHint">Os dois discos têm de se ver inteiros durante toda a série. Só mede o movimento vertical. <button type="button" class="text-btn" id="frontGuide">Filmar de frente</button></small></div>
         <div class="field" id="fLoad"><label for="load">Carga utilizada</label><div class="input-unit"><input id="load" type="number" inputmode="decimal" min="0" step="0.5"><span>kg</span></div>
-          <div class="load-steps" role="group" aria-label="Ajustar a carga">${[-2.5, 2.5, 5].map(d => `<button type="button" class="btn secondary" data-step="${d}">${d > 0 ? '+' : '−'}${String(Math.abs(d)).replace('.', ',')} kg</button>`).join('')}</div><small class="hint">Inclui o peso total da barra e dos discos.</small></div>
+          <div class="load-steps" role="group" aria-label="Ajustar a carga">${[-5, -2.5, 2.5, 5].map(d => `<button type="button" class="btn secondary" data-step="${d}">${d > 0 ? '+' : '−'}${String(Math.abs(d)).replace('.', ',')} kg</button>`).join('')}</div><small class="hint">Inclui o peso total da barra e dos discos.</small></div>
         <div class="field" id="fSlow"><label id="slowLabel">Gravado em câmara lenta?</label><div class="segmented" role="radiogroup" aria-labelledby="slowLabel"><button class="seg" role="radio" data-rec="0">Não</button><button class="seg" role="radio" data-rec="120">120 fps</button><button class="seg" role="radio" data-rec="240">240 fps</button></div>
           <small class="hint" id="slowhint"></small></div>
         <div class="field"><label>Vídeo da série</label>
@@ -49,7 +49,7 @@ export async function newAnalysis(): Promise<Screen> {
         <p class="field-error hidden" id="formError" role="alert"></p>
         <div class="form-bottom"><span class="privacy"><span>▣</span> Processamento 100% local</span><button class="btn primary" id="next" disabled>Continuar <span>→</span></button></div>
       </div>
-      <aside class="side-tip"><div class="tip-icon" aria-hidden="true">✳</div><h3>Uma boa medição começa aqui.</h3><p>Coloca o telemóvel estável, perpendicular ao plano de movimento e com a barra visível durante toda a repetição.</p><div class="tip-divider"></div><span class="eyebrow">Dica Velo</span><b>60 fps</b><small>Recomendado para supino e agachamento. Usa câmara lenta nos olímpicos e no sprint.</small></aside>
+      <aside class="side-tip"><div class="tip-icon" aria-hidden="true">✳</div><h3>Uma boa medição começa aqui.</h3><p>Telemóvel estável e a barra visível durante toda a repetição: de lado, ou de frente com os dois discos inteiros.</p><div class="tip-divider"></div><span class="eyebrow">Dica Velo</span><b>60 fps</b><small>Recomendado para supino e agachamento. Usa câmara lenta nos olímpicos.</small></aside>
     </div>
   </section>`)
 
@@ -69,7 +69,7 @@ export async function newAnalysis(): Promise<Screen> {
     q(root, '#fEx').classList.toggle('hidden', rep)
     q(root, '#fSlow').classList.toggle('hidden', rep)
     q(root, '#repeatNote').classList.toggle('hidden', !rep)
-    if (rep) q(root, '#repeatNote').innerHTML = `<b>Próxima série:</b> ${esc(flow.athleteName)} · ${esc(LIFTS[flow.exercise as LiftKey].nome)} · disco de ${flow.diameterCm} cm · ${recFps ? `câmara lenta ${recFps} fps` : 'sem câmara lenta'}. <button type="button" class="text-btn" id="changeCfg">Mudar</button>`
+    if (rep) q(root, '#repeatNote').innerHTML = `<b>Próxima série:</b> ${esc(flow.athleteName)} · ${esc(LIFTS[flow.exercise as LiftKey].nome)} · ${flow.view === 'frente' ? 'de frente' : 'de lado'} · disco de ${flow.diameterCm} cm · ${recFps ? `câmara lenta ${recFps} fps` : 'sem câmara lenta'}. <button type="button" class="text-btn" id="changeCfg">Mudar</button>`
     // vista: só no agachamento, meio agachamento e supino (os olímpicos ficam de lado)
     const canFront = flow.exercise === 'agach' || flow.exercise === 'meioAgach' || flow.exercise === 'supino'
     if (!canFront) flow.view = 'lado'
@@ -123,7 +123,7 @@ export async function newAnalysis(): Promise<Screen> {
       flow.refPts = []
       q(root, '#uhdWarn').classList.toggle('hidden', !isUhd(src.nativeW, src.nativeH))
       q(root, '#uptitle').textContent = f.name
-      q(root, '#upsub').textContent = `${fmtTime(src.duration)} · ${src.w}×${src.h} · ~${src.fps} fps · toca para trocar`
+      q(root, '#upsub').textContent = `${fmtTime(src.duration)} · ${src.nativeW}×${src.nativeH} · ~${src.fps} fps · toca para trocar`
     } catch (e) {
       src.dispose()
       q(root, '#uptitle').textContent = 'Escolher vídeo'

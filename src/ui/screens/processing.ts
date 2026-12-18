@@ -77,6 +77,7 @@ export function processing(): Screen {
     tag.textContent = 'Alvo perdido'; tag.classList.remove('success')
     q(root, '#lostTitle').textContent = `Perdi o alvo aos ${fmtSec(t - t0)}`
     q(root, '#lost').classList.remove('hidden')
+    fc.el.scrollIntoView({ block: 'center', behavior: 'smooth' }) // o vídeo onde é preciso tocar fica à vista
     q(root, '#spin').style.animationPlayState = 'paused'
     return new Promise(res => {
       waiting = p => res(p)

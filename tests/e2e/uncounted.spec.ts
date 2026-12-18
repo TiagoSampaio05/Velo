@@ -21,7 +21,7 @@ test('subidas não contadas: cinzentas, com rótulo, e tocar inclui ou exclui', 
   await expect(off).toHaveCount(2)
   await expect(page.locator('.asc-list')).toContainText('tirar da barra')
   await expect(page.locator('.asc-list')).toContainText('pousar')
-  await expect(page.locator('#vel svg')).toContainText('tirar da barra')
+  await expect(page.locator('#vel svg')).toContainText('tirar') // rótulo curto no gráfico; a lista diz "tirar da barra"
 
   // incluir "tirar da barra" pelo gráfico: passa a haver 3 repetições
   await page.locator('#vel rect[data-asc="0"]').click()

@@ -7,6 +7,10 @@ App web (PWA) que mede a velocidade, a força e a potência da barra em levantam
 1. `docs/PLANO.md`: o plano completo. Decisões, métricas, protocolo de filmagem, validação, resultados dos testes, fases, riscos.
 2. `docs/ARQUITETURA.md`: a arquitetura proposta, com diagramas, modelo de dados e o mapa da demo para os módulos novos.
 3. `reference/README.md`: a demo v1 que já funciona e o gerador de vídeos sintéticos.
+4. `docs/design/REVISAO-UI.md`: a lista de problemas de interface encontrados no iPhone e no Chrome a 390 px. Marca cada ponto quando o corrigires (✅ e o commit) e não apagues a lista.
+5. `docs/dados/`: resultados reais de testes sem vídeo (CSV) e `LEIA-ME.md` com o significado de cada coluna e o que fica de fora.
+
+Os prompts do Tiago são tarefas, não regras. Sempre que um prompt trouxer uma **decisão** (uma regra do domínio, um limite, um valor de referência, uma coisa que a app nunca deve fazer), escreve-a aqui ou no `docs/PLANO.md` no mesmo commit, com a data. O que é só a lista de passos da tarefa fica no CHANGELOG.
 
 ## Estado atual
 
