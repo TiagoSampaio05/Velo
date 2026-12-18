@@ -41,8 +41,8 @@ export class TrackingClient {
   findFront(frame: GrayFrame, hMin: number, hMax: number, tap?: { x: number; y: number }): Promise<{ left: Box; right: Box | null } | null> {
     return this.call<'findFront'>({ type: 'findFront', frame, hMin, hMax, tap })
   }
-  startFront(frame: GrayFrame, l: Box, r: Box, t: number, diameterM: number): Promise<TrackSample | null> {
-    return this.call<'startFront'>({ type: 'startFront', frame, l, r, t, diameterM })
+  startFront(frame: GrayFrame, l: Box, r: Box, t: number, diameterM: number, opts?: { slow: number; vMax: number }): Promise<TrackSample | null> {
+    return this.call<'startFront'>({ type: 'startFront', frame, l, r, t, diameterM, ...(opts ? { opts } : {}) })
   }
   /** `discRadius` (px) segue o disco pelo contorno; `templateRadius` segue por modelo (bola, sem disco). */
   start(frame: GrayFrame, x: number, y: number, t: number, opts: { templateRadius?: number; discRadius?: number; pair?: PairHint | null } = {}): Promise<TrackSample | null> {

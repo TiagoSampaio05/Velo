@@ -154,6 +154,18 @@ export function findFrontBox(f: GrayFrame, tap: { x: number; y: number }, hMin: 
 
 // ---------------------------------------------------------------- seguimento
 
+/**
+ * Meia altura da janela de procura (px): o mínimo de sempre (0,3 alturas, 10 px), ou o que a barra anda num intervalo real entre
+ * frames à velocidade máxima esperada `vMax` (com folga de 30% e 4 px), até 0,6 alturas. `dtFile` é o intervalo entre frames no
+ * tempo do ficheiro, `slow` o fator de câmara lenta e `s` os metros por px (a calibração). Sem `vMax` fica o mínimo.
+ */
+export function searchReach(h: number, s: number, dtFile: number, slow: number, vMax: number): number {
+  const base = Math.max(10, Math.round(0.3 * h))
+  if (!(vMax > 0) || !(dtFile > 0)) return base
+  const travel = (vMax * (dtFile / slow)) / s
+  return Math.min(Math.round(0.6 * h), Math.max(base, Math.ceil(1.3 * travel + 4)))
+}
+
 const M = 3 // margem do modelo à volta da caixa, em px
 
 interface Side {
@@ -193,7 +205,7 @@ const makeSide = (f: GrayFrame, b: Box, diameterM: number): Side | null => {
 }
 
 /** Procura o modelo perto de (px, py): vertical ±Sy em passos de 2 e depois ±1, horizontal ±Sx; refina com parábola no vertical. */
-function search(f: GrayFrame, s: Side, px: number, py: number, Sy: number, Sx: number): { x: number; y: number; ncc: number } | null {
+function search(f: GrayFrame, s: Side, px: number, py: number, Sy: number, Sx: number, blur = 0): { x: number; y: number; ncc: number } | null {
   const cx = Math.round(px - s.tw / 2), cy = Math.round(py - s.th / 2)
   let best = -2, bx = cx, by = cy
   for (let dy = -Sy; dy <= Sy; dy += 2) for (let dx = -Sx; dx <= Sx; dx++) {
@@ -207,7 +219,7 @@ function search(f: GrayFrame, s: Side, px: number, py: number, Sy: number, Sx: n
   const den = a - 2 * best + c
   const off = a > -1 && c > -1 && den < 0 ? Math.max(-0.5, Math.min(0.5, (0.5 * (a - c)) / den)) : 0
   const yc = by + s.th / 2 + off
-  return { x: bx + s.tw / 2, y: edgeCentre(f, bx + s.tw / 2, yc, s) ?? yc, ncc: best }
+  return { x: bx + s.tw / 2, y: edgeCentre(f, bx + s.tw / 2, yc, s, blur) ?? yc, ncc: best }
 }
 
 /**
@@ -216,12 +228,17 @@ function search(f: GrayFrame, s: Side, px: number, py: number, Sy: number, Sx: n
  * vertical (|diferença| média nas colunas do meio), procura de ±8 px à volta do NCC da posição que maximiza aresta de cima + aresta
  * de baixo (a meia altura uma da outra) e, em cada aresta, o centroide do gradiente (sem o ruído de fundo), que é sub-pixel e
  * não tem o enviesamento para posições inteiras da parábola do NCC. null se as arestas forem fracas ou a altura não bater.
+ *
+ * `blur` = quanto o disco andou neste frame (px): com a barra rápida o obturador deixa o disco esticado na vertical (arrasto). As
+ * arestas ficam espalhadas por esse tanto, simétricas à volta da posição do frame: o centro do borrão é o centro do disco. Por isso
+ * a janela de cada aresta e a tolerância da altura crescem com `blur`, e a altura do disco NESTE frame nunca serve para a escala (a
+ * escala vem só da calibração, com o disco parado: `s.s`).
  */
-function edgeCentre(f: GrayFrame, cx: number, cy: number, s: Side): number | null {
+function edgeCentre(f: GrayFrame, cx: number, cy: number, s: Side, blur = 0): number | null {
   const hw = Math.max(2, Math.floor((s.tw - 2 * M) * 0.3))
   const x0 = Math.round(cx) - hw, x1 = Math.round(cx) + hw
   const half = s.h / 2, R = 8
-  const lo = Math.floor(cy - half) - R - 6, hi = Math.ceil(cy + half) + R + 6
+  const lo = Math.floor(cy - half) - R - 6 - Math.ceil(blur), hi = Math.ceil(cy + half) + R + 6 + Math.ceil(blur)
   if (x0 < 0 || x1 >= f.w || lo < 2 || hi + 2 >= f.h) return null
   const G = new Float32Array(hi - lo + 1)
   for (let y = lo; y <= hi; y++) {
@@ -232,20 +249,29 @@ function edgeCentre(f: GrayFrame, cx: number, cy: number, s: Side): number | nul
   const g = (y: number) => G[Math.round(y) - lo]!
   let bd = 0, bs = -1
   for (let d = -R; d <= R; d++) { const v = g(cy + d - half) + g(cy + d + half); if (v > bs) { bs = v; bd = d } }
-  if (bs < 12) return null
+  if (bs < 12 / (1 + blur / 6)) return null // o arrasto espalha a aresta: o gradiente é mais fraco
+  const hwin = 4 + Math.ceil(blur / 2)
   const edge = (yE: number): number | null => {
     let sw = 0, sy = 0, mx = 0
-    for (let y = Math.round(yE) - 4; y <= Math.round(yE) + 4; y++) mx = Math.max(mx, g(y))
-    for (let y = Math.round(yE) - 4; y <= Math.round(yE) + 4; y++) { const w = Math.max(0, g(y) - 0.3 * mx); if (Math.abs(y - yE) <= 3.5) { sw += w; sy += w * y } }
+    for (let y = Math.round(yE) - hwin; y <= Math.round(yE) + hwin; y++) mx = Math.max(mx, g(y))
+    for (let y = Math.round(yE) - hwin; y <= Math.round(yE) + hwin; y++) { const w = Math.max(0, g(y) - 0.3 * mx); if (Math.abs(y - yE) <= hwin - 0.5) { sw += w; sy += w * y } }
     return sw > 0 ? sy / sw : null
   }
   const top = edge(cy + bd - half), bot = edge(cy + bd + half)
-  if (top === null || bot === null || Math.abs(bot - top - s.h) > 0.08 * s.h) return null
+  if (top === null || bot === null || Math.abs(bot - top - s.h) > 0.08 * s.h + 1.2 * blur) return null
   return (top + bot) / 2
 }
 
-export interface FrontOptions { acceptNcc: number; doubtNcc: number; jumpMax: number; missesBeforeHelp: number }
-const DEFAULTS: FrontOptions = { acceptNcc: 0.6, doubtNcc: 0.4, jumpMax: 0.35, missesBeforeHelp: 12 }
+export interface FrontOptions {
+  acceptNcc: number; doubtNcc: number; jumpMax: number; missesBeforeHelp: number
+  /** Fator de câmara lenta (tempo real = tempo do ficheiro ÷ slow). Com `vMax`, dá o deslocamento esperado entre frames. */
+  slow: number
+  /** Velocidade máxima esperada da barra (m/s): a janela de procura cresce com ela e com o intervalo real entre frames (0 = o mínimo de sempre). */
+  vMax: number
+}
+const DEFAULTS: FrontOptions = { acceptNcc: 0.6, doubtNcc: 0.4, jumpMax: 0.35, missesBeforeHelp: 12, slow: 1, vMax: 0 }
+/** Velocidade máxima esperada (m/s) da barra de frente nos olímpicos: o puxão passa de 2 m/s e pode chegar perto de 3,5. */
+export const FRONT_VMAX_OLY = 3.5
 
 /**
  * Seguidor dos dois discos de frente: modelo (NCC) de cada disco, em torno da previsão no tempo, com o vertical refinado por
@@ -268,7 +294,12 @@ export class FrontTracker {
 
   static start(f: GrayFrame, l: Box, r: Box, t: number, diameterM: number, opts: Partial<FrontOptions> = {}): FrontTracker | null {
     const a = makeSide(f, l, diameterM), b = makeSide(f, r, diameterM)
-    return a && b ? new FrontTracker(a, b, { ...DEFAULTS, ...opts }, t) : null
+    if (!a || !b) return null
+    // os dois discos têm 45 cm: alturas medidas que diferem pouco (±2 px de ruído da deteção, 4% a 90 px de altura) são o mesmo
+    // disco, e uma escala diferente em cada lado dava inclinação que não existe (1,10 m × 4% = 4 cm). Até 6% usa-se a média nos dois;
+    // a partir daí a diferença é real (o atleta não está de frente para a câmara) e cada disco mantém a sua escala.
+    if (Math.abs(l.h - r.h) <= 0.06 * ((l.h + r.h) / 2)) a.s = b.s = diameterM / ((l.h + r.h) / 2)
+    return new FrontTracker(a, b, { ...DEFAULTS, ...opts }, t)
   }
 
   get last(): TrackSample { return this.samples[this.samples.length - 1]! }
@@ -277,10 +308,13 @@ export class FrontTracker {
 
   private zOf = (s: Side) => (s.y0 - s.y) * s.s * 1000
 
-  private one(f: GrayFrame, s: Side, predY: number): { x: number; y: number; ncc: number; state: 'good' | 'doubtful' } | null {
-    const Sy = Math.max(10, Math.round(0.3 * s.h)), Sx = Math.max(4, Math.round(0.25 * s.tw))
+
+  private one(f: GrayFrame, s: Side, predY: number, dtFile: number): { x: number; y: number; ncc: number; state: 'good' | 'doubtful' } | null {
+    const Sy = searchReach(s.h, s.s, dtFile, this.o.slow, this.o.vMax), Sx = Math.max(4, Math.round(0.25 * s.tw))
     const py = predY
-    const m = search(f, s, s.x, py, Sy, Sx)
+    const step = Math.abs(s.vy) * dtFile
+    const blur = step < 2 ? 0 : step // px que o disco andou neste intervalo: é o arrasto do obturador (abaixo de 2 px não se nota)
+    const m = search(f, s, s.x, py, Sy, Sx, blur)
     if (!m) return null
     const dev = Math.abs(m.y - py) / s.h
     if (m.ncc >= this.o.acceptNcc && dev < this.o.jumpMax) return { ...m, state: 'good' }
@@ -295,8 +329,8 @@ export class FrontTracker {
     // previsão no tempo: velocidade vertical dos dois últimos pontos aceites (média dos dois discos), sem saltos grandes
     const dtt = t - L.t
     const pL = L.y + L.vy * dtt, pR = R.y + R.vy * dtt
-    const a = this.one(f, L, Math.abs(L.vy * dtt) < 1.5 * L.h * 0.3 ? pL : L.y)
-    const b = this.one(f, R, Math.abs(R.vy * dtt) < 1.5 * R.h * 0.3 ? pR : R.y)
+    const a = this.one(f, L, Math.abs(L.vy * dtt) < 1.5 * L.h * 0.3 ? pL : L.y, dtt)
+    const b = this.one(f, R, Math.abs(R.vy * dtt) < 1.5 * R.h * 0.3 ? pR : R.y, t - R.t)
     if (!a && !b) {
       this.misses++
       return this.misses >= this.o.missesBeforeHelp ? { status: 'help' } : { status: 'miss' }

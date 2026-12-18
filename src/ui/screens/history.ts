@@ -13,6 +13,7 @@ import { fmt } from '../format'
 import { showTestWeekGuide } from '../guide'
 import { openNoVideoForm } from '../noVideoForm'
 import { resetFlow } from '../state'
+import { mixedViewsNote } from '../../analysis/views'
 import { fmtMonth, fmtWhen, openSaved, sortKey } from '../saved'
 import { flushPending, hasPending, setPending } from '../pending'
 import { confirmDialog } from '../overlay'
@@ -77,7 +78,7 @@ function testesHtml(res: WeekResult[], mine: Series[], lift: LiftKey, selecting:
       ${r.attempts.map(a => rowWrap(a.seriesId, 's', `<div class="analysis-row open-row" data-open="${esc(a.seriesId)}" role="button" tabindex="0" aria-label="${a.semVideo ? 'Corrigir o resultado' : 'Abrir a análise'}"><span>${fmt(a.load, 1)} kg${a.seriesId === r.max?.seriesId ? ' <i class="max-tag">máxima</i>' : ''}</span><b>${a.semVideo ? 'sem vídeo' : a.v === null ? '—' : `${fmt(a.v)} m/s`}</b><span>${a.falhada ? '<em class="check-tag">falhada</em>' : 'válida'}${a.verificar ? ' <em class="check-tag">a verificar</em>' : ''}</span></div>`, selecting, sel)).join('')}
       ${r.perfil ? `<div class="week-profile"><div class="muted">Perfil dos aquecimentos (${r.warmups.length} cargas, R² ${fmt(r.perfil.r2, 2)}): 1RM real ${r.max ? fmt(r.max.load, 1) : '—'} kg, estimado ${r.oneRMEstimado ? fmt(r.oneRMEstimado, 1) : '—'} kg${r.diff ? ` (${sign(r.diff.kg, 1)} kg, ${sign(r.diff.pct, 1)}%)` : ''}.</div><div class="chart-box" data-profile="${esc(r.week.id)}"></div></div>` : '<p class="muted">Sem perfil: precisa de 3 cargas abaixo do 1RM, todas filmadas.</p>'}
       <button class="btn secondary" data-weekcsv="${esc(r.week.id)}">Copiar CSV da semana</button></details>`).join('')}</div>`
-  return `${kpis}${mvtCard}<div class="panel chart-panel"><div class="chart-heading"><div><span class="eyebrow">Evolução</span><h3>Carga máxima e velocidade da repetição máxima</h3></div><span class="chart-unit">kg · m/s</span></div><div class="chart-box" id="wk"></div></div>${table}${vsTable}${refTable}${attempts}`
+  return `${mixedViewsNote(mine, lift)}${kpis}${mvtCard}<div class="panel chart-panel"><div class="chart-heading"><div><span class="eyebrow">Evolução</span><h3>Carga máxima e velocidade da repetição máxima</h3></div><span class="chart-unit">kg · m/s</span></div><div class="chart-box" id="wk"></div></div>${table}${vsTable}${refTable}${attempts}`
 }
 
 /** Histórico: análises guardadas por atleta e exercício, relação carga-velocidade e cópia do CSV. */
@@ -151,6 +152,7 @@ export async function history(): Promise<Screen> {
     const groupHtml = [...groups].map(([k, g]) => {
       const [aid, ex] = k.split('|') as [string, LiftKey]
       return `<div class="panel table-panel history-group"><div class="table-title"><div><span class="eyebrow">${esc(nome.get(aid) ?? 'Sem nome')}</span><h3>${LIFTS[ex].nome}</h3></div><span class="chart-unit">${g.length} ${g.length === 1 ? 'análise' : 'análises'}</span></div>
+        ${mixedViewsNote(g, ex)}
         <div class="analysis-row table-head"><span>Data</span><span>Carga</span><span>${LIFTS[ex].kind === 'oly' ? 'Pico' : 'VMP'}</span><span>Repetições</span></div>
         ${g.map(s => rowWrap(s.id, 's', `<div class="analysis-row open-row" data-open="${esc(s.id)}" role="button" tabindex="0" aria-label="${s.semVideo ? 'Corrigir o resultado' : 'Abrir a análise'}"><span>${esc(whenOf(s))}</span><span>${fmt(s.cargaKg, 1)} kg</span><b>${s.semVideo ? 'sem vídeo' : `${fmt(bestVelocity(s))} m/s`}</b><span>${s.semVideo ? '—' : s.reps.length}${s.verificar?.length ? ` <em class="check-tag" title="${esc(s.verificar.join('; '))}">a verificar</em>` : ''}</span></div>`, selecting, sel)).join('')}</div>`
     }).join('')

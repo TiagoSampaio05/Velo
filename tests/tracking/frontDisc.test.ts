@@ -34,3 +34,15 @@ test('discos pequenos demais ou afastados de mais não são um par', () => {
   expect(detectFrontDiscs(f, Math.round(f.h * 0.5), Math.round(f.h * 0.6))).toBeNull() // só procura discos enormes
   expect(MIN_H_FRAC).toBe(0.08)
 })
+
+test('janela de procura: cresce com a velocidade esperada e com o intervalo real entre frames, e encolhe com a câmara lenta', async () => {
+  const { searchReach } = await import('../../src/tracking/frontDisc')
+  const h = 90, s = 0.005 // disco de 90 px, 0,45 m
+  const base = searchReach(h, s, 1 / 30, 1, 0)
+  expect(base).toBe(27) // sem velocidade esperada: o mínimo de sempre (0,3 alturas)
+  expect(searchReach(h, s, 1 / 30, 4, 3.5)).toBe(27) // 120 fps reais, lido a 30: 3,5 m/s andam ~6 px entre frames, cabe no mínimo
+  const slowFile = searchReach(h, s, 1 / 30, 1, 3.5) // 30 fps reais: 3,5 m/s andam 23 px entre frames
+  expect(slowFile).toBeGreaterThan(base)
+  expect(searchReach(h, s, 2 / 30, 1, 3.5)).toBeGreaterThan(slowFile) // um frame saltado: o dobro do intervalo
+  expect(searchReach(h, s, 1, 1, 3.5)).toBe(54) // nunca mais de 0,6 alturas
+})

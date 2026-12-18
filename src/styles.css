@@ -410,3 +410,5 @@ button:active,.btn:active,.list-row:active,.open-row:active,[role=button]:active
   .history-group .analysis-row{padding-left:18px;padding-right:18px}
   .history-group .row-wrap .analysis-row{padding-left:18px}
 }
+.exp-tag{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:999px;background:color-mix(in srgb,#d98a00 18%,var(--panel));border:1px solid color-mix(in srgb,#d98a00 45%,var(--line));color:#8a5a00;font-style:normal;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;vertical-align:middle}body.dark .exp-tag{color:#ffcf6b}
+.view-warn{margin:0 0 14px}

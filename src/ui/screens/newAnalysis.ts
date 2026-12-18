@@ -10,6 +10,7 @@ import { fmtTime } from '../format'
 import { showFrontGuide, showHalfSquatGuide } from '../guide'
 import { lastLoad, saveLoad, setPref, stepLoad } from '../prefs'
 import { flow } from '../state'
+import { confirmDialog } from '../overlay'
 
 const ICONS: Record<LiftKey, string> = { agach: '▥', meioAgach: '▤', supino: '↗', arranque: '⇡', metida: '⇧', arremesso: '↟' }
 const NEW = '__new__'
@@ -35,8 +36,8 @@ export async function newAnalysis(): Promise<Screen> {
         </div>
           <p class="drop-note hidden" id="halfNote">Meio agachamento: desce até ~90° de joelho, sempre à mesma profundidade. <button type="button" class="text-btn" id="halfGuide">O que conta como meio agachamento</button></p>
           <p class="drop-note hidden" id="dropNote">Larga uma bola de uma altura conhecida, em frente a dois pontos de distância medida com fita (por exemplo 1,00 m), e filma com o telemóvel parado. O resultado diz se a escala e o fator de câmara lenta estão certos: a gravidade tem de dar perto de 9,81 m/s².</p></div>
-        <div class="field" id="fView"><label id="viewLabel">Vista</label><div class="segmented" role="radiogroup" aria-labelledby="viewLabel"><button class="seg" role="radio" data-view="lado">De lado</button><button class="seg" role="radio" data-view="frente">De frente</button></div>
-          <small class="hint hidden" id="viewHint">Os dois discos têm de se ver inteiros durante toda a série. Só mede o movimento vertical. <button type="button" class="text-btn" id="frontGuide">Filmar de frente</button></small></div>
+        <div class="field" id="fView"><label id="viewLabel">Vista</label><div class="segmented" role="radiogroup" aria-labelledby="viewLabel"><button class="seg" role="radio" data-view="lado">De lado</button><button class="seg" role="radio" data-view="frente">De frente<i class="exp-tag hidden" id="expTag">Experimental</i></button></div>
+          <small class="hint hidden" id="viewHint">Os dois discos têm de se ver inteiros durante toda a série. Só mede o movimento vertical. <span id="olyFrontNote" class="hidden"><b>Experimental:</b> de frente não há trajetória da barra; de lado é a vista recomendada nos olímpicos. Tem de ser em câmara lenta (120 ou 240 fps).</span> <button type="button" class="text-btn" id="frontGuide">Filmar de frente</button></small></div>
         <div class="field" id="fLoad"><label for="load">Carga utilizada</label><div class="input-unit"><input id="load" type="number" inputmode="decimal" min="0" step="0.5"><span>kg</span></div>
           <div class="load-steps" role="group" aria-label="Ajustar a carga">${[-5, -2.5, 2.5, 5].map(d => `<button type="button" class="btn secondary" data-step="${d}">${d > 0 ? '+' : '−'}${String(Math.abs(d)).replace('.', ',')} kg</button>`).join('')}</div><small class="hint">Inclui o peso total da barra e dos discos.</small></div>
         <div class="field" id="fSlow"><label id="slowLabel">Gravado em câmara lenta?</label><div class="segmented" role="radiogroup" aria-labelledby="slowLabel"><button class="seg" role="radio" data-rec="0">Não</button><button class="seg" role="radio" data-rec="120">120 fps</button><button class="seg" role="radio" data-rec="240">240 fps</button></div>
@@ -71,8 +72,11 @@ export async function newAnalysis(): Promise<Screen> {
     q(root, '#repeatNote').classList.toggle('hidden', !rep)
     if (rep) q(root, '#repeatNote').innerHTML = `<b>Próxima série:</b> ${esc(flow.athleteName)} · ${esc(LIFTS[flow.exercise as LiftKey].nome)} · ${flow.view === 'frente' ? 'de frente' : 'de lado'} · disco de ${flow.diameterCm} cm · ${recFps ? `câmara lenta ${recFps} fps` : 'sem câmara lenta'}. <button type="button" class="text-btn" id="changeCfg">Mudar</button>`
     // vista: só no agachamento, meio agachamento e supino (os olímpicos ficam de lado)
-    const canFront = flow.exercise === 'agach' || flow.exercise === 'meioAgach' || flow.exercise === 'supino'
+    const olyLift = flow.exercise === 'arranque' || flow.exercise === 'metida' || flow.exercise === 'arremesso'
+    const canFront = flow.exercise === 'agach' || flow.exercise === 'meioAgach' || flow.exercise === 'supino' || olyLift
     if (!canFront) flow.view = 'lado'
+    q(root, '#expTag').classList.toggle('hidden', !olyLift)
+    q(root, '#olyFrontNote').classList.toggle('hidden', !(olyLift && flow.view === 'frente'))
     q(root, '#fView').classList.toggle('hidden', !canFront || rep)
     root.querySelectorAll<HTMLElement>('.seg[data-view]').forEach(b => { const on = b.dataset.view === flow.view; b.classList.toggle('active', on); b.setAttribute('aria-checked', String(on)) })
     q(root, '#viewHint').classList.toggle('hidden', flow.view !== 'frente')
@@ -155,6 +159,11 @@ export async function newAnalysis(): Promise<Screen> {
         flow.athleteName = athletes.find(a => a.id === athlete.value)?.nome ?? ''
       }
       if (!drop) { setPref('velo.athlete', flow.athleteId); flow.massKg = mass; saveLoad(flow.athleteId, flow.exercise, mass) }
+      // olímpicos de frente (experimental): a 60 fps o disco anda ~5 cm entre frames e fica esticado; sem câmara lenta avisa antes de continuar
+      if (!drop && flow.view === 'frente' && LIFTS[flow.exercise as LiftKey].kind === 'oly' && recFps < 120) {
+        const go = await confirmDialog('De frente, sem câmara lenta?', '<p>Nos olímpicos a barra passa de 2 m/s. De frente a 60 fps o disco anda mais de 3 cm entre dois frames e aparece esticado, e a medida fica pouco fiável.</p><p>Filma em câmara lenta (120 ou 240 fps) e escolhe-a em “Gravado em câmara lenta?”, ou usa a vista de lado, que é a recomendada nos olímpicos.</p>', 'Continuar mesmo assim')
+        if (!go) return
+      }
       flow.recFps = recFps
       flow.slow = (flow.src ? slowFactor(recFps, flow.src.fps) : 1)
       await navigate('calibration')

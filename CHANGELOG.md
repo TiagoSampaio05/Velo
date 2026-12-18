@@ -6,6 +6,13 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e 
 ## [Por lançar]
 
 ### Adicionado
+- **Vista de frente nos olímpicos (arranque, metida, arremesso), EXPERIMENTAL** (só validada com vídeos sintéticos, nenhum real; de lado continua a ser a vista recomendada):
+  - Nova análise: "De frente" com a etiqueta "Experimental" e a linha "de frente não há trajetória da barra; de lado é a vista recomendada nos olímpicos". Câmara lenta obrigatória (120 ou 240 fps): a 60 fps mostra um aviso antes de continuar.
+  - Seguimento dos dois discos a alta velocidade: janela de procura proporcional à velocidade esperada (até 3,5 m/s) e aos fps reais; com arrasto usa o centro do borrão e nunca a altura do disco nesse frame para a escala (vem só da calibração); se um disco se perde, segue pelo outro mais o desnível.
+  - Resultados: pico, altura máxima da barra (desde o início do puxão), altura da receção, descida para baixo da barra, tempo até ao pico e inclinação no puxão e na receção. Sem trajetória nem desvio horizontal; o cartão da trajetória diz porquê.
+  - Guia "Filmar de frente" com a secção dos olímpicos (câmara a 4 m, centrada, à altura da anca, discos inteiros do chão até acima da cabeça, 120 fps).
+  - O Histórico avisa se o mesmo exercício tem séries de lado e de frente (nos olímpicos: não se comparam).
+  - Testes sintéticos (`tests/synthetic/frontOly.test.ts`): puxão com pico de 2,2 m/s a 120 fps (fator 4), arrasto, aproximação de ±15 cm a 4 m, receção 20 cm abaixo e inclinação de 2 cm: pico +2,5%, altura máxima +2,3%, descida 20,5 cm, inclinação 2,2 cm. **Com perspetiva a sério o pico sai +7% acima do esperado** (falha conhecida, em `test.fails`; ver `docs/PLANO.md`).
 - **1RM sem vídeo** (semanas de testes que não foram filmadas):
   - **Acrescentar resultado sem vídeo** no Histórico › Semanas de testes (atleta, exercício incl. meio agachamento, semana, mês, carga, falhada), com atalho nos Resultados ao marcar "É um teste". Guarda-se como uma análise marcada `semVideo`, sem trajetória nem repetições.
   - **Conta para:** carga máxima e 1RM real da semana, gráfico de evolução (barra tracejada e losango, legenda "sem vídeo"), CSV (nova coluna `sem_video`), cópia de segurança, importação do treinador e comparação com o mês anterior ("novembro: sem vídeo, só carga"). **Não conta para:** perfil carga–velocidade, 1RM estimado, velocidade da repetição máxima, velocidade mínima pessoal, cargas de referência.
@@ -14,6 +21,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e 
   - Testes: `tests/noVideo.test.ts` (o ficheiro real de `docs/dados` dá 16 resultados e 0 erros) e `tests/e2e/noVideo.spec.ts` (importar, evolução out–dez, acrescentar, corrigir, apagar e desfazer, 390×720). Guia "Como fazer uma semana de testes" atualizado.
 
 ### Corrigido
+- **A inclinação da vista de frente desalinhava da trajetória** quando o vídeo era cortado no início ou filmado em câmara lenta (usava o tempo do ficheiro em vez do tempo da trajetória). Também na vista de frente de agachamento, meio agachamento e supino.
+- Os dois discos de frente passam a usar a mesma escala (a média) quando as alturas medidas diferem menos de 6%: a deteção tem ±2 px de ruído e uma escala diferente em cada disco dava inclinação que não existia.
 - O CSV da semana desalinhava uma coluna nas tentativas sem repetições (a_verificar, versão e vista ficavam uma casa à direita).
 
 ## [0.5.0] - 2026-12-18

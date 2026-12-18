@@ -4,7 +4,8 @@ import { findWeek, monthOf, weekNameFor } from '../../analysis/testWeeks'
 import { RULES } from '../../analysis/validity'
 import { DROP, LIFTS } from '../../analysis/exercises'
 import { ALGORITHM_VERSION } from '../../analysis/version'
-import { maxTilt, resampleTilt } from '../../analysis/tilt'
+import { maxTilt, tiltSeries } from '../../analysis/tilt'
+import { olympicFrontMetrics } from '../../analysis/olympicFront'
 import { requestPersistence } from '../../storage/repo'
 import type { Series } from '../../storage/model'
 import { newId } from '../../storage/id'
@@ -57,7 +58,8 @@ export function results(): Screen {
   const oly = ex.kind === 'oly'
   const isFront = flow.view === 'frente'
   /** Vista de frente: inclinação (cm) na mesma escala de tempo da trajetória, e o máximo de cada subida. */
-  const tiltCm = isFront ? resampleTilt(flow.samples, r.t) : []
+  const tiltCm = isFront ? tiltSeries(flow.samples, r.t, flow.slow) : [] // com o tempo do ficheiro posto na escala da trajetória (corte do início e câmara lenta)
+  const olyFront = isFront && oly // experimental
   const frontDiff = isFront && flow.front ? Math.abs(flow.front.l.h - flow.front.r.h) / ((flow.front.l.h + flow.front.r.h) / 2) : null
   /** Todas as subidas detetadas, por ordem; o utilizador pode incluir ou excluir cada uma (as métricas recalculam). */
   const ascents: Rep[] = r.ascents.map(a => ({ ...a, ...(isFront ? { incl: maxTilt(tiltCm, a) } : {}) }))
@@ -117,6 +119,7 @@ export function results(): Screen {
     const B = best >= 0 ? reps[best]! : null
     const bestAsc = B ? ascents.indexOf(ascents.find(a => a.s === B.s)!) : -1
     const maxPeakPower = reps.length ? Math.max(...reps.map(p => p.pp)) : null
+    const of = olyFront ? olympicFrontMetrics(r, reps, tiltCm) : null
     const issues = plausibilityIssues(key, reps, flow.samples.length ? lowConf / flow.samples.length : 0, flow.discFlat, frontDiff)
     const v = (x: number | null | undefined, d = 2) => (x === null || x === undefined ? '—' : fmt(x, d))
     const row = (p: Rep, i: number) => `<div class="rep-row${i === best ? ' best' : ''}"><b>${String(i + 1)}${i === best ? ' <i>Melhor</i>' : ''}</b><span>${fmt(p.mv)}</span><span>${fmt(p.mpv)}</span><span>${fmt(p.pv)}</span><span>${fmt(p.disp * 100, 1)}</span><span>${fmt(p.fm, 0)}</span><span>${fmt(p.pm, 0)}</span><span>${fmt(p.pp, 0)}</span></div>`
@@ -130,6 +133,7 @@ export function results(): Screen {
     q(root, '#titleBox').innerHTML = `<p class="eyebrow">${saved ? 'Análise guardada' : 'Análise concluída'} · ${when}</p><h1>${esc(ex.nome)}<span class="accent">.</span></h1><p class="muted">${esc(flow.athleteName)} · ${fmt(flow.massKg, 1)} kg · ${reps.length} ${reps.length === 1 ? 'repetição' : 'repetições'}</p>`
     q(root, '#body').innerHTML = `
     ${issues.length ? `<div class="error-demo check-banner" role="status"><span class="error-icon">?</span><div><b>A verificar</b><ul>${issues.map(i => `<li>${esc(i)}</li>`).join('')}</ul></div></div>` : ''}
+    ${olyFront ? '<div class="error-demo check-banner" role="status"><span class="error-icon">?</span><div><b>De frente nos olímpicos: experimental</b><p>Ainda só foi testado com vídeos sintéticos, nenhum real. De lado é a vista recomendada nos olímpicos.</p></div></div>' : ''}
     ${reps.length ? '' : '<div class="error-demo" role="status"><span class="error-icon">!</span><div><b>Nenhuma subida conta.</b><p>Toca numa subida (no gráfico ou na lista) para a incluir.</p></div></div>'}
     <div class="result-hero"><div class="has-help" role="button" tabindex="0" data-metric="${oly ? 'pico' : 'vmp'}"><span class="eyebrow light">${oly ? 'Pico de velocidade' : 'VMP · Velocidade média propulsiva'}</span><div class="big-metric">${v(B && (oly ? B.pv : B.mpv))} <small>m/s</small></div><span class="positive">${B ? `Melhor repetição: ${best + 1}` : 'Sem repetições'}</span></div>
       <div class="result-hero-meta"><div><span>Carga</span><b>${fmt(flow.massKg, 1)} kg</b></div><div><span>Repetições</span><b>${reps.length}</b></div><div><span>Exercício</span><b>${esc(ex.nome)}</b></div></div><div class="hero-orbit"></div></div>
@@ -139,9 +143,17 @@ export function results(): Screen {
       <div class="metric-card has-help" role="button" tabindex="0" data-metric="perda"><span>Perda de velocidade</span><b>${loss === null ? '—' : fmt(loss, 1)} <small>${loss === null ? '' : '%'}</small></b><em>${loss === null ? (oly ? 'Não se aplica aos olímpicos' : 'Precisa de 2 repetições') : 'Da melhor VMP à última repetição'}</em></div>
       <div class="metric-card"><span>Deslocamento</span><b>${v(B && B.disp * 100, 1)} <small>cm</small></b><em>${B ? `Subida da repetição ${best + 1}` : '—'}</em></div>
     </div>
+    ${olyFront ? `<div class="panel table-panel"><div class="table-title"><div><span class="eyebrow">Experimental</span><h3>Puxão e receção</h3></div><span class="chart-unit">de frente</span></div>
+      <div class="metric-grid">${of ? `
+        <div class="metric-card"><span>Altura máxima da barra</span><b>${v(of.maxHeight * 100, 1)} <small>cm</small></b><em>Desde o início do puxão</em></div>
+        <div class="metric-card"><span>Altura da receção</span><b>${v(of.catchHeight * 100, 1)} <small>cm</small></b><em>Ponto mais baixo depois do máximo</em></div>
+        <div class="metric-card"><span>Descida para baixo da barra</span><b>${v(of.catchDrop * 100, 1)} <small>cm</small></b><em>Altura máxima − altura da receção</em></div>
+        <div class="metric-card"><span>Tempo até ao pico</span><b>${v(of.tPeak, 2)} <small>s</small></b><em>Desde o início do puxão</em></div>
+        <div class="metric-card"><span>Inclinação no puxão</span><b>${v(of.tiltPull, 1)} <small>cm</small></b><em>Esquerda − direita, máxima</em></div>
+        <div class="metric-card"><span>Inclinação na receção</span><b>${v(of.tiltCatch, 1)} <small>cm</small></b><em>Esquerda − direita, máxima</em></div>` : '<p class="muted">Sem puxão contado.</p>'}</div></div>` : ''}
     <div class="charts-grid">
       <div class="panel chart-panel"><div class="chart-heading"><div><span class="eyebrow">Desempenho</span><h3>Velocidade ao longo do tempo</h3></div><span class="chart-unit">m/s</span></div><div class="chart-box" id="vel"></div><div class="rep-legend"><span><i></i> Subidas contadas (pico assinalado)</span><span class="legend-off"><i></i> Não contadas: toca numa subida para a incluir ou excluir</span></div></div>
-      <div class="panel chart-panel"><div class="chart-heading"><div><span class="eyebrow">Cinemática</span><h3>${isFront ? 'Inclinação da barra' : 'Trajetória da barra'}</h3></div><span class="chart-unit">cm</span></div><div class="chart-box" id="path"></div><div class="chart-foot"><span>Deslocamento vertical: <b>${v(B && B.disp * 100, 1)} cm</b></span>${isFront ? `<span>Inclinação máxima: <b>${v(B && B.incl, 1)} cm</b> <small class="muted">(esquerda − direita, relativa ao início)</small></span>` : `<span>Desvio horizontal: <b>${v(B && horizontalSpread(r, B) * 100, 1)} cm</b></span>`}</div></div>
+      <div class="panel chart-panel"><div class="chart-heading"><div><span class="eyebrow">Cinemática</span><h3>${olyFront ? 'Trajetória da barra' : isFront ? 'Inclinação da barra' : 'Trajetória da barra'}</h3></div><span class="chart-unit">cm</span></div>${olyFront ? '<p class="muted note">Sem trajetória nem desvio horizontal: de frente só se mede o movimento vertical e a inclinação (em baixo). Para ver a trajetória da barra, filma de lado.</p>' : ''}<div class="chart-box" id="path"></div><div class="chart-foot"><span>Deslocamento vertical: <b>${v(B && B.disp * 100, 1)} cm</b></span>${isFront ? `<span>Inclinação máxima: <b>${v(B && B.incl, 1)} cm</b> <small class="muted">(esquerda − direita, relativa ao início)</small></span>` : `<span>Desvio horizontal: <b>${v(B && horizontalSpread(r, B) * 100, 1)} cm</b></span>`}</div></div>
     </div>
     <div class="panel table-panel result-table"><div class="table-title"><div><span class="eyebrow">Subidas detetadas</span><h3>Quais contam como repetição</h3></div><span class="chart-unit">${reps.length} de ${ascents.length}</span></div>
       <div class="asc-list">${ascents.map(ascRow).join('')}</div></div>

@@ -8,7 +8,7 @@ test('vista de frente: deteção dos dois discos, resultados com inclinação e 
   await page.getByRole('dialog', { name: 'Como filmar' }).getByRole('button', { name: 'Saltar' }).click()
   await page.locator('[data-screen=new]:visible').first().click()
   await page.locator('[data-ex=arranque]').click()
-  await expect(page.locator('#fView')).toBeHidden() // os olímpicos ficam só de lado
+  await expect(page.locator('#fView')).toBeVisible() // os olímpicos também têm de frente, como experimental (ver frontOly.spec.ts)
   await page.locator('[data-ex=agach]').click()
   await page.locator('[data-view=frente]').click()
   await expect(page.locator('#viewHint')).toBeVisible()

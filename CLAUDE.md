@@ -108,6 +108,10 @@ Os prompts do Tiago são tarefas, não regras. Sempre que um prompt trouxer uma 
 - **Nunca fazer merge para a `main` sem pedido do Tiago.** O trabalho corre na `develop`; o CI (job `ci`) corre em push para a `develop` e em pull request para a `main`.
 - Passos de uma release: subir a versão em `package.json` (`npm version X.Y.Z --no-git-tag-version`), atualizar o `CHANGELOG.md`, merge da `develop` na `main`, tag anotada, push da `main` e da tag, `gh release create` com as notas do changelog, acompanhar o workflow Deploy e confirmar que a app abre com a versão nova.
 
+## Olímpicos de frente (decidido a 2026-12-18)
+
+- Nos olímpicos (arranque, metida, arremesso) a **vista recomendada é de lado**. De frente é **experimental** até haver vídeo real: etiqueta "Experimental" na Nova análise e nos Resultados, só em câmara lenta (120 ou 240 fps; a 60 fps avisa antes de continuar) e sem trajetória nem desvio horizontal (de frente só há o movimento vertical e a inclinação). Nunca entra em comparações com séries de lado: o Histórico avisa se se misturarem as duas vistas no mesmo exercício. A escala vem só da calibração (disco parado), nunca da altura do disco num frame com arrasto. Métricas e testes: `docs/PLANO.md` (secção "Olímpicos de frente").
+
 ## Resultados sem vídeo (decidido a 2026-12-18)
 
 - Semanas de testes sem filmagem: `Series.semVideo` (só carga, sem trajetória nem repetições). Conta para a carga máxima, o 1RM real, a evolução, o CSV, a cópia e a importação do treinador; **nunca** para o perfil carga–velocidade, o 1RM estimado, a velocidade da repetição máxima nem a MVT pessoal (ver `docs/PLANO.md`). Importação de CSV em Definições (`src/storage/noVideo.ts`).

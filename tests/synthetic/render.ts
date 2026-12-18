@@ -32,6 +32,15 @@ export interface Variant {
   otherDisc?: boolean
   /** Dois discos da mesma barra, iguais (mesma cor): o de trás (razão `ratio` do raio) desloca-se (dx, dy) px do da frente, que o tapa onde se sobrepõem. */
   twin?: { dx: number; dy: number; ratio: number }
+  /** De frente: fps reais da câmara (120 em câmara lenta) e fator de câmara lenta (4: lido a 30 fps). Por defeito 60 e 1. */
+  fps?: number
+  slow?: number
+  /** De frente: altura do disco em px (por defeito 150; os olímpicos precisam de mais quadro, do chão até acima da cabeça). */
+  discPx?: number
+  /** De frente: fração do intervalo do frame em que o obturador está aberto; a barra anda nesse intervalo e o disco aparece esticado na vertical (arrasto). */
+  smear?: number
+  /** De frente: a aproximação à câmara muda também as posições (perspetiva em torno do meio do quadro), não só o tamanho dos discos. */
+  persp?: boolean
   /** Vista de frente: dois discos de perfil (retângulos altos e estreitos) nas pontas da barra, com o corpo do atleta entre eles. */
   view?: 'frente'
   /** De frente: inclinação da barra, diferença de altura esquerda − direita que oscila ±`frontTiltCm` (cm), com média nula. */
@@ -56,7 +65,8 @@ export interface Variant {
   failed?: boolean
 }
 
-export type ExerciseName = 'agach' | 'meioAgach' | 'supino'
+export type ExerciseName = 'agach' | 'meioAgach' | 'supino' | 'arranque' | 'metida' | 'arremesso'
+export const OLY_NAMES: ExerciseName[] = ['arranque', 'metida', 'arremesso']
 
 /** `move` desloca a barra (dx, dy em m) com perfil cosseno; `down` e `up` são as descidas e subidas das repetições (as únicas que contam). */
 export interface Segment { kind: 'still' | 'down' | 'up' | 'move'; dur: number; dx?: number; dy?: number }
@@ -72,10 +82,26 @@ export interface Motion {
   expected: Expected[]
   /** Centro do disco no frame 0 (px). */
   start: { x: number; y: number }
+  /** Olímpicos: altura máxima da barra desde o início (m) e quanto desce da altura máxima à receção (m). */
+  oly?: { maxHeight: number; catchDrop: number }
+}
+
+/** Olímpico (uma só subida, o puxão): sobe 1,10 m em 0,785 s com perfil cosseno (pico 2,2 m/s, VM 1,40), pára no topo, desce 20 cm em 0,3 s (a receção) e fica parado. */
+export function olyMotion(): Motion {
+  const D = 1.1, T = 0.785, drop = 0.2
+  const segments: Segment[] = [{ kind: 'still', dur: 0.5 }, { kind: 'up', dur: T }, { kind: 'down', dur: 0.3 }, { kind: 'still', dur: 1.2 }]
+  const at = (tt: number) => {
+    if (tt < 0.5) return 0
+    if (tt < 0.5 + T) return D * (1 - Math.cos(Math.PI * (tt - 0.5) / T)) / 2
+    if (tt < 0.5 + T + 0.3) return D - drop * (1 - Math.cos(Math.PI * (tt - 0.5 - T) / 0.3)) / 2
+    return D - drop
+  }
+  return { segments, depth: D, posAt: at, xAt: () => 0, duration: 0.5 + T + 0.3 + 1.2, expected: [{ vm: D / T, peak: D * Math.PI / (2 * T), disp: D, dur: T }], start: { x: 250, y: 425 }, oly: { maxHeight: D, catchDrop: drop } }
 }
 
 /** Agachamento: 2 subidas de 50 cm em 0,95 s e 1,15 s. Meio agachamento: 2 subidas de 35 cm em 0,8 s e 0,95 s. Supino: 2 subidas de 40 cm em 0,8 s e 1,0 s, com pausa no peito. */
 export function motionFor(ex: ExerciseName, v: Pick<Variant, 'unrack' | 'steps' | 'rackEnd' | 'big' | 'pauseS' | 'failed'> = {}): Motion {
+  if (OLY_NAMES.includes(ex)) return olyMotion()
   const squat = ex !== 'supino'
   const depth = ex === 'agach' ? 0.5 : ex === 'meioAgach' ? 0.35 : 0.4
   const ups = ex === 'agach' ? [0.95, 1.15] : ex === 'meioAgach' ? [0.8, 0.95] : [0.8, 1.0]
@@ -178,6 +204,8 @@ function compress(f: Float32Array, w: number, h: number, scale = 5) {
 
 export interface Clip {
   w: number; h: number; n: number; fps: number
+  /** Fator de câmara lenta (1 = normal): `times` são tempos do ficheiro, o tempo real é times / slow. */
+  slow: number
   times: number[]
   motion: Motion
   /** Disco que se move: centro (px) e raio no frame 0; o "toque" do utilizador. */
@@ -197,7 +225,8 @@ export interface Clip {
 
 export function makeClip(ex: ExerciseName, v: Variant, seed = 1): Clip {
   const motion = motionFor(ex, v)
-  const n = Math.round(motion.duration * FS)
+  const FSv = v.view === 'frente' ? v.fps ?? FS : FS, slowF = v.view === 'frente' ? v.slow ?? 1 : 1
+  const n = Math.round(motion.duration * FSv)
   const th = ((v.tilt ?? 0) * Math.PI) / 180, cs = Math.cos(th), sn = Math.sin(th)
   const mx = W / 2, my = H / 2
   // imagem → cena (rotação inversa); cena → imagem
@@ -292,15 +321,19 @@ export function makeClip(ex: ExerciseName, v: Variant, seed = 1): Clip {
   }
 
   // ---- vista de frente
-  const FX = { l: 150, r: 490 }, HW = 9
+  const DRf = (v.discPx ?? 2 * DISC_R) / 2, mppF = 0.45 / (2 * DRf)
+  const FX = { l: 150, r: 490 }, HW = 9 * (DRf / DISC_R)
   const tiltAt = (t: number) => (v.frontTiltCm ? ((v.frontTiltCm / 100) * Math.sin(2 * Math.PI * 0.5 * t)) : 0)
   const scaleAt = (t: number) => 1 + (v.approach ?? 0) * Math.sin(2 * Math.PI * 0.4 * t)
-  const frontFrame = (i: number): GrayFrame => {
+  // `t` = instante da cena (s, tempo real); `i` = índice do frame (para o disco tapado)
+  const drawFront = (t: number, i: number) => {
     out.set(bg)
-    const t = i / FS, k = scaleAt(t)
-    const cy = motion.start.y - motion.posAt(t) / MPP
-    const yl = cy - (tiltAt(t) / MPP) / 2, yr = cy + (tiltAt(t) / MPP) / 2 // esquerda mais alta quando tilt > 0 (y cresce para baixo)
-    const hh = DISC_R * k, hw = HW * k
+    const k = scaleAt(t)
+    // perspetiva: a aproximação à câmara estica as posições em torno do meio do quadro
+    const P = (y: number) => (v.persp ? H / 2 + k * (y - H / 2) : y)
+    const cy = P(motion.start.y - motion.posAt(t) / mppF)
+    const yl = P(motion.start.y - motion.posAt(t) / mppF - (tiltAt(t) / mppF) / 2), yr = P(motion.start.y - motion.posAt(t) / mppF + (tiltAt(t) / mppF) / 2) // esquerda mais alta quando tilt > 0 (y cresce para baixo)
+    const hh = DRf * k, hw = HW * k
     // corpo do atleta entre os discos (parado), por trás da barra
     for (let y = 110; y < H; y++) for (let x = 260; x < 380; x++) out[y * W + x] = 112 + 8 * (hash(x >> 2, y >> 2) - 0.5)
     for (let y = Math.max(0, Math.round(cy - 6)); y < Math.min(H, Math.round(cy + 7)); y++) for (let x = FX.l; x <= FX.r; x++) out[y * W + x] = BAR // barra
@@ -317,6 +350,18 @@ export function makeClip(ex: ExerciseName, v: Variant, seed = 1): Clip {
     }
     disc(FX.l, yl); disc(FX.r, yr)
     if (v.hideLeft && frontHidden(i)) for (let y = Math.max(0, Math.round(yl - hh - 4)); y < Math.min(H, Math.round(yl + hh + 5)); y++) for (let x = FX.l - 30; x <= FX.l + 30; x++) out[y * W + x] = SKIN
+  }
+  const acc = new Float32Array(W * H)
+  const frontFrame = (i: number): GrayFrame => {
+    const t = i / FSv
+    if (!v.smear) drawFront(t, i)
+    else {
+      // arrasto: média de 7 instantes do tempo em que o obturador esteve aberto (a barra sobe nesse intervalo: o disco aparece esticado na vertical)
+      const K = 7
+      acc.fill(0)
+      for (let q = 0; q < K; q++) { drawFront(Math.max(0, t - (q / (K - 1)) * v.smear / FSv), i); for (let p = 0; p < W * H; p++) acc[p]! += out[p]! }
+      for (let p = 0; p < W * H; p++) out[p] = acc[p]! / K
+    }
     const r = rng(seed * 100003 + i)
     for (let p = 0; p < W * H; p++) out[p]! += (r() + r() - 1) * 3.5
     const res = Float32Array.from(out)
@@ -324,12 +369,12 @@ export function makeClip(ex: ExerciseName, v: Variant, seed = 1): Clip {
     for (let p = 0; p < res.length; p++) res[p] = Math.min(255, Math.max(0, Math.round(res[p]!)))
     return { g: res, w: W, h: H }
   }
-  const frontHidden = (i: number) => ascentWindows(motion).some(([a]) => i >= Math.round((a + 0.3) * FS) && i < Math.round((a + 0.3) * FS) + 9)
-  const front = v.view === 'frente' ? { l: { x: FX.l, y: motion.start.y - tiltAt(0) / MPP / 2, w: 2 * HW, h: 2 * DISC_R }, r: { x: FX.r, y: motion.start.y + tiltAt(0) / MPP / 2, w: 2 * HW, h: 2 * DISC_R } } : null
+  const frontHidden = (i: number) => ascentWindows(motion).some(([a]) => i >= Math.round((a + 0.3) * FSv) && i < Math.round((a + 0.3) * FSv) + 9)
+  const front = v.view === 'frente' ? { l: { x: FX.l, y: motion.start.y - tiltAt(0) / mppF / 2, w: 2 * HW, h: 2 * DRf }, r: { x: FX.r, y: motion.start.y + tiltAt(0) / mppF / 2, w: 2 * HW, h: 2 * DRf } } : null
 
   const [d0x, d0y] = toImage(motion.start.x, motion.start.y)
   return {
-    w: W, h: H, n, fps: FS, times: Array.from({ length: n }, (_, i) => i / FS), motion,
+    w: W, h: H, n, fps: FSv / slowF, slow: slowF, times: Array.from({ length: n }, (_, i) => (i / FSv) * slowF), motion,
     disc0: { x: d0x, y: d0y, r: DISC_R }, other, twin: v.twin ?? null, front, tiltAt, frame: v.view === 'frente' ? frontFrame : frame,
     occludedFraction: i => {
       if (!occluded(i)) return 0
@@ -373,3 +418,13 @@ export const FRONT_VARIANTS: Variant[] = [
   { name: 'de frente: disco da esquerda tapado alguns frames', view: 'frente', hideLeft: true },
   { name: 'de frente: compressão forte', view: 'frente', compress: true },
 ]
+
+/** Vista de frente nos olímpicos (experimental): câmara lenta de 120 fps lida a 30 (fator 4), disco de 90 px (0,45 m), subida de 1,10 m com pico de 2,2 m/s e receção 20 cm abaixo. */
+const OLY_FRONT = { view: 'frente' as const, fps: 120, slow: 4, discPx: 90 }
+export const FRONT_OLY_VARIANTS: Variant[] = [
+  { name: 'olímpico de frente: base (120 fps, fator 4)', ...OLY_FRONT },
+  { name: 'olímpico de frente: arrasto, aproximação ±15 cm a 4 m (tamanho dos discos) e inclinação de 2 cm', ...OLY_FRONT, smear: 1, approach: 0.0375, frontTiltCm: 2 },
+  { name: 'olímpico de frente: disco da esquerda tapado alguns frames', ...OLY_FRONT, smear: 1, hideLeft: true },
+]
+/** Com perspetiva a sério: a aproximação de ±15 cm a 4 m estica também as posições (o deslocamento aparente e a velocidade crescem até ~3,75%), o que a escala da calibração não corrige. */
+export const FRONT_OLY_PERSPECTIVE: Variant = { name: 'olímpico de frente: aproximação ±15 cm a 4 m com perspetiva (as posições também mudam de escala)', ...OLY_FRONT, smear: 1, approach: 0.0375, persp: true, frontTiltCm: 2 }

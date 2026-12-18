@@ -19,7 +19,7 @@ ctx.onmessage = e => {
         return ctx.postMessage({ id: m.id, value: detectFrontDiscs(m.frame, m.hMin, m.hMax) })
       }
       case 'startFront':
-        tracker = FrontTracker.start(m.frame, m.l, m.r, m.t, m.diameterM)
+        tracker = FrontTracker.start(m.frame, m.l, m.r, m.t, m.diameterM, m.opts)
         return ctx.postMessage({ id: m.id, value: tracker ? tracker.last : null })
       case 'start':
         tracker = m.discRadius

@@ -10,7 +10,7 @@ export type Req =
   | { id: number; type: 'findDisc'; frame: GrayFrame; rMin: number; rMax: number; hint?: DiscHint }
   | { id: number; type: 'start'; frame: GrayFrame; x: number; y: number; t: number; templateRadius?: number; discRadius?: number; pair?: PairHint | null }
   | { id: number; type: 'findFront'; frame: GrayFrame; hMin: number; hMax: number; tap?: { x: number; y: number } }
-  | { id: number; type: 'startFront'; frame: GrayFrame; l: Box; r: Box; t: number; diameterM: number }
+  | { id: number; type: 'startFront'; frame: GrayFrame; l: Box; r: Box; t: number; diameterM: number; opts?: { slow: number; vMax: number } }
   | { id: number; type: 'step'; frame: GrayFrame; t: number }
   | { id: number; type: 'resume'; frame: GrayFrame; x: number; y: number; t: number }
 

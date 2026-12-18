@@ -19,3 +19,13 @@ export const maxTilt = (tiltCm: number[], p: Pick<Rep, 's' | 'e'>): number => {
   for (let i = p.s; i <= p.e; i++) m = Math.max(m, Math.abs(tiltCm[i] ?? 0))
   return m
 }
+
+/**
+ * Inclinação (cm) na escala de tempo da trajetória `rt` (tempo real, a partir de 0). As amostras vêm com o tempo do ficheiro: é preciso
+ * tirar o início do corte e dividir pelo fator de câmara lenta, como faz `buildTrajectory`, senão a inclinação desalinha da trajetória
+ * (com o vídeo cortado no início, ou em câmara lenta).
+ */
+export function tiltSeries(samples: Array<{ t: number; tilt?: number }>, rt: number[], slow: number): number[] {
+  const s0 = samples[0]?.t ?? 0
+  return resampleTilt(samples.map(p => ({ ...p, t: (p.t - s0) / slow })), rt)
+}
