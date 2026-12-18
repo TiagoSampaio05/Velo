@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { detectFrontDiscs, findFrontBox, frontRange } from '../../src/tracking/frontDisc'
+import { detectFrontDiscs, findFrontBox, frontRange, MIN_H_FRAC } from '../../src/tracking/frontDisc'
 import { FRONT_VARIANTS, makeClip } from '../synthetic/render'
 
 test('sem discos (frame liso com ruído): não há par', () => {
@@ -22,4 +22,15 @@ test('o corpo do atleta (alto, estreito e espelhado) não é tomado por um par d
   const d = detectFrontDiscs(f, a, b)!
   expect(Math.abs(d.left.x - clip.front!.l.x)).toBeLessThan(6)
   expect(Math.abs(d.right.x - clip.front!.r.x)).toBeLessThan(6)
+})
+
+test('plausibilidade: um vídeo de lado não dá par de frente (sintético)', () => {
+  const clip = makeClip('agach', { name: 'lado' }), f = clip.frame(0), [a, b] = frontRange(f)
+  expect(detectFrontDiscs(f, a, b)).toBeNull()
+})
+
+test('discos pequenos demais ou afastados de mais não são um par', () => {
+  const clip = makeClip('agach', FRONT_VARIANTS[0]!), f = clip.frame(0)
+  expect(detectFrontDiscs(f, Math.round(f.h * 0.5), Math.round(f.h * 0.6))).toBeNull() // só procura discos enormes
+  expect(MIN_H_FRAC).toBe(0.08)
 })

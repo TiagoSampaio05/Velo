@@ -95,12 +95,16 @@ function refine(m: Maps, b: Box): Box {
   return best
 }
 
-/** Faixa de alturas do disco em px (1/14 a 1/2 da altura do frame). */
+/** Altura mínima de um disco de frente, em fração da altura do vídeo (abaixo disto é uma máquina ao fundo, não um disco). */
+export const MIN_H_FRAC = 0.08
+/** Distância entre os centros dos dois discos, em alturas de disco: a barra olímpica tem ~1,3 m entre os colares e ~1,9 m entre os discos mais afastados (o disco tem 0,45 m): 2,9 a 4,2, com folga para a perspetiva. */
+export const SEP_RANGE = [2.0, 5.0] as const
+/** Faixa de alturas a procurar em px (7% a 50% da altura do frame; a grelha de alturas depende do mínimo, por isso o corte de MIN_H_FRAC faz-se nos pares). */
 export const frontRange = (f: { h: number }) => [Math.round(f.h * 0.07), Math.round(f.h * 0.5)] as const
 
 /**
- * Os dois discos: dois objetos altos e estreitos, à mesma altura (centros a menos de 0,3 alturas), com alturas parecidas (até 25% de
- * diferença), separados (um de cada lado do atleta: pelo menos 2,5 larguras) e parecidos (correlação dos recortes ≥ 0,2). Fica o par com mais contorno e semelhança. null se não há par.
+ * Os dois discos: dois objetos altos e estreitos, à mesma altura (centros a menos de 0,1 alturas), com alturas parecidas (até 15% de
+ * diferença), afastados como os discos de uma barra (2 a 5 alturas entre centros), com alguma coisa entre eles e parecidos (correlação dos recortes ≥ 0,2). Fica o par com mais contorno e semelhança. null se não há par.
  */
 export function detectFrontDiscs(f: GrayFrame, hMin: number, hMax: number): { left: Box; right: Box } | null {
   const cs = candidates(f, hMin, hMax)
@@ -117,13 +121,24 @@ export function detectFrontDiscs(f: GrayFrame, hMin: number, hMax: number): { le
     const n = w * h, va = saa - (sa * sa) / n, vb = sbb - (sb * sb) / n
     return va > 1e-6 && vb > 1e-6 ? (sab - (sa * sb) / n) / Math.sqrt(va * vb) : 0
   }
+  /** Entre os dois discos tem de haver alguma coisa (o atleta, a barra): uma zona lisa não é uma barra carregada. */
+  const busyBetween = (a: Box, b: Box) => {
+    const [l, r] = a.x < b.x ? [a, b] : [b, a]
+    const x0 = Math.round(l.x + l.w / 2) + 2, x1 = Math.round(r.x - r.w / 2) - 2, y0 = Math.max(1, Math.round(l.y - l.h / 2)), y1 = Math.min(f.h - 1, Math.round(l.y + l.h / 2))
+    let n = 0, e = 0
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { n++; if (Math.abs(f.g[y * f.w + x + 1]! - f.g[y * f.w + x]!) > 12 || Math.abs(f.g[(y + 1) * f.w + x]! - f.g[y * f.w + x]!) > 12) e++ }
+    return n > 0 && e / n >= 0.005
+  }
   let best: { left: Box; right: Box; s: number } | null = null
   for (let i = 0; i < cs.length; i++) for (let j = i + 1; j < cs.length; j++) {
     const a = cs[i]!, b = cs[j]!
     const hm = (a.h + b.h) / 2
-    if (Math.abs(a.y - b.y) > 0.3 * hm || Math.abs(a.h - b.h) > 0.25 * hm || Math.abs(a.x - b.x) < Math.max(2.5 * Math.max(a.w, b.w), 1.2 * hm)) continue
+    if (Math.min(a.h, b.h) < MIN_H_FRAC * f.h) continue
+    const sep = Math.abs(a.x - b.x) / hm
+    // os dois à mesma altura (±10% do disco), de alturas parecidas e afastados como os discos de uma barra
+    if (Math.abs(a.y - b.y) > 0.1 * hm || Math.abs(a.h - b.h) > 0.15 * hm || sep < SEP_RANGE[0] || sep > SEP_RANGE[1] || Math.abs(a.x - b.x) < 2.5 * Math.max(a.w, b.w)) continue
     const c = sim(a, b)
-    if (c < 0.2) continue
+    if (c < 0.2 || !busyBetween(a, b)) continue
     const s = a.score + b.score + c - Math.abs(a.h - b.h) / hm * 0.3
     if (!best || s > best.s) best = a.x < b.x ? { left: a, right: b, s } : { left: b, right: a, s }
   }
