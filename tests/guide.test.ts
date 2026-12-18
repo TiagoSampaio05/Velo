@@ -12,7 +12,7 @@ test('o guia tem 3 ou 4 passos curtos, lidos de docs/guia, cada um com título e
     expect(s.html.replace(/<[^>]+>/g, '').length).toBeLessThan(600) // ecrãs curtos
   }
   const all = steps.map(s => s.title + s.html).join(' ')
-  for (const t of ['parado', 'de lado', 'disco', '60 fps', 'câmara lenta']) expect(all).toContain(t)
+  for (const t of ['parado', 'de lado', 'disco', '60 fps', 'câmara lenta', 'Se vires o disco do outro lado da barra, não estás de lado', 'Fica a 2,5–3 m: o disco deve ocupar 1/5 a 1/4 da altura do vídeo']) expect(all).toContain(t)
 })
 
 test('cada métrica dos Resultados tem explicação em docs/guia/metricas.md', () => {

@@ -13,7 +13,7 @@ const MIN_GAP = 0.3
 /** Distância mínima (px) entre os dois pontos de referência do teste de queda. */
 const MIN_REF_PX = 20
 
-type Phase = 'detecting' | 'ready' | 'center' | 'edge' | 'p1' | 'p2' | 'ball'
+type Phase = 'detecting' | 'ready' | 'center' | 'edge' | 'rim' | 'p1' | 'p2' | 'ball'
 
 export function calibration(): Screen {
   const src = flow.src
@@ -32,6 +32,7 @@ export function calibration(): Screen {
         <span class="eyebrow">1 · ${drop ? 'Escala e bola' : 'Alvo'}</span><h3 id="h3"></h3><p class="muted small-copy" id="help"></p>
         <div id="liftBox" class="${drop ? 'hidden' : ''}">
           <div class="target-preview"><div class="target-ring"><span></span></div><div><b id="tpTitle">Disco</b><small id="tpSub">—</small></div><span class="check" id="check"></span></div>
+          <button class="btn secondary hidden" id="notDisc">Não é este</button>
           <div class="field"><label for="diam">Diâmetro real do disco</label><div class="input-unit"><input id="diam" type="number" inputmode="decimal" min="10" max="80" step="0.5"><span>cm</span></div></div>
         </div>
         <div id="dropBox" class="${drop ? '' : 'hidden'}">
@@ -102,7 +103,12 @@ export function calibration(): Screen {
     if (phase === 'detecting') { setPanel('A procurar o disco', 'Pode demorar um ou dois segundos.', false); info('Disco', '—', false) }
     else if (phase === 'center') { setPanel('Toca no centro do disco', 'Não consegui detetar o disco. Toca no centro do disco ou na ponta da barra para definir o alvo; a lupa ajuda a afinar.', false); info('Alvo manual', 'Falta o centro', false) }
     else if (phase === 'edge') { setPanel('Toca no rebordo do disco', 'Agora toca num ponto do rebordo do disco, para eu saber o tamanho.', false); info('Alvo manual', 'Falta o rebordo', false) }
-    else { setPanel('Confirma o disco', 'Toca no centro do disco no vídeo para ajustar a posição.', mpp > 0); info('Disco olímpico', mpp ? `${fmt(flow.discR * 2, 0)} px · 1 px = ${fmt(mpp * 1000, 2)} mm` : '—', mpp > 0) }
+    else if (phase === 'rim') { setPanel('Toca no rebordo certo', 'Toca num ponto da borda de fora do disco inteiro (não no miolo escuro nem no anel de dentro).', false); info('Disco', 'Falta o rebordo', false) }
+    else {
+      setPanel('Confirma o disco', `O círculo verde tem de ser o disco inteiro, até à borda de fora. Se não for, toca em “Não é este”; para mexer só o centro, toca nele.`, mpp > 0)
+      info('Disco olímpico', mpp ? `${fmt(flow.discR * 2, 0)} px · 1 px = ${fmt(mpp * 1000, 2)} mm` : '—', mpp > 0)
+    }
+    q(root, '#notDisc').classList.toggle('hidden', phase !== 'ready')
   }
 
   /** Painel e sobreposições do teste de queda: escala (2 pontos) e bola. */
@@ -157,11 +163,51 @@ export function calibration(): Screen {
     paint()
   }
 
+  const discRange = () => { const side = Math.max(src.w, src.h); return [Math.max(12, Math.round(side * 0.03)), Math.round(side * 0.3)] as const }
+
+  /** "Não é este": o utilizador toca no rebordo certo e fica o círculo mais forte que passa por aí. */
+  const pickRim = async (p: Pt) => {
+    const my = ++token
+    phase = 'detecting'; paint()
+    await seeking
+    const [rMin, rMax] = discRange()
+    const d = await tracking().findDisc(src.gray(), rMin, rMax, { through: p })
+    if (my !== token || dead) return
+    if (d && d.coverage >= 0.4) {
+      flow.target = { x: d.x, y: d.y }; flow.discR = d.r; auto = true; phase = 'ready'; measureFlat()
+    } else {
+      auto = false; phase = 'center'; flow.target = null; flow.discR = 0
+    }
+    paint()
+    if (phase === 'center') setText('#help', 'Não encontrei um círculo aí. Toca no centro do disco e depois no rebordo.')
+    else maybeAutoTrim()
+  }
+
+  /** Alvo marcado à mão (centro e rebordo): se à volta do centro há um círculo forte e maior (o disco inteiro, quando se tocou no miolo), fica esse. */
+  const snapToRim = async () => {
+    const c = flow.target, r0 = flow.discR
+    if (!c || r0 <= 0) return
+    const my = ++token
+    await seeking
+    const [rMin, rMax] = discRange()
+    const d = await tracking().findDisc(src.gray(), Math.max(rMin, Math.round(r0 * 0.6)), Math.min(rMax, Math.round(r0 * 3)), { center: { x: c.x, y: c.y, maxDist: 0.25 * r0 } })
+    if (my !== token || dead || !flow.target || phase !== 'ready') return
+    if (d && d.coverage >= 0.6 && d.r >= 1.1 * r0) {
+      flow.target = { x: d.x, y: d.y }; flow.discR = d.r; measureFlat(); paint()
+      setText('#help', 'Ajustei ao rebordo de fora do disco. Confirma que o círculo verde é o disco inteiro.')
+    }
+  }
+
   const pickLift = (p: Pt) => {
     if (phase === 'detecting') return
     if (cur > flow.trimEnd - MIN_GAP) { setText('#help', 'O alvo tem de estar antes do fim da série.'); return }
+    if (phase === 'rim') { void pickRim(p); return }
     if (phase === 'center') { auto = false; flow.trimStart = cur; flow.target = p; flow.discR = 0; phase = 'edge'; paintTrim() }
-    else if (phase === 'edge' && flow.target) { flow.discR = Math.max(4, Math.hypot(p.x - flow.target.x, p.y - flow.target.y)); phase = 'ready'; measureFlat(); paint(); maybeAutoTrim(); return }
+    else if (phase === 'edge' && flow.target) {
+      flow.discR = Math.max(4, Math.hypot(p.x - flow.target.x, p.y - flow.target.y)); phase = 'ready'; measureFlat(); paint(); maybeAutoTrim()
+      void snapToRim()
+      return
+    }
     else if (flow.target) { flow.trimStart = cur; flow.target = p; paintTrim() }
     paint()
   }
@@ -271,6 +317,7 @@ export function calibration(): Screen {
     void show(((e.clientX - b.left) / b.width) * dur)
   })
 
+  q(root, '#notDisc').addEventListener('click', () => { token++; phase = 'rim'; paint() })
   q(root, '#reset').addEventListener('click', () => {
     if (!drop) { void show(flow.trimStart).then(detect); return }
     flow.refPts = []; flow.target = null; phase = 'p1'; paint()

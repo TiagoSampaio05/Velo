@@ -5,6 +5,19 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e 
 
 ## [Por lançar]
 
+### Corrigido
+- **Disco vermelho sobre fundo castanho** (primeiro vídeo de ginásio, agachamento de 70 kg): a app não detetava o disco, tomava o miolo escuro por disco (escala 2,4× e 134 cm de deslocamento) e perdia o seguimento. As arestas usam agora também a cor; o disco é o círculo com mais rebordo visível, sem um círculo concêntrico maior à volta; o seguimento fica no disco da frente (o mais perto da previsão), e a previsão usa o tempo. Resultado neste vídeo: disco de 113 px, seguimento sem pedir ajuda, 1 repetição de 65,2 cm, VM 0,51, VMP 0,52 m/s. Ver `docs/PLANO.md`.
+- O seguimento pára e pede ajuda depois de 20 frames seguidos sem confiança, em vez de procurar em todos os frames (a análise chegou a 13 s por segundo de vídeo).
+
+### Adicionado
+- **Calibração:** o círculo verde mostra o que foi detetado, com a indicação de que tem de ser o disco inteiro. **"Não é este"** deixa tocar no rebordo certo (fica o círculo mais forte que passa por aí). Ao marcar o disco à mão, se à volta do centro há um círculo forte e maior (tocou-se no miolo), a app ajusta-se a ele.
+- **Aviso "câmara não perpendicular"** quando o seguimento vê o disco do outro lado da barra em pelo menos 5% dos frames: a análise fica "a verificar" nos Resultados. Na calibração (um só frame) não avisa: a verificação num frame dava falsos avisos num vídeo comprimido.
+- Guia de filmagem: "Fica a 2,5–3 m: o disco deve ocupar 1/5 a 1/4 da altura do vídeo" e "Se vires o disco do outro lado da barra, não estás de lado".
+- Teste de integração com o vídeo real (`tests/integration/agachamentoReal.test.ts`; salta sem o vídeo): o critério do deslocamento (45–65 cm) falha por 0,2 cm (65,2 cm) e não foi afrouxado.
+
+### Limitações conhecidas
+- Um só vídeo real de ginásio (um atleta, discos vermelhos, câmara quase de lado). A deteção sem ajuda falha em alguns frames com muito movimento; o deslocamento medido (65,2 cm) está acima da referência de ~55 cm (±15%).
+
 ## [0.3.0] - 2026-12-18
 
 **Pré-lançamento.** Só validado com vídeos sintéticos e com os dois vídeos reais da 0.2.0; nada com levantamentos reais no ginásio.

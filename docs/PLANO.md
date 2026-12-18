@@ -21,6 +21,7 @@ A app mede a velocidade, a força e a potência da barra, e a velocidade no spri
 | Marcador | Sem autocolante obrigatório: detetar o disco inteiro, com a ponta da barra como alternativa (ver "Resultados dos primeiros testes") |
 | Início e fim de cada subida (VM) | Fica o limiar de 0,01 m/s (decidido a 2026-12-17). O cruzamento por zero piora a VM em 4% a 10%. Uma fronteira relativa ao pico (~3%) só se decide com vídeos do ginásio ou um encoder |
 | Seguimento em frame reduzido | Não entra (2026-12-17): mudou o pico em 1% a 8% no vídeo real, ver "Seguimento em frame reduzido" |
+| Rebordo do disco (2026-12-18) | As arestas usam também a cor (R−G e B−(R+G)/2), com o canal mais forte por pixel; o disco é o círculo com mais contorno visível (cobertura² × raio) sem um círculo concêntrico maior e forte à volta; no seguimento fica o círculo mais perto da previsão (o disco da frente). Ver "Primeiro vídeo de ginásio" |
 
 ## Utilizadores e plataforma
 
@@ -106,7 +107,8 @@ A regra que não tem exceções é o telemóvel estar completamente parado: num 
 
 **Levantamentos, vista de lado (recomendada):**
 
-- Telemóvel a 3 ou 4 m, perpendicular à barra, mais ou menos à altura da anca (no supino, à altura do banco).
+- Telemóvel a 2,5–3 m, perpendicular à barra, mais ou menos à altura da anca (no supino, à altura do banco). O disco deve ocupar 1/5 a 1/4 da altura do vídeo (no primeiro vídeo de ginásio ocupava 27%, e funcionou).
+- Se se vê o disco do outro lado da barra, o telemóvel não está de lado: esconde-o atrás do da frente. A app avisa ("câmara não perpendicular", nos Resultados, depois de seguir o disco) quando o vê em pelo menos 5% dos frames.
 - O movimento todo dentro do quadro, com margem em cima (sobretudo nos olímpicos).
 - Alvo: o disco inteiro ou a ponta metálica da manga. Autocolante só se der jeito, não é obrigatório.
 - Calibração: 45 cm nos discos olímpicos; nos discos técnicos ou de ferro mais pequenos medir e alterar o valor.
@@ -228,6 +230,24 @@ A demo (reference/demo-v1.html) funcionou bem no supino filmado no iPhone em vel
 - Quando a calibração for manual, deixar afinar cada ponto com a imagem ampliada à resolução original antes de confirmar, e mostrar a distância medida em px.
 - Câmara lenta do iPhone: o ficheiro chega a 30 fps com o tempo esticado (fator 8 para 240 fps, 4 para 120 fps). A app tem de saber o fator: perguntar ao utilizador ao escolher o vídeo. Atenção: `com.apple.quicktime.full-frame-rate-playback-intent = 0` também aparece em vídeos normais de 60 fps do iPhone 12, por isso **não serve** para detetar câmara lenta; se se tentar detetar sozinho, usar outros indícios (por exemplo, a taxa de captura nos metadados) e confirmar sempre com o utilizador. A queda tem de cair na parte lenta do vídeo (o início e o fim estão a velocidade normal).
 - Os vídeos de teste não devem passar pelo WhatsApp (recomprime e converte câmara lenta em velocidade normal): usar AirDrop ou a app Ficheiros.
+
+### Primeiro vídeo de ginásio: agachamento, 70 kg (2026-12-18)
+
+`test-videos/agachamento-real-70kg-60fps.mov` (git-ignored): iPhone, 1920×1080, 59,94 fps, 319 frames, 1 repetição, barra de 20 kg e dois discos vermelhos de 45 cm, câmara quase de lado. Referência medida à parte, com ±15%: deslocamento ~55 cm, VM ~0,45–0,5 m/s, descida a ~−1 m/s.
+
+**Antes (0.3.0):** não detetava o disco, 228 de 229 frames com confiança baixa, 13 s por segundo de vídeo, deslocamento de 134 cm e VMP de 1,06 m/s. Causas, pela ordem em que se encontraram:
+
+1. **Rebordo invisível no cinzento.** O disco vermelho sobre o fundo castanho quase não tem contraste de luminância, mas tem muito na cor: nas arestas em R−G e B−(R+G)/2 o rebordo e o anel do miolo aparecem limpos. As arestas passaram a usar o canal (cinzento ou cor) mais forte em cada pixel (`edgeField`).
+2. **Escala.** Com o rebordo fraco, ganhava o miolo escuro (~40% do diâmetro): escala 2,4× e 134 cm. O disco é agora o círculo com mais rebordo visível (cobertura² × raio) e rejeita-se um círculo com outro concêntrico maior e forte (cobertura ≥ 60%) à volta. Os candidatos saem por banda de raio (os círculos pequenos do fundo tinham mais votos do que o rebordo e afogavam-no).
+3. **Cobertura.** O limiar de 2× a aresta rejeitava o rebordo desfocado pelo movimento (a descer a ~1 m/s o arco de cima e o de baixo ficam fracos): 99% dos frames com confiança baixa, mesmo com o disco certo. Passou a 0,8×, mas cada setor só conta com pixels de contorno em 40% do seu arco (com o limiar baixo bastava um pixel de ruído por setor e a cobertura dava 1).
+4. **Disco do outro lado da barra.** A partir de ~1,5 s aparece deslocado ~20–30 px e o detetor passava para ele. No seguimento fica o círculo mais perto da previsão, com um custo pela falta de contorno; um círculo que bate com a previsão aceita-se com menos contorno (30%), e um salto de mais de 0,12 raios deixa de ser "duvidoso" e passa a falha. A previsão passou a usar o tempo (velocidade em px/s dos dois últimos pontos aceites): depois de uma falha, a velocidade "por amostra" duplicava e a previsão ia muito para lá do disco.
+5. **Desempenho.** Pára e pede ajuda depois de 20 frames seguidos sem confiança (antes só depois de 12 falhas seguidas, e os frames duvidosos repunham a conta). Sem recuperações em cadeia: ~40–55 ms por frame no seguimento, em Node.
+
+**Depois:** disco de 113 px de diâmetro (r 56,4 px, cobertura 0,94, a deteção global acerta em quase todos os frames sem ajuda), seguimento sem pedir ajuda, 12 frames sem medida e 26 sem confiança de 319 (8,2%), 1 repetição: **deslocamento 65,2 cm, VM 0,51, VMP 0,52, pico 1,21 m/s.** Testes em `tests/integration/agachamentoReal.test.ts` (salta sem o vídeo) e, com a resposta conhecida, `tests/tracking/realDisc.test.ts`.
+
+**O que não passa:** o critério de deslocamento 45–65 cm falha por 0,2 cm (65,2). Não se afrouxou. O seguimento acompanha o disco: as imagens mostram que no fim da subida a barra sobe ~14 px (~5,6 cm) acima da altura em que o atleta fica de pé e volta a descer, e esse sobressalto conta para o deslocamento da subida (de ~248 px em baixo a ~84 px em cima, 163 px × 3,99 mm/px). Entre versões do seguimento o valor variou 64,2–65,2 cm, por isso a margem é menor do que o ruído do método. Se a referência de ~55 cm (±15%, até 63) estiver certa, falta ~2 cm: não se sabe se é a referência ou a escala (um disco de 45 cm tomado como 113 px).
+
+**Limites:** um só vídeo, um só atleta, um só disco vermelho, câmara quase de lado. O aviso de "câmara não perpendicular" vê o disco do outro lado em ~6% dos frames deste vídeo (limiar de 5%, palpite) e só corre durante o seguimento: o mesmo teste num único frame, na calibração, dava falsos avisos num vídeo comprimido (um círculo do mesmo tamanho, deslocado 0,32 raios, com 56% de cobertura), por isso não avisa aí. A deteção global, sem ajuda, falha nos frames com mais movimento (r 64–82 px nos frames 100, 110 e 310). Sem encoder nem células fotoelétricas.
 
 ### Banco de vídeos sintéticos difíceis (2026-12-17)
 
