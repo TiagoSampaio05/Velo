@@ -11,7 +11,7 @@ A app mede a velocidade, a força e a potência da barra, e a velocidade no spri
 | Plataforma | App web (Safari ou Chrome), que pode ficar no ecrã principal como uma app (PWA) |
 | Telemóvel de teste | iPhone, com câmara lenta |
 | Forma de medir | Só vídeo |
-| Exercícios | Agachamento, supino, arranque, metida, arremesso e sprint |
+| Exercícios | Agachamento, meio agachamento, supino, arranque, metida, arremesso e sprint |
 | Quem usa | Cada atleta no seu telemóvel e o treinador |
 | Histórico | Sim, por atleta; serve também para validar se as velocidades fazem sentido |
 | Tripé | Opcional: basta o telemóvel estar completamente parado |
@@ -21,6 +21,7 @@ A app mede a velocidade, a força e a potência da barra, e a velocidade no spri
 | Marcador | Sem autocolante obrigatório: detetar o disco inteiro, com a ponta da barra como alternativa (ver "Resultados dos primeiros testes") |
 | Início e fim de cada subida (VM) | Fica o limiar de 0,01 m/s (decidido a 2026-12-17). O cruzamento por zero piora a VM em 4% a 10%. Uma fronteira relativa ao pico (~3%) só se decide com vídeos do ginásio ou um encoder |
 | Seguimento em frame reduzido | Não entra (2026-12-17): mudou o pico em 1% a 8% no vídeo real, ver "Seguimento em frame reduzido" |
+| Meio agachamento (2026-12-18) | Exercício à parte do agachamento (`meioAgach`): fc 6 Hz, subida mínima 10 cm, duração mínima 0,3 s (palpites), velocidade mínima do 1RM 0,33 m/s (Conceição et al. 2016: 1RM com VMP 0,33 ± 0,05 no meio agachamento, 0,29 no completo; aproximado, a afinar por atleta), limite de plausibilidade 55 cm. Mesmas regras de tirar/pousar e passos de saída. Nunca se mistura com o agachamento. Só validado com sintéticos (subidas de 35 cm), nenhum vídeo real |
 | Rebordo do disco (2026-12-18) | As arestas usam também a cor (R−G e B−(R+G)/2), com o canal mais forte por pixel; o disco é o círculo com mais contorno visível (cobertura² × raio) sem um círculo concêntrico maior e forte à volta; no seguimento fica o círculo mais perto da previsão (o disco da frente). Ver "Primeiro vídeo de ginásio" |
 
 ## Utilizadores e plataforma
@@ -43,6 +44,7 @@ A app só mede a posição da barra (ou do atleta) ao longo do tempo. Tudo o res
 | Exercício | Vista | fps | Métricas principais |
 | --- | --- | --- | --- |
 | Agachamento | Lado ou frente | 60 | VM, VMP, pico de velocidade, perda de velocidade na série |
+| Meio agachamento | Lado ou frente | 60 | As do agachamento. Exercício separado: perfil carga–velocidade, 1RM estimado, velocidade mínima pessoal, semanas de testes, histórico, filtros e CSV próprios (decidido a 2026-12-18) |
 | Supino | Lado | 60 | VM, VMP, pico de velocidade, perda de velocidade na série |
 | Arranque | Lado (frente sem trajetória) | 120 | Pico de velocidade, altura máxima da barra, trajetória |
 | Metida | Lado (frente sem trajetória) | 120 | Pico de velocidade, altura máxima da barra, trajetória |
@@ -75,11 +77,11 @@ A força calculada assim é a que o atleta aplica na barra, não a força no ch�
 v(t) = v_max · (1 − e^(−t/τ))
 ```
 
-### Subidas que não são repetições (supino e agachamento; decidido a 2026-12-17)
+### Subidas que não são repetições (supino, agachamento e meio agachamento; decidido a 2026-12-17)
 
-Tirar a barra dos suportes, os passos de saída do agachamento, os ajustes e pousar a barra no fim também são subidas. Regras (`src/analysis/validity.ts`, só para supino e agachamento):
+Tirar a barra dos suportes, os passos de saída do agachamento, os ajustes e pousar a barra no fim também são subidas. Regras (`src/analysis/validity.ts`, só para supino, agachamento e meio agachamento):
 
-1. **Candidatas:** subidas de pelo menos 3 cm (as repetições continuam a exigir o mínimo do exercício: 12 cm agachamento, 8 cm supino). A junção de subidas separadas por menos de 0,2 s continua a usar o mínimo do exercício.
+1. **Candidatas:** subidas de pelo menos 3 cm (as repetições continuam a exigir o mínimo do exercício: 12 cm agachamento, 10 cm meio agachamento, 8 cm supino). A junção de subidas separadas por menos de 0,2 s continua a usar o mínimo do exercício.
 2. **Descida antes:** a descida entre o fim da subida anterior (ou o início) e o início desta tem de ser pelo menos 60% da subida.
 3. **Vertical:** o deslocamento horizontal (máx − mín de x durante a subida) é no máximo 50% do vertical.
 4. **Amplitude:** pelo menos 50% da mediana das subidas que cumprem as regras 2 e 3 (e o mínimo do exercício).
@@ -131,7 +133,8 @@ A regra que não tem exceções é o telemóvel estar completamente parado: num 
 
 **Definições do iPhone:**
 
-- Vídeo normal a 60 fps (Definições › Câmara › Gravar vídeo) para supino e agachamento.
+- Vídeo normal a 60 fps (Definições › Câmara › Gravar vídeo) para supino, agachamento e meio agachamento.
+- Meio agachamento: descer até ~90° de joelho, sempre à mesma profundidade (guia `docs/guia/meio-agachamento.md`). A profundidade muda a velocidade, por isso tem de ser igual para comparar ao longo do ciclo.
 - Câmara lenta a 120 fps para olímpicos e sprint; 240 fps só com boa luz. A câmara lenta do iPhone tem início e fim a velocidade normal.
 - Se os vídeos forem abertos em Android: Definições › Câmara › Formatos › Mais compatível.
 - Luz de frente ou de lado, nunca o atleta à frente de uma janela.
@@ -336,7 +339,7 @@ O uso principal do histórico é **uma semana de testes por mês**: comparar, ao
 - **Repetição máxima:** entre as séries *válidas* (não falhadas e com pelo menos uma repetição contada), a de carga mais alta; nela, a melhor repetição (VMP; pico nos olímpicos). Tentativas falhadas aparecem, mas não contam. Pode guardar-se uma tentativa sem repetições.
 - **1RM estimado da semana** (só agachamento e supino, os que têm velocidade mínima): reta carga–velocidade das séries válidas *abaixo* da carga máxima (a subida de cargas; precisa de 3 cargas diferentes), até à velocidade mínima. Comparar com o 1RM real (a carga máxima) mostra quão fiável é a estimativa.
 - **1RM real contra estimado:** o 1RM real é a carga mais alta conseguida da semana (não há hora por série, por isso "última tentativa conseguida" = a de carga mais alta válida). Diferença = estimado − real, em kg e % do real; a tabela mostra também a variação em pontos percentuais face ao mês anterior. Sem 3 cargas filmadas abaixo do 1RM não há perfil nem diferença.
-- **Velocidade mínima pessoal:** média da velocidade da repetição máxima das semanas *anteriores* com máximo; sem nenhuma, usa a de referência (0,31 agachamento, 0,17 supino). Só as anteriores, para o 1RM do mês não depender da própria repetição que se quer comparar. Fica derivada dos dados guardados (não há valor guardado à parte, nada fica dessincronizado na cópia de segurança). Ao fim de poucas semanas é uma média de poucos valores: a precisão não está validada.
+- **Velocidade mínima pessoal:** média da velocidade da repetição máxima das semanas *anteriores* com máximo; sem nenhuma, usa a de referência (0,31 agachamento, 0,33 meio agachamento, 0,17 supino). Só as anteriores, para o 1RM do mês não depender da própria repetição que se quer comparar. Fica derivada dos dados guardados (não há valor guardado à parte, nada fica dessincronizado na cópia de segurança). Ao fim de poucas semanas é uma média de poucos valores: a precisão não está validada.
 - **Cargas de referência:** as que aparecem (séries válidas) em 2 ou mais semanas; diferença = última − primeira semana com essa carga (m/s e %).
 - **Treinador:** os atletas juntam-se pelo id, nunca pelo nome; nomes iguais com ids diferentes mostram-se com uma referência de 4 letras do id (também nos CSV). Semanas com o mesmo nome em telemóveis diferentes juntam-se (as séries passam a apontar para a semana que já existe). Nada disto foi testado com cópias reais de vários telemóveis, só com bases simuladas.
 

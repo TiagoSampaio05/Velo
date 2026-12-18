@@ -1,6 +1,6 @@
 # Velo
 
-App web (PWA) que mede a velocidade, a força e a potência da barra em levantamentos (agachamento, supino, arranque, metida, arremesso) e a velocidade no sprint, só a partir de vídeos filmados no telemóvel. É para uma equipa de atletismo: cada atleta usa no seu telemóvel e o treinador vê o grupo. O dono do projeto é o Tiago (atleta e estudante de engenharia informática).
+App web (PWA) que mede a velocidade, a força e a potência da barra em levantamentos (agachamento, meio agachamento, supino, arranque, metida, arremesso) e a velocidade no sprint, só a partir de vídeos filmados no telemóvel. É para uma equipa de atletismo: cada atleta usa no seu telemóvel e o treinador vê o grupo. O dono do projeto é o Tiago (atleta e estudante de engenharia informática).
 
 ## Ler antes de começar
 
@@ -71,13 +71,13 @@ App web (PWA) que mede a velocidade, a força e a potência da barra em levantam
 
 - Unidades SI. g = 9,81 m/s². y positivo para cima. Massa = massa total da barra (barra + discos), em kg.
 - Tempo real = tempo do ficheiro / fator de câmara lenta.
-- Filtro: Butterworth passa-baixo de 2.ª ordem, aplicado ida e volta, depois de reamostrar a frequência constante. Corte por defeito: 6 Hz (agachamento, supino), 8 Hz (olímpicos), 10 Hz (teste de queda), sempre abaixo de 0,3 × fs.
+- Filtro: Butterworth passa-baixo de 2.ª ordem, aplicado ida e volta, depois de reamostrar a frequência constante. Corte por defeito: 6 Hz (agachamento, meio agachamento, supino), 8 Hz (olímpicos), 10 Hz (teste de queda), sempre abaixo de 0,3 × fs.
 - Velocidade e aceleração por diferenças centrais da posição filtrada.
-- Subida (fase concêntrica): velocidade vertical positiva, com deslocamento mínimo por exercício (12 cm agachamento, 8 cm supino, 25 cm arranque, 20 cm metida, 10 cm arremesso).
+- Subida (fase concêntrica): velocidade vertical positiva, com deslocamento mínimo por exercício (12 cm agachamento, 10 cm meio agachamento, 8 cm supino, 25 cm arranque, 20 cm metida, 10 cm arremesso).
 - VMP: média da velocidade desde o início da subida até ao primeiro instante, depois do pico, em que a aceleração fica abaixo de −g.
 - F = m · (g + a); P = F · v. É a força na barra, não a força no chão.
 - Perda de velocidade = (melhor VMP − VMP da última repetição) / melhor VMP.
-- Velocidades mínimas para estimar o 1RM (aproximadas, a afinar por atleta): 0,31 m/s agachamento, 0,17 m/s supino.
+- Velocidades mínimas para estimar o 1RM (aproximadas, a afinar por atleta): 0,31 m/s agachamento, 0,33 m/s meio agachamento (Conceição et al. 2016), 0,17 m/s supino. O meio agachamento é um exercício separado do agachamento em tudo (perfil, 1RM, MVT pessoal, semanas, histórico, filtros, CSV): nunca misturar.
 - **Dois discos da mesma barra (decidido a 2026-12-18):** ver o disco do outro lado da barra é normal e não é erro do utilizador. É quase impossível arranjar o ângulo exato que o esconde. Não há aviso de "câmara não perpendicular" nem texto a pedir para o esconder. O alvo e a escala vêm sempre só do disco da frente, que é o maior e tapa o outro. O de trás só serve de pista: o vetor entre os dois, medido na calibração, ajuda o seguimento quando o da frente está tapado. Tudo o que se mede no disco (raio, cobertura, achatamento) tem de ignorar o contorno do de trás.
 
 ## Números de referência para testes

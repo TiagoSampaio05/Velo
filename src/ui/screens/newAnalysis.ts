@@ -7,10 +7,11 @@ import { navigate, type Screen } from '../app'
 import { db } from '../db'
 import { el, esc, q } from '../dom'
 import { fmtTime } from '../format'
+import { showHalfSquatGuide } from '../guide'
 import { lastLoad, saveLoad, setPref, stepLoad } from '../prefs'
 import { flow } from '../state'
 
-const ICONS: Record<LiftKey, string> = { agach: '▥', supino: '↗', arranque: '⇡', metida: '⇧', arremesso: '↟' }
+const ICONS: Record<LiftKey, string> = { agach: '▥', meioAgach: '▤', supino: '↗', arranque: '⇡', metida: '⇧', arremesso: '↟' }
 const NEW = '__new__'
 
 export async function newAnalysis(): Promise<Screen> {
@@ -32,6 +33,7 @@ export async function newAnalysis(): Promise<Screen> {
           ${(Object.keys(LIFTS) as LiftKey[]).map(k => `<button class="exercise" data-ex="${k}"><span aria-hidden="true">${ICONS[k]}</span><b>${LIFTS[k].nome}</b></button>`).join('')}
           <button class="exercise exercise-validate" data-ex="${DROP}"><span aria-hidden="true">⤓</span><b>Teste de queda (validação)</b></button>
         </div>
+          <p class="drop-note hidden" id="halfNote">Meio agachamento: desce até ~90° de joelho, sempre à mesma profundidade. <button type="button" class="text-btn" id="halfGuide">O que conta como meio agachamento</button></p>
           <p class="drop-note hidden" id="dropNote">Larga uma bola de uma altura conhecida, em frente a dois pontos de distância medida com fita (por exemplo 1,00 m), e filma com o telemóvel parado. O resultado diz se a escala e o fator de câmara lenta estão certos: a gravidade tem de dar perto de 9,81 m/s².</p></div>
         <div class="field" id="fLoad"><label for="load">Carga utilizada</label><div class="input-unit"><input id="load" type="number" inputmode="decimal" min="0" step="0.5"><span>kg</span></div>
           <div class="load-steps" role="group" aria-label="Ajustar a carga">${[-2.5, 2.5, 5].map(d => `<button type="button" class="btn secondary" data-step="${d}">${d > 0 ? '+' : '−'}${String(Math.abs(d)).replace('.', ',')} kg</button>`).join('')}</div><small class="hint">Inclui o peso total da barra e dos discos.</small></div>
@@ -53,6 +55,7 @@ export async function newAnalysis(): Promise<Screen> {
   const load = q<HTMLInputElement>(root, '#load'), next = q<HTMLButtonElement>(root, '#next')
   const file = q<HTMLInputElement>(root, '#file'), vError = q(root, '#vError'), formError = q(root, '#formError')
 
+  q(root, '#halfGuide').addEventListener('click', showHalfSquatGuide)
   const sync = () => {
     aname.classList.toggle('hidden', athlete.value !== NEW)
     const drop = flow.exercise === DROP
@@ -65,6 +68,7 @@ export async function newAnalysis(): Promise<Screen> {
     if (rep) q(root, '#repeatNote').innerHTML = `<b>Próxima série:</b> ${esc(flow.athleteName)} · ${esc(LIFTS[flow.exercise as LiftKey].nome)} · disco de ${flow.diameterCm} cm · ${recFps ? `câmara lenta ${recFps} fps` : 'sem câmara lenta'}. <button type="button" class="text-btn" id="changeCfg">Mudar</button>`
     q(root, '#fLoad').classList.toggle('hidden', drop)
     q(root, '#dropNote').classList.toggle('hidden', !drop)
+    q(root, '#halfNote').classList.toggle('hidden', flow.exercise !== 'meioAgach')
     root.querySelectorAll<HTMLElement>('.seg').forEach(b => { const on = Number(b.dataset.rec) === recFps; b.classList.toggle('active', on); b.setAttribute('aria-checked', String(on)) })
     const fps = flow.src?.fps
     const factor = fps ? (flow.src ? slowFactor(recFps, flow.src.fps) : 1) : 0

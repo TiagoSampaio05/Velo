@@ -5,6 +5,9 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e 
 
 ## [Por lançar]
 
+### Adicionado
+- **Meio agachamento** (`meioAgach`), exercício separado do agachamento em tudo: perfil carga–velocidade, 1RM estimado, velocidade mínima pessoal (referência 0,33 m/s, Conceição et al. 2016; aproximada), semanas de testes, histórico, filtros e CSV. Filtro de 6 Hz, subida mínima 10 cm e 0,3 s (palpites), limite de plausibilidade 55 cm, mesmas regras de tirar/pousar a barra e passos de saída do agachamento. Guia "Meio agachamento: que profundidade" (descer até ~90° de joelho, sempre a mesma), aberto na Nova análise. Testado só com sintéticos (subidas de 35 cm) e e2e; sem vídeo real.
+
 ## [0.4.0] - 2026-12-18
 
 ### Corrigido

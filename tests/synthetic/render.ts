@@ -48,7 +48,7 @@ export interface Variant {
   failed?: boolean
 }
 
-export type ExerciseName = 'agach' | 'supino'
+export type ExerciseName = 'agach' | 'meioAgach' | 'supino'
 
 /** `move` desloca a barra (dx, dy em m) com perfil cosseno; `down` e `up` são as descidas e subidas das repetições (as únicas que contam). */
 export interface Segment { kind: 'still' | 'down' | 'up' | 'move'; dur: number; dx?: number; dy?: number }
@@ -66,15 +66,16 @@ export interface Motion {
   start: { x: number; y: number }
 }
 
-/** Agachamento: 2 subidas de 50 cm em 0,95 s e 1,15 s. Supino: 2 subidas de 40 cm em 0,8 s e 1,0 s, com pausa no peito. */
+/** Agachamento: 2 subidas de 50 cm em 0,95 s e 1,15 s. Meio agachamento: 2 subidas de 35 cm em 0,8 s e 0,95 s. Supino: 2 subidas de 40 cm em 0,8 s e 1,0 s, com pausa no peito. */
 export function motionFor(ex: ExerciseName, v: Pick<Variant, 'unrack' | 'steps' | 'rackEnd' | 'big' | 'pauseS' | 'failed'> = {}): Motion {
-  const depth = ex === 'agach' ? 0.5 : 0.4
-  const ups = ex === 'agach' ? [0.95, 1.15] : [0.8, 1.0]
-  const downDur = ex === 'agach' ? 0.85 : 1.1
-  const pause = v.pauseS ?? (ex === 'agach' ? 0.12 : 0.3)
+  const squat = ex !== 'supino'
+  const depth = ex === 'agach' ? 0.5 : ex === 'meioAgach' ? 0.35 : 0.4
+  const ups = ex === 'agach' ? [0.95, 1.15] : ex === 'meioAgach' ? [0.8, 0.95] : [0.8, 1.0]
+  const downDur = ex === 'agach' ? 0.85 : ex === 'meioAgach' ? 0.75 : 1.1
+  const pause = v.pauseS ?? (squat ? 0.12 : 0.3)
   const segments: Segment[] = [{ kind: 'still', dur: 0.5 }]
   if (v.unrack) segments.push({ kind: 'move', dur: 0.6, dx: v.big ? 0.25 : 0.15, dy: v.big ? 0.15 : 0.05 }, { kind: 'still', dur: 0.4 })
-  if (v.steps && ex === 'agach') {
+  if (v.steps && squat) {
     for (let i = 0; i < 3; i++) segments.push({ kind: 'move', dur: 0.5, dx: -0.08, dy: 0.04 }, { kind: 'move', dur: 0.5, dy: -0.04 })
     segments.push({ kind: 'still', dur: 0.6 })
   }
@@ -100,7 +101,7 @@ export function motionFor(ex: ExerciseName, v: Pick<Variant, 'unrack' | 'steps' 
   return {
     segments, depth, posAt: tt => at(tt).y, xAt: tt => at(tt).x, duration: t,
     expected: ups.map(T => ({ vm: depth / T, peak: depth * Math.PI / (2 * T), disp: depth, dur: T })),
-    start: { x: 250, y: ex === 'agach' ? 150 : 170 },
+    start: { x: 250, y: squat ? 150 : 170 },
   }
 }
 

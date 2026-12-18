@@ -10,7 +10,7 @@ import { loadVelocityProfile, type Fit } from './profiles'
  * - Repetição máxima da semana = a melhor repetição (VMP; pico nos olímpicos) da série com a carga mais alta conseguida.
  *   Tentativas falhadas (marcadas, ou sem nenhuma repetição contada) aparecem, mas nunca contam como máximo.
  * - 1RM estimado da semana = reta carga–velocidade das séries válidas *abaixo* da carga máxima (a subida de cargas), levada até à
- *   velocidade mínima. Precisa de 3 cargas diferentes. Só existe nos exercícios com velocidade mínima (agachamento e supino).
+ *   velocidade mínima. Precisa de 3 cargas diferentes. Só existe nos exercícios com velocidade mínima (agachamento, meio agachamento e supino).
  * - Velocidade mínima usada: a pessoal (média da velocidade da repetição máxima das semanas *anteriores* com máximo) se existir,
  *   senão a de referência do exercício. Usar só as anteriores evita que o 1RM do mês dependa da própria repetição que se quer comparar.
  */

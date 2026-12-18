@@ -5,6 +5,7 @@ import { FLAT_WARN } from '../tracking/ellipse'
 /** Limites do que é normal por exercício: acima disto é quase de certeza uma escala ou um seguimento errados. Palpites, a afinar com vídeos reais. */
 export const LIMITS: Record<LiftKey, { dispM: number; peakMs: number }> = {
   agach: { dispM: 1.0, peakMs: 2.5 },
+  meioAgach: { dispM: 0.55, peakMs: 2.5 },
   supino: { dispM: 0.8, peakMs: 2.0 },
   arranque: { dispM: 1.8, peakMs: 3.5 },
   metida: { dispM: 1.6, peakMs: 3.0 },

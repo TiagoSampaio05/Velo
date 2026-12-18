@@ -1,6 +1,6 @@
 # 60 fps; câmara lenta só nos olímpicos
 
-Agachamento e supino: filma em vídeo normal a **60 fps**.
+Agachamento, meio agachamento e supino: filma em vídeo normal a **60 fps**.
 
 Nos olímpicos (arranque, metida, arremesso) a câmara lenta a **120 fps** apanha melhor a velocidade da barra. 240 fps só com boa luz.
 
