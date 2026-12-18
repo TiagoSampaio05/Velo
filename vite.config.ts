@@ -33,5 +33,6 @@ export default defineConfig({
       },
     }),
   ],
-  test: { include: ['tests/**/*.test.ts'] },
+  // os testes sintéticos desenham centenas de frames: o limite por defeito (5 s) falha em máquinas lentas como o CI
+  test: { include: ['tests/**/*.test.ts'], testTimeout: 120_000 },
 })

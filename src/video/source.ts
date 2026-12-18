@@ -13,6 +13,9 @@ export class VideoSource {
   private url = ''
   w = 0
   h = 0
+  /** Dimensões do ficheiro (a análise trabalha numa versão reduzida: w e h). */
+  nativeW = 0
+  nativeH = 0
   duration = 0
   /** fps do ficheiro (não da gravação). */
   fps = 30
@@ -35,6 +38,8 @@ export class VideoSource {
       v.src = this.url
     })
     if (!v.videoWidth || !Number.isFinite(v.duration)) throw new Error('Não consegui ler as dimensões ou a duração do vídeo.')
+    this.nativeW = v.videoWidth
+    this.nativeH = v.videoHeight
     const s = Math.min(1, MAX_SIDE / Math.max(v.videoWidth, v.videoHeight))
     this.w = this.canvas.width = Math.round(v.videoWidth * s)
     this.h = this.canvas.height = Math.round(v.videoHeight * s)
@@ -54,7 +59,9 @@ export class VideoSource {
     const target = Math.max(0, Math.min(this.duration, t + 0.25 / this.fps))
     let frameTime: number | null = null
     const rvfc = 'requestVideoFrameCallback' in v
-    const handle = rvfc ? v.requestVideoFrameCallback((_n, md) => { frameTime = md.mediaTime }) : 0
+    let frameShown: () => void = () => {}
+    const shown = new Promise<void>(ok => { frameShown = ok })
+    const handle = rvfc ? v.requestVideoFrameCallback((_n, md) => { frameTime = md.mediaTime; frameShown() }) : 0
     if (Math.abs(v.currentTime - target) > 1e-4) {
       await new Promise<void>(ok => {
         const done = () => { v.removeEventListener('seeked', done); clearTimeout(timer); ok() }
@@ -64,7 +71,8 @@ export class VideoSource {
       })
     }
     // o frame novo é apresentado logo a seguir ao 'seeked'; dá-lhe um instante para chegar
-    for (let i = 0; rvfc && frameTime === null && i < 15; i++) await new Promise(r => setTimeout(r, 10))
+    // (espera pelo próprio callback, em vez de sondar de 10 em 10 ms; limite de 150 ms como antes)
+    if (rvfc && frameTime === null) await Promise.race([shown, new Promise(r => setTimeout(r, 150))])
     if (rvfc && frameTime === null) v.cancelVideoFrameCallback(handle)
     this.cx.drawImage(v, 0, 0, this.w, this.h)
     return resolveFrameTime(frameTime, t)

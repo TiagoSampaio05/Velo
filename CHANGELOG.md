@@ -5,6 +5,50 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e 
 
 ## [Por lançar]
 
+## [0.3.0] - 2026-12-18
+
+**Pré-lançamento.** Só validado com vídeos sintéticos e com os dois vídeos reais da 0.2.0; nada com levantamentos reais no ginásio.
+
+### Adicionado
+- **1RM real contra estimado** por semana de testes: 1RM real e a velocidade dessa repetição, perfil carga–velocidade dos aquecimentos (só as séries abaixo do 1RM), 1RM estimado, diferença em kg e % e a sua evolução de mês para mês. O guia manda filmar todas as séries da subida de cargas.
+- **Semanas de testes:** ao guardar, "É um teste" associa a análise a uma semana (mês e nome propostos, editáveis) e "Tentativa falhada" guarda-a sem contar como máximo. A repetição máxima da semana é a melhor repetição da carga mais alta conseguida.
+- **Histórico, vista principal:** evolução entre semanas de testes por atleta e exercício (carga máxima e velocidade da repetição máxima por mês, cargas de referência repetidas entre meses com a diferença, 1RM estimado, tentativas de cada semana). As análises de treino ficam no separador "Treino".
+- **Velocidade mínima pessoal:** a da repetição máxima das semanas anteriores substitui a de referência no 1RM estimado; a tabela mostra qual foi usada.
+- **Treinador:** a importação junta os atletas pelo id (dois "João" de telemóveis diferentes não se misturam e distinguem-se por uma referência), junta semanas de testes com o mesmo nome e mostra um resumo do que entra por atleta. CSV por semana de testes. Cópia de segurança v2 (as v1 abrem-se na mesma); IndexedDB v3.
+- Guia "Como fazer uma semana de testes" (`docs/guia/semana-de-testes.md`, em Definições).
+- **Supino com pausa** (até ~3 s parado no peito) conta; **repetição falhada ou parcial** (abaixo de 80% da amplitude das outras) fica "falhada": aparece no gráfico, mas fora da VMP, da perda de velocidade e do perfil carga-velocidade.
+- **Câmara na diagonal:** mede o achatamento do disco (ajuste de elipse); acima de 10% os Resultados avisam "filma mais de lado: a escala pode estar errada".
+- **"A verificar":** limites por exercício (deslocamento, pico, frames incertos) marcam a análise com o motivo, nos Resultados, no Histórico e no Início.
+- **Vídeos 4K:** aviso ao carregar e nota no guia de filmagem (1080p a 60 fps). Medido com um 4K sintético: 1,9 s por segundo de vídeo contra 1,1 s a 640×480.
+- **Próxima série** nos Resultados; **carga** com botões −2,5 / +2,5 / +5 kg e a última carga por atleta e exercício como valor inicial.
+- Teste e2e **sem rede** (service worker ativo, build servido).
+- **Tirar, pousar e ajustar a barra não contam como repetições** (supino e agachamento): uma subida só conta com uma descida mesmo antes (≥ 60%), sobretudo vertical e com amplitude ≥ 50% da mediana. As outras ficam a cinzento nos gráficos, com o motivo e o rótulo ("tirar da barra", "pousar", "ajuste"); tocar numa subida (gráfico ou lista) inclui ou exclui, as métricas e a perda de velocidade recalculam e a escolha guarda-se com a análise. Só testado com vídeos sintéticos; os olímpicos não mudam.
+- **Corte automático por defeito** ("Proposto automaticamente"), com o botão "Usar o vídeo inteiro"; se mexeres no corte, nunca mais muda sozinho.
+- **Definições:** atletas (acrescentar, renomear, apagar com confirmação e o número de análises que leva), exercício e diâmetro do disco por defeito, estado do armazenamento persistente.
+- **Cópia de segurança:** guardar e restaurar um ficheiro JSON com atletas, análises e testes de queda (valida o ficheiro, mostra o que acrescenta e substitui, nunca apaga).
+- **Corte automático** do início e do fim da série na calibração (movimento à volta do disco, 0,5 s de margem).
+- Os Resultados mostram quanto demorou a análise, por segundo de vídeo, e onde foi o tempo.
+- **Testes de robustez:** banco de vídeos sintéticos difíceis (8 variantes em agachamento e supino) e testes ponta a ponta com Playwright, por localhost e por http num IP da rede (contexto não seguro), com job `e2e` no CI.
+- **Histórico:** análises guardadas agrupadas por atleta e exercício (filtros por atleta e exercício; testes de queda quando não há filtro), cartões com nº de análises, melhor velocidade e carga máxima, e o gráfico carga–velocidade (melhor VMP por carga, ou pico nos olímpicos) com reta de mínimos quadrados, R² e contagem de inversões. O R² só aparece com 3 cargas diferentes. **Copiar CSV** copia as análises filtradas (se a área de transferência não estiver disponível, mostra o texto para copiar à mão).
+- **Guia de filmagem** em 4 ecrãs curtos, mostrado na primeira utilização e que se pode rever em "Mais". O texto está em `docs/guia/*.md` (a mesma fonte servirá ao README da 1.0.0).
+- **Explicação das métricas:** tocar em VM, VMP, pico, perda de velocidade, força ou potência nos Resultados abre uma explicação curta (de `docs/guia/metricas.md`).
+
+### Alterado
+- Análise mais rápida: o frame seguinte é lido enquanto o worker segue o atual (vídeo real 1080p no Chrome do Mac: 16,6 s → 10,1 s, mesmos resultados).
+
+### Corrigido
+- A deteção automática do disco falhava com luz a piscar (faixas de brilho): o limiar de arestas tem agora um piso relativo ao p99,5.
+- Marcas do eixo das velocidades com 2 casas quando o passo é 0,25 (0,75 já não aparece como 0,8).
+
+### Limitações conhecidas
+
+- **Sem discos reais no ginásio:** nada foi testado com levantamentos reais, com discos verdadeiros.
+- **Limites que são palpites:** os das regras de repetição (tirar/pousar, falhada: 60%, 80%, 50%, 3 cm) e dos avisos ("a verificar", disco achatado: 10%) foram validados só com vídeos sintéticos.
+- **VM 1–4% abaixo do valor real** (sintéticos e barra falsa).
+- **O pico é sensível ao ruído do seguimento** em vídeo real.
+- **Sem comparação com encoder nem com células fotoelétricas.**
+- Safari do iPhone, offline instalado, importação de cópias reais de vários telemóveis e o 1RM estimado (velocidade mínima pessoal) por validar.
+
 ## [0.2.0] - 2026-12-17
 
 **Pré-lançamento.** O tempo e a escala foram verificados com um teste de queda livre real em câmara lenta (g = 10,06 m/s², +2,6%, num só vídeo), e o seguimento com um vídeo real de uma "barra falsa" (sinal de 70 cm). **Ainda não há testes com levantamentos reais, no ginásio, com discos verdadeiros.**

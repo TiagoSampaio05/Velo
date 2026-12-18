@@ -26,3 +26,7 @@ export const DEFAULT_REC_FPS = 0
 
 /** Fator de câmara lenta = fps de gravação / fps do ficheiro (arredondado, mínimo 1); 0 fps de gravação = velocidade normal. */
 export const slowFactor = (recFps: number, fileFps: number) => (recFps > 0 ? Math.max(1, Math.round(recFps / fileFps)) : 1)
+
+/** A partir deste lado maior (px) o vídeo conta como 4K: a análise demora mais e não ganha precisão. */
+export const UHD_SIDE = 2560
+export const isUhd = (w: number, h: number) => Math.max(w, h) >= UHD_SIDE

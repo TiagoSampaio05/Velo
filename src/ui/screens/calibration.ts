@@ -1,6 +1,8 @@
 import { DROP, exerciseName } from '../../analysis/exercises'
+import { discFlattening } from '../../tracking/ellipse'
 import { scaleFromDisc } from '../../tracking/disc'
 import { navigate, type Screen } from '../app'
+import { autoTrim, frameActivity } from '../../analysis/autotrim'
 import { el, q } from '../dom'
 import { FrameCanvas, type Pt } from '../frameCanvas'
 import { fmt, fmtTime } from '../format'
@@ -42,8 +44,9 @@ export function calibration(): Screen {
     </div>
     <div class="trim-panel panel"><div><span class="eyebrow">2 · Intervalo da série</span><b>Recorta o início e o fim</b></div>
       <div class="trim-track" id="trim"><i id="trimFill"></i><span class="trim-handle left" id="hL" role="slider" aria-label="Início da série"></span><span class="trim-handle right" id="hR" role="slider" aria-label="Fim da série"></span></div>
-      <span class="mono" id="trimLabel"></span>
-      <div class="trim-actions"><button class="btn secondary" id="setL">Início aqui</button><button class="btn secondary" id="setR">Fim aqui</button></div></div>
+      <span class="mono" id="trimLabel"></span><span class="tag success hidden" id="trimTag">Proposto automaticamente</span>
+      <div class="trim-actions"><button class="btn secondary" id="setL">Início aqui</button><button class="btn secondary" id="setR">Fim aqui</button></div>
+      <button class="btn secondary ${drop ? 'hidden' : ''}" id="autoTrim">Corte automático</button><button class="btn secondary ${drop ? 'hidden' : ''}" id="useAll">Usar o vídeo inteiro</button></div>
   </section>`)
 
   const fc = new FrameCanvas(src)
@@ -54,6 +57,8 @@ export function calibration(): Screen {
   let token = 0
   let seeking = Promise.resolve()
   let dead = false
+  /** true enquanto o corte automático percorre o vídeo (o botão Confirmar espera). */
+  let scanning = false
   /** true se o disco foi detetado sozinho (e não marcado à mão). */
   let auto = false
 
@@ -67,6 +72,7 @@ export function calibration(): Screen {
     const f = q(root, '#trimFill')
     f.style.left = pct(flow.trimStart); f.style.right = `${100 - (flow.trimEnd / dur) * 100}%`
     setText('#trimLabel', `${fmtTime(flow.trimStart)} — ${fmtTime(flow.trimEnd)}`)
+    q(root, '#trimTag').classList.toggle('hidden', flow.trimMode !== 'auto')
   }
   const paintClock = () => {
     setText('#now', fmtTime(cur))
@@ -80,7 +86,7 @@ export function calibration(): Screen {
     return seeking
   }
 
-  const setPanel = (h3: string, help: string, ready: boolean) => { setText('#h3', h3); setText('#help', help); ok.disabled = !ready }
+  const setPanel = (h3: string, help: string, ready: boolean) => { setText('#h3', h3); setText('#help', help); ok.disabled = !ready || scanning }
 
   /** Painel e sobreposições do modo levantamento (disco). */
   const paintLift = () => {
@@ -124,6 +130,8 @@ export function calibration(): Screen {
   }
   const paint = () => (drop ? paintDrop() : paintLift())
 
+  /** Mede o achatamento do disco no frame que está no ecrã (centro e raio já confirmados). */
+  const measureFlat = () => { flow.discFlat = flow.target && flow.discR > 0 ? discFlattening(src.gray(), flow.target.x, flow.target.y, flow.discR) : null }
   const detect = async () => {
     const my = ++token
     phase = 'detecting'; flow.target = null; flow.discR = 0; paint()
@@ -132,10 +140,14 @@ export function calibration(): Screen {
     const d = await tracking().findDisc(src.gray(), Math.max(12, Math.round(side * 0.03)), Math.round(side * 0.3))
     if (my !== token || dead) return
     if (d && d.coverage >= 0.5) {
-      flow.target = { x: d.x, y: d.y }; flow.discR = d.r; phase = 'ready'; auto = true
+      flow.target = { x: d.x, y: d.y }; flow.discR = d.r; phase = 'ready'; auto = true; measureFlat()
     } else { phase = 'center'; auto = false }
     paint()
+    maybeAutoTrim()
   }
+
+  /** Corte automático por defeito: uma vez por vídeo, assim que o disco está confirmado, se o utilizador ainda não cortou. */
+  const maybeAutoTrim = () => { if (!drop && phase === 'ready' && flow.trimMode === 'none') void runAutoTrim() }
 
   /** O início da série mudou: o disco volta a ser procurado; no teste de queda a bola tem de ser marcada de novo. */
   const startChanged = () => {
@@ -149,7 +161,7 @@ export function calibration(): Screen {
     if (phase === 'detecting') return
     if (cur > flow.trimEnd - MIN_GAP) { setText('#help', 'O alvo tem de estar antes do fim da série.'); return }
     if (phase === 'center') { auto = false; flow.trimStart = cur; flow.target = p; flow.discR = 0; phase = 'edge'; paintTrim() }
-    else if (phase === 'edge' && flow.target) { flow.discR = Math.max(4, Math.hypot(p.x - flow.target.x, p.y - flow.target.y)); phase = 'ready' }
+    else if (phase === 'edge' && flow.target) { flow.discR = Math.max(4, Math.hypot(p.x - flow.target.x, p.y - flow.target.y)); phase = 'ready'; measureFlat(); paint(); maybeAutoTrim(); return }
     else if (flow.target) { flow.trimStart = cur; flow.target = p; paintTrim() }
     paint()
   }
@@ -175,7 +187,7 @@ export function calibration(): Screen {
       const b = q(root, '#trim').getBoundingClientRect()
       return Math.max(0, Math.min(1, (e.clientX - b.left) / b.width)) * dur
     }
-    handle.addEventListener('pointerdown', e => { on = true; handle.setPointerCapture(e.pointerId); e.preventDefault() })
+    handle.addEventListener('pointerdown', e => { markManual(); on = true; handle.setPointerCapture(e.pointerId); e.preventDefault() })
     handle.addEventListener('pointermove', e => {
       if (!on) return
       const v = t(e)
@@ -187,8 +199,70 @@ export function calibration(): Screen {
   }
   drag(q(root, '#hL'), 'L'); drag(q(root, '#hR'), 'R')
 
-  q(root, '#setL').addEventListener('click', () => { flow.trimStart = Math.min(cur, flow.trimEnd - MIN_GAP); paintTrim(); void show(flow.trimStart).then(startChanged) })
-  q(root, '#setR').addEventListener('click', () => { flow.trimEnd = Math.max(cur, flow.trimStart + MIN_GAP); paintTrim() })
+  q(root, '#setL').addEventListener('click', () => { markManual(); flow.trimStart = Math.min(cur, flow.trimEnd - MIN_GAP); paintTrim(); void show(flow.trimStart).then(startChanged) })
+  q(root, '#setR').addEventListener('click', () => { markManual(); flow.trimEnd = Math.max(cur, flow.trimStart + MIN_GAP); paintTrim() })
+
+  /** O utilizador mexeu no corte: a partir daqui nunca se muda sozinho. Cancela um corte automático em curso. */
+  function markManual() {
+    flow.trimMode = 'manual'
+    scanning = false
+    q(root, '#trimTag').classList.add('hidden')
+    autoBtn.textContent = 'Corte automático'
+  }
+  q(root, '#useAll').addEventListener('click', () => {
+    markManual()
+    flow.trimStart = 0; flow.trimEnd = dur
+    paintTrim()
+    void show(0).then(startChanged)
+  })
+
+  // corte automático: percorre o vídeo a 10 amostras/s, mede o movimento à volta do disco e propõe início e fim.
+  // Corre sozinho quando o disco é detetado (só se o corte ainda não foi decidido) e também no botão.
+  const autoBtn = q<HTMLButtonElement>(root, '#autoTrim')
+  const runAutoTrim = async () => {
+    if (scanning || drop) return
+    scanning = true
+    autoBtn.textContent = 'Cancelar corte'
+    paint()
+    let result: { start: number; end: number } | null = null
+    let cancelled = false
+    try {
+      const step = 0.1
+      const n = Math.floor(dur / step) + 1
+      const x0 = flow.target && flow.discR > 0 ? flow.target.x - 1.3 * flow.discR : 0
+      const x1 = flow.target && flow.discR > 0 ? flow.target.x + 1.3 * flow.discR : src.w
+      const times: number[] = [], act: number[] = []
+      let prev: ReturnType<typeof src.gray> | null = null
+      for (let i = 0; i < n && scanning && !dead; i++) {
+        const t = await src.seek(i * step)
+        const g = src.gray()
+        times.push(t); act.push(prev ? frameActivity(prev, g, x0, x1) : 0)
+        prev = g
+        if (i % 5 === 0) setText('#trimLabel', `A procurar o movimento… ${Math.round((i / n) * 100)}%`)
+      }
+      if (dead) return
+      cancelled = !scanning
+      if (!cancelled) result = autoTrim(times, act, dur)
+    } catch (e) {
+      setText('#help', `Não consegui cortar sozinho: ${e instanceof Error ? e.message : e}`)
+      cancelled = true
+    }
+    scanning = false
+    autoBtn.textContent = 'Corte automático'
+    if (flow.trimMode === 'manual') { paintTrim(); paint(); return } // o utilizador mexeu entretanto: o corte dele vale
+    if (!result) {
+      if (!cancelled) { flow.trimMode = 'tried'; setText('#help', 'Não encontrei um movimento claro neste vídeo. Corta à mão com “Início aqui” e “Fim aqui”.') }
+      else flow.trimMode = 'tried'
+      paintTrim(); paint(); void show(flow.trimStart)
+      return
+    }
+    flow.trimMode = 'auto'
+    flow.trimStart = result.start; flow.trimEnd = Math.max(result.end, result.start + MIN_GAP)
+    paintTrim()
+    await show(flow.trimStart)
+    await startChanged() // o disco é procurado outra vez no novo início
+  }
+  autoBtn.addEventListener('click', () => { if (scanning) { markManual(); return } flow.trimMode = 'none'; void runAutoTrim() }) // segundo toque cancela
   const step = (d: number) => void show(cur + d / src.fps)
   q(root, '#back').addEventListener('click', () => step(-1))
   q(root, '#fwd').addEventListener('click', () => step(1))

@@ -2,6 +2,7 @@ import type { ExerciseKey } from '../analysis/exercises'
 import type { TrackSample } from '../tracking/manager'
 import { TrackingClient } from '../tracking/client'
 import type { VideoSource } from '../video/source'
+import { LIFTS } from '../analysis/exercises'
 import { getPref } from './prefs'
 
 /** Estado da análise em curso (Nova análise → Calibração → A analisar → Resultados). */
@@ -12,27 +13,43 @@ export interface Flow {
   massKg: number
   /** Fator de câmara lenta: fps da gravação ÷ fps do ficheiro (1 = velocidade normal). */
   slow: number
+  /** fps a que a câmara gravou (0 = não foi câmara lenta), como o utilizador respondeu; serve à "Próxima série". */
+  recFps: number
+  /** true na "Próxima série": atleta, exercício, disco e câmara lenta vêm da série anterior. */
+  repeat: boolean
   fileName: string
   src: VideoSource | null
   /** Início e fim da série, em segundos do ficheiro. O seguimento começa em trimStart, onde está o alvo. */
   trimStart: number
   trimEnd: number
+  /** Como o corte foi decidido: 'none' = ainda não, 'auto' = proposto automaticamente, 'tried' = o automático não achou movimento, 'manual' = o utilizador mexeu (nunca se muda sozinho). */
+  trimMode: 'none' | 'auto' | 'tried' | 'manual'
   target: { x: number; y: number } | null
   /** Raio do disco em px de trabalho e diâmetro real em cm. */
   discR: number
   diameterCm: number
   mPerPx: number
+  /** Achatamento do disco (0 = círculo), medido no frame de calibração; null se não deu para medir. Acima de ~10% a câmara está na diagonal. */
+  discFlat: number | null
   /** Teste de queda: dois pontos de referência (px) e a distância real entre eles (m). */
   refPts: Array<{ x: number; y: number }>
   refDistM: number
   samples: TrackSample[]
+  /** Tempos da última análise (ms), para saber onde o tempo vai: ler o frame (seek), converter a cinzento e seguir. */
+  stats: { frames: number; videoS: number; totalMs: number; seekMs: number; grayMs: number; trackMs: number } | null
+}
+
+/** Exercício por defeito da Nova análise (Definições); supino se não houver ou for inválido. */
+const defaultExercise = (): ExerciseKey => {
+  const k = getPref('velo.exercise')
+  return k && k in LIFTS ? (k as ExerciseKey) : 'supino'
 }
 
 const fresh = (): Flow => ({
-  athleteId: getPref('velo.athlete') ?? '', athleteName: '', exercise: 'supino', massKg: 60, slow: 1,
-  fileName: '', src: null, trimStart: 0, trimEnd: 0, target: null, discR: 0,
+  athleteId: getPref('velo.athlete') ?? '', athleteName: '', exercise: defaultExercise(), massKg: 60, slow: 1, recFps: 0, repeat: false,
+  fileName: '', src: null, trimStart: 0, trimEnd: 0, trimMode: 'none', target: null, discR: 0, discFlat: null,
   diameterCm: Number(getPref('velo.diameter')) || 45, mPerPx: 0,
-  refPts: [], refDistM: Number(getPref('velo.refdist')) || 1, samples: [],
+  refPts: [], refDistM: Number(getPref('velo.refdist')) || 1, samples: [], stats: null,
 })
 
 export const flow: Flow = fresh()
@@ -41,6 +58,13 @@ export const flow: Flow = fresh()
 export function resetFlow() {
   flow.src?.dispose()
   Object.assign(flow, fresh())
+}
+
+/** Próxima série: mesmo atleta, exercício, diâmetro do disco e câmara lenta; só falta o vídeo e a carga. */
+export function nextSeries() {
+  const keep = { athleteId: flow.athleteId, athleteName: flow.athleteName, exercise: flow.exercise, slow: flow.slow, recFps: flow.recFps, diameterCm: flow.diameterCm, massKg: flow.massKg }
+  resetFlow()
+  Object.assign(flow, keep, { repeat: true })
 }
 
 let client: TrackingClient | null = null

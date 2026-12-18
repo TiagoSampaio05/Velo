@@ -1,4 +1,7 @@
-import { analyseLift, type LiftResult, type Rep } from '../../analysis/lift'
+import { analyseLift, isCounted, velocityLoss, type LiftResult, type Rep } from '../../analysis/lift'
+import { plausibilityIssues } from '../../analysis/plausibility'
+import { findWeek, monthOf, weekNameFor } from '../../analysis/testWeeks'
+import { RULES } from '../../analysis/validity'
 import { DROP, LIFTS } from '../../analysis/exercises'
 import { ALGORITHM_VERSION } from '../../analysis/version'
 import { requestPersistence } from '../../storage/repo'
@@ -9,7 +12,8 @@ import { pathChart, responsive, velocityChart } from '../charts'
 import { db } from '../db'
 import { el, esc, q } from '../dom'
 import { fmt } from '../format'
-import { flow } from '../state'
+import { showMetric, type MetricKey } from '../metricHelp'
+import { flow, nextSeries, resetFlow } from '../state'
 import { dropResults } from './dropResults'
 
 const msg = (title: string, text: string, back: string) => ({
@@ -27,70 +31,164 @@ export function results(): Screen {
 
   const retry = (s: { el: HTMLElement }) => { q(s.el, '#back').addEventListener('click', () => void navigate('calibration')); return s }
   if ('err' in r) return retry(msg('Não consegui analisar', r.err, 'Rever a calibração'))
-  if (!r.reps.length) {
-    return retry(msg('Sem repetições válidas', `Não encontrei nenhuma subida com mais de ${fmt(ex.minD * 100, 0)} cm. Confirma a calibração (diâmetro do disco) e se o vídeo inclui a série inteira.`, 'Rever a calibração'))
+  if (!r.ascents.length) {
+    return retry(msg('Sem repetições válidas', `Não encontrei nenhuma subida com mais de ${fmt((ex.kind === 'slow' ? RULES.candidateMinD : ex.minD) * 100, 0)} cm. Confirma a calibração (diâmetro do disco) e se o vídeo inclui a série inteira.`, 'Rever a calibração'))
   }
 
   const oly = ex.kind === 'oly'
-  const reps = r.reps
-  const best = reps.reduce((b, p, i) => ((oly ? p.pv > reps[b]!.pv : p.mpv > reps[b]!.mpv) ? i : b), 0)
-  const B = reps[best]!
+  /** Todas as subidas detetadas, por ordem; o utilizador pode incluir ou excluir cada uma (as métricas recalculam). */
+  const ascents: Rep[] = r.ascents.map(a => ({ ...a }))
   const when = new Date().toLocaleString('pt-PT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
-  const maxPeakPower = Math.max(...reps.map(p => p.pp))
   const lowConf = flow.samples.filter(s => s.state !== 'good').length
-
-  const row = (p: Rep, i: number) => `<div class="rep-row${i === best ? ' best' : ''}"><b>${String(i + 1).padStart(2, '0')}${i === best ? ' <i>Melhor</i>' : ''}</b><span>${fmt(p.mv)}</span><span>${fmt(p.mpv)}</span><span>${fmt(p.pv)}</span><span>${fmt(p.disp * 100, 1)}</span><span>${fmt(p.fm, 0)}</span><span>${fmt(p.pm, 0)}</span><span>${fmt(p.pp, 0)}</span></div>`
+  /** Id da análise já guardada: guardar outra vez, depois de mudar o que conta, atualiza em vez de duplicar. */
+  let savedId: string | null = null
+  const disposers: Array<() => void> = []
 
   const root = el(`<section>
-    <div class="page-head"><div><p class="eyebrow">Análise concluída · ${when}</p><h1>${esc(ex.nome)}<span class="accent">.</span></h1><p class="muted">${esc(flow.athleteName)} · ${fmt(flow.massKg, 1)} kg · ${reps.length} ${reps.length === 1 ? 'repetição' : 'repetições'}</p></div>
-      <div class="head-actions"><button class="btn secondary" id="again">Nova análise</button><button class="btn primary" id="save">Guardar análise</button></div></div>
+    <div class="page-head"><div id="titleBox"></div>
+      <div class="head-actions"><button class="btn secondary" id="again">Nova análise</button><button class="btn secondary" id="nextSet">Próxima série</button><button class="btn primary" id="save">Guardar análise</button></div></div>
     <p class="field-error hidden" id="saveErr" role="alert"></p>
-    <div class="result-hero"><div><span class="eyebrow light">${oly ? 'Pico de velocidade' : 'VMP · Velocidade média propulsiva'}</span><div class="big-metric">${fmt(oly ? B.pv : B.mpv)} <small>m/s</small></div><span class="positive">Melhor repetição: ${best + 1}</span></div>
-      <div class="result-hero-meta"><div><span>Carga</span><b>${fmt(flow.massKg, 1)} kg</b></div><div><span>Repetições</span><b>${String(reps.length).padStart(2, '0')}</b></div><div><span>Exercício</span><b>${esc(ex.nome)}</b></div></div><div class="hero-orbit"></div></div>
-    <div class="metric-grid">
-      <div class="metric-card"><span>${oly ? 'VMP' : 'Pico de velocidade'}</span><b>${fmt(oly ? B.mpv : B.pv)} <small>m/s</small></b><em>Repetição ${best + 1}</em></div>
-      <div class="metric-card"><span>Potência pico</span><b>${fmt(maxPeakPower, 0)} <small>W</small></b><em>Força na barra, não no chão</em></div>
-      <div class="metric-card"><span>Perda de velocidade</span><b>${r.loss === null ? '—' : fmt(r.loss, 1)} <small>${r.loss === null ? '' : '%'}</small></b><em>${r.loss === null ? (oly ? 'Não se aplica aos olímpicos' : 'Precisa de 2 repetições') : 'Da melhor VMP à última repetição'}</em></div>
-      <div class="metric-card"><span>Deslocamento</span><b>${fmt(B.disp * 100, 1)} <small>cm</small></b><em>Subida da repetição ${best + 1}</em></div>
+    <div class="panel form-panel test-box" id="testBox">
+      <label class="check"><input type="checkbox" id="isTest"> <b>É um teste</b> <span class="muted">(entra numa semana de testes, para comparar entre meses)</span></label>
+      <div class="test-fields hidden" id="testFields">
+        <div class="field"><label for="weekMonth">Mês</label><input id="weekMonth" class="text-input" type="month"></div>
+        <div class="field"><label for="weekName">Semana de testes</label><input id="weekName" class="text-input" type="text" list="weekList" maxlength="60" autocomplete="off"><datalist id="weekList"></datalist>
+          <small class="hint">Proposta pelo mês; escreve outro nome para criar outra semana, ou escolhe uma que já existe.</small></div>
+        <label class="check"><input type="checkbox" id="failedAttempt"> <b>Tentativa falhada</b> <span class="muted">(aparece, mas não conta como carga máxima)</span></label>
+      </div>
     </div>
-    <div class="charts-grid">
-      <div class="panel chart-panel"><div class="chart-heading"><div><span class="eyebrow">Desempenho</span><h3>Velocidade ao longo do tempo</h3></div><span class="chart-unit">m/s</span></div><div class="chart-box" id="vel"></div><div class="rep-legend"><span><i></i> Subidas detetadas (pico assinalado)</span></div></div>
-      <div class="panel chart-panel"><div class="chart-heading"><div><span class="eyebrow">Cinemática</span><h3>Trajetória da barra</h3></div><span class="chart-unit">cm</span></div><div class="chart-box" id="path"></div><div class="chart-foot"><span>Deslocamento vertical: <b>${fmt(B.disp * 100, 1)} cm</b></span><span>Desvio horizontal: <b>${fmt(horizontalSpread(r, B) * 100, 1)} cm</b></span></div></div>
-    </div>
-    <div class="panel table-panel result-table"><div class="table-title"><div><span class="eyebrow">Detalhe</span><h3>Métricas por repetição</h3></div><span class="chart-unit">${fmt(flow.massKg, 1)} kg</span></div><div class="rep-table"><div class="rep-row rep-head"><span>Rep.</span><span>VM (m/s)</span><span>VMP (m/s)</span><span>Pico (m/s)</span><span>Desloc. (cm)</span><span>Força média (N)</span><span>Potência média (W)</span><span>Potência pico (W)</span></div>${reps.map(row).join('')}</div></div>
-    <p class="muted note">Seguimento: ${flow.samples.length} frames, ${lowConf} com confiança baixa ou recuperados. Valores calculados só a partir do vídeo; sem validação com um instrumento de referência.</p>
+    <div id="body"></div>
   </section>`)
 
-  responsive(q(root, '#vel'), 190, (w, h) => velocityChart(r, w, h))
-  responsive(q(root, '#path'), 220, (w, h) => pathChart(r, best, w, h))
-  q(root, '#again').addEventListener('click', () => void navigate('new'))
+  // semana de testes: o mês proposto é o de hoje e o nome acompanha o mês enquanto não for editado à mão
+  const isTest = q<HTMLInputElement>(root, '#isTest'), weekMonth = q<HTMLInputElement>(root, '#weekMonth'), weekName = q<HTMLInputElement>(root, '#weekName')
+  const failedAttempt = q<HTMLInputElement>(root, '#failedAttempt')
+  let nameEdited = false
+  weekMonth.value = monthOf(new Date())
+  weekName.value = weekNameFor(weekMonth.value)
+  void db().then(r => r.all('weeks')).then(ws => {
+    q(root, '#weekList').innerHTML = ws.map(w => `<option value="${esc(w.nome)}"></option>`).join('')
+  }).catch(() => { /* sem lista: continua a poder escrever o nome */ })
+  weekMonth.addEventListener('input', () => { if (!nameEdited && weekMonth.value) weekName.value = weekNameFor(weekMonth.value) })
+  weekName.addEventListener('input', () => { nameEdited = true })
+  const dirty = () => { const sv = q<HTMLButtonElement>(root, '#save'); sv.disabled = false; sv.textContent = savedId ? 'Atualizar análise guardada' : 'Guardar análise' }
+  isTest.addEventListener('change', () => { q(root, '#testFields').classList.toggle('hidden', !isTest.checked); dirty() })
+  for (const i of [weekMonth, weekName, failedAttempt]) i.addEventListener('input', dirty)
+
+  const label = (a: Rep) => a.rotulo ?? 'excluída'
+  const paint = () => {
+    disposers.splice(0).forEach(d => d())
+    const reps = ascents.filter(isCounted)
+    const loss = oly ? null : velocityLoss(reps)
+    const best = reps.length ? reps.reduce((b, p, i) => ((oly ? p.pv > reps[b]!.pv : p.mpv > reps[b]!.mpv) ? i : b), 0) : -1
+    const B = best >= 0 ? reps[best]! : null
+    const bestAsc = B ? ascents.indexOf(ascents.find(a => a.s === B.s)!) : -1
+    const maxPeakPower = reps.length ? Math.max(...reps.map(p => p.pp)) : null
+    const issues = plausibilityIssues(key, reps, flow.samples.length ? lowConf / flow.samples.length : 0, flow.discFlat)
+    const v = (x: number | null | undefined, d = 2) => (x === null || x === undefined ? '—' : fmt(x, d))
+    const row = (p: Rep, i: number) => `<div class="rep-row${i === best ? ' best' : ''}"><b>${String(i + 1).padStart(2, '0')}${i === best ? ' <i>Melhor</i>' : ''}</b><span>${fmt(p.mv)}</span><span>${fmt(p.mpv)}</span><span>${fmt(p.pv)}</span><span>${fmt(p.disp * 100, 1)}</span><span>${fmt(p.fm, 0)}</span><span>${fmt(p.pm, 0)}</span><span>${fmt(p.pp, 0)}</span></div>`
+    let n = 0
+    const ascRow = (a: Rep, i: number) => {
+      const on = isCounted(a)
+      const num = on ? String(++n).padStart(2, '0') : '—'
+      const why = on ? (a.manual ? 'Incluída por ti' : '') : `${esc(label(a))}${a.motivo ? ` · ${esc(a.motivo)}` : ''}`
+      return `<div class="asc-row${on ? '' : ' off'}"><b>${num}</b><span>${fmt(r.t[a.s]!, 1)} s · ${fmt(a.disp * 100, 0)} cm</span><span class="asc-why">${why}</span><button class="text-btn" data-asc="${i}" aria-label="${on ? 'Excluir' : 'Incluir'} a subida às ${fmt(r.t[a.s]!, 1)} s">${on ? 'Excluir' : 'Incluir'}</button></div>`
+    }
+    q(root, '#titleBox').innerHTML = `<p class="eyebrow">Análise concluída · ${when}</p><h1>${esc(ex.nome)}<span class="accent">.</span></h1><p class="muted">${esc(flow.athleteName)} · ${fmt(flow.massKg, 1)} kg · ${reps.length} ${reps.length === 1 ? 'repetição' : 'repetições'}</p>`
+    q(root, '#body').innerHTML = `
+    ${issues.length ? `<div class="error-demo check-banner" role="status"><span class="error-icon">?</span><div><b>A verificar</b><ul>${issues.map(i => `<li>${esc(i)}</li>`).join('')}</ul></div></div>` : ''}
+    ${reps.length ? '' : '<div class="error-demo" role="status"><span class="error-icon">!</span><div><b>Nenhuma subida conta.</b><p>Toca numa subida (no gráfico ou na lista) para a incluir.</p></div></div>'}
+    <div class="result-hero"><div class="has-help" role="button" tabindex="0" data-metric="${oly ? 'pico' : 'vmp'}"><span class="eyebrow light">${oly ? 'Pico de velocidade' : 'VMP · Velocidade média propulsiva'}</span><div class="big-metric">${v(B && (oly ? B.pv : B.mpv))} <small>m/s</small></div><span class="positive">${B ? `Melhor repetição: ${best + 1}` : 'Sem repetições'}</span></div>
+      <div class="result-hero-meta"><div><span>Carga</span><b>${fmt(flow.massKg, 1)} kg</b></div><div><span>Repetições</span><b>${String(reps.length).padStart(2, '0')}</b></div><div><span>Exercício</span><b>${esc(ex.nome)}</b></div></div><div class="hero-orbit"></div></div>
+    <div class="metric-grid">
+      <div class="metric-card has-help" role="button" tabindex="0" data-metric="${oly ? 'vmp' : 'pico'}"><span>${oly ? 'VMP' : 'Pico de velocidade'}</span><b>${v(B && (oly ? B.mpv : B.pv))} <small>m/s</small></b><em>${B ? `Repetição ${best + 1}` : '—'}</em></div>
+      <div class="metric-card has-help" role="button" tabindex="0" data-metric="potencia"><span>Potência pico</span><b>${v(maxPeakPower, 0)} <small>W</small></b><em>Força na barra, não no chão</em></div>
+      <div class="metric-card has-help" role="button" tabindex="0" data-metric="perda"><span>Perda de velocidade</span><b>${loss === null ? '—' : fmt(loss, 1)} <small>${loss === null ? '' : '%'}</small></b><em>${loss === null ? (oly ? 'Não se aplica aos olímpicos' : 'Precisa de 2 repetições') : 'Da melhor VMP à última repetição'}</em></div>
+      <div class="metric-card"><span>Deslocamento</span><b>${v(B && B.disp * 100, 1)} <small>cm</small></b><em>${B ? `Subida da repetição ${best + 1}` : '—'}</em></div>
+    </div>
+    <div class="charts-grid">
+      <div class="panel chart-panel"><div class="chart-heading"><div><span class="eyebrow">Desempenho</span><h3>Velocidade ao longo do tempo</h3></div><span class="chart-unit">m/s</span></div><div class="chart-box" id="vel"></div><div class="rep-legend"><span><i></i> Subidas contadas (pico assinalado)</span><span class="legend-off"><i></i> Não contadas: toca numa subida para a incluir ou excluir</span></div></div>
+      <div class="panel chart-panel"><div class="chart-heading"><div><span class="eyebrow">Cinemática</span><h3>Trajetória da barra</h3></div><span class="chart-unit">cm</span></div><div class="chart-box" id="path"></div><div class="chart-foot"><span>Deslocamento vertical: <b>${v(B && B.disp * 100, 1)} cm</b></span><span>Desvio horizontal: <b>${v(B && horizontalSpread(r, B) * 100, 1)} cm</b></span></div></div>
+    </div>
+    <div class="panel table-panel result-table"><div class="table-title"><div><span class="eyebrow">Subidas detetadas</span><h3>Quais contam como repetição</h3></div><span class="chart-unit">${reps.length} de ${ascents.length}</span></div>
+      <div class="asc-list">${ascents.map(ascRow).join('')}</div></div>
+    <div class="panel table-panel result-table"><div class="table-title"><div><span class="eyebrow">Detalhe</span><h3>Métricas por repetição</h3></div><span class="chart-unit">${fmt(flow.massKg, 1)} kg</span></div><div class="rep-table"><div class="rep-row rep-head"><span>Rep.</span><span class="has-help" role="button" tabindex="0" data-metric="vm">VM (m/s)</span><span class="has-help" role="button" tabindex="0" data-metric="vmp">VMP (m/s)</span><span class="has-help" role="button" tabindex="0" data-metric="pico">Pico (m/s)</span><span>Desloc. (cm)</span><span class="has-help" role="button" tabindex="0" data-metric="forca">Força média (N)</span><span class="has-help" role="button" tabindex="0" data-metric="potencia">Potência média (W)</span><span class="has-help" role="button" tabindex="0" data-metric="potencia">Potência pico (W)</span></div>${reps.map(row).join('')}</div></div>
+    <p class="muted note">Seguimento: ${flow.samples.length} frames, ${lowConf} com confiança baixa ou recuperados.${flow.stats && flow.stats.frames > 0 ? ` Análise em ${fmt(flow.stats.totalMs / 1000, 1)} s, ${fmt(flow.stats.totalMs / 1000 / Math.max(flow.stats.videoS, 0.001), 1)} s por segundo de vídeo (${fmt(flow.stats.totalMs / flow.stats.frames, 0)} ms por frame; por frame, ler o vídeo ${fmt((flow.stats.seekMs + flow.stats.grayMs) / flow.stats.frames, 0)} ms e seguir ${fmt(flow.stats.trackMs / flow.stats.frames, 0)} ms, em paralelo).` : ''} Toca numa métrica para ver o que significa. Valores calculados só a partir do vídeo; sem validação com um instrumento de referência.</p>`
+    disposers.push(responsive(q(root, '#vel'), 190, (w, h) => velocityChart(r, ascents, w, h)))
+    disposers.push(responsive(q(root, '#path'), 220, (w, h) => pathChart(r, ascents, bestAsc, w, h)))
+    const sv = q<HTMLButtonElement>(root, '#save')
+    if (savedId && !sv.disabled) sv.textContent = 'Atualizar análise guardada'
+  }
+
+  /** Inclui ou exclui a subida i por decisão do utilizador; tudo recalcula. */
+  const toggle = (i: number) => {
+    const a = ascents[i]
+    if (!a) return
+    a.contada = !isCounted(a)
+    a.manual = true
+    if (!a.contada && !a.rotulo) { a.rotulo = 'excluída'; a.motivo = 'Excluída por ti' }
+    q(root, '#saveErr').classList.add('hidden')
+    const sv = q<HTMLButtonElement>(root, '#save')
+    sv.disabled = false
+    sv.textContent = savedId ? 'Atualizar análise guardada' : 'Guardar análise'
+    paint()
+  }
+
+  /** Abre a explicação se o alvo for (ou estiver dentro de) uma métrica, ou alterna a subida tocada; devolve se tratou. */
+  const act = (t: EventTarget | null): boolean => {
+    const el_ = t as HTMLElement | null
+    const asc = el_?.closest<HTMLElement>('[data-asc]')
+    if (asc) { toggle(Number(asc.dataset.asc)); return true }
+    const m = el_?.closest<HTMLElement>('[data-metric]')
+    if (m) { showMetric(m.dataset.metric as MetricKey); return true }
+    return false
+  }
+  root.addEventListener('click', e => { act(e.target) })
+  root.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && (e.target as HTMLElement).closest('[data-metric], svg [data-asc]') && act(e.target)) e.preventDefault() })
+  q(root, '#again').addEventListener('click', () => { resetFlow(); void navigate('new') })
+  q(root, '#nextSet').addEventListener('click', () => { nextSeries(); void navigate('new') })
 
   const save = q<HTMLButtonElement>(root, '#save')
   save.addEventListener('click', async () => {
+    const reps = ascents.filter(isCounted)
+    const err = q(root, '#saveErr')
+    err.classList.add('hidden')
+    const test = isTest.checked
+    if (!reps.length && !(test && failedAttempt.checked)) { err.textContent = 'Inclui pelo menos uma repetição para guardar (ou marca "Tentativa falhada" num teste).'; err.classList.remove('hidden'); return }
+    if (test && (!weekName.value.trim() || !/^\d{4}-\d{2}$/.test(weekMonth.value))) { err.textContent = 'Escolhe o mês e o nome da semana de testes.'; err.classList.remove('hidden'); return }
     save.disabled = true; save.textContent = 'A guardar…'
-    q(root, '#saveErr').classList.add('hidden')
     try {
       const repo = await db()
       const day = new Date().toISOString().slice(0, 10)
       await repo.put('sessions', { id: day, data: day })
       const s: Series = {
-        id: newId(), atletaId: flow.athleteId, sessaoId: day, exercicio: key, cargaKg: flow.massKg,
+        id: savedId ?? newId(), atletaId: flow.athleteId, sessaoId: day, exercicio: key, cargaKg: flow.massKg,
         vista: 'lado', fpsFicheiro: src.fps, fatorCamaraLenta: flow.slow, metrosPorPixel: flow.mPerPx, versaoAlgoritmo: ALGORITHM_VERSION,
         trajetoria: { t: flow.samples.map(p => p.t), x: flow.samples.map(p => p.x), y: flow.samples.map(p => p.y), confianca: flow.samples.map(p => p.conf) },
         reps,
+        // as subidas não contadas (e as decisões do utilizador) guardam-se com a análise
+        naoContadas: ascents.filter(a => !isCounted(a)),
+        verificar: plausibilityIssues(key, reps, flow.samples.length ? lowConf / flow.samples.length : 0, flow.discFlat),
+      }
+      if (test) {
+        const weeks = await repo.all('weeks')
+        const w = findWeek(weeks, weekName.value) ?? await repo.put('weeks', { id: newId(), nome: weekName.value.trim().replace(/\s+/g, ' '), mes: weekMonth.value })
+        s.semanaId = w.id
+        if (failedAttempt.checked) s.falhada = true
       }
       await repo.put('series', s)
+      savedId = s.id
       void requestPersistence()
       save.textContent = 'Guardado ✓'
     } catch (e) {
-      save.disabled = false; save.textContent = 'Guardar análise'
-      const m = q(root, '#saveErr'); m.textContent = `Não consegui guardar: ${e instanceof Error ? e.message : e}. Os resultados continuam aqui; tenta outra vez.`; m.classList.remove('hidden')
+      save.disabled = false; save.textContent = savedId ? 'Atualizar análise guardada' : 'Guardar análise'
+      err.textContent = `Não consegui guardar: ${e instanceof Error ? e.message : e}. Os resultados continuam aqui; tenta outra vez.`; err.classList.remove('hidden')
     }
   })
-  return { el: root }
+  paint()
+  return { el: root, destroy: () => disposers.splice(0).forEach(d => d()) }
 }
 
-/** Amplitude horizontal (m) da subida: máx − mín de x. */
 function horizontalSpread(r: LiftResult, p: Rep): number {
   let lo = Infinity, hi = -Infinity
   for (let i = p.s; i <= p.e; i++) { lo = Math.min(lo, r.x[i]!); hi = Math.max(hi, r.x[i]!) }

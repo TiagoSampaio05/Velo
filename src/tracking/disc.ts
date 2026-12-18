@@ -37,7 +37,9 @@ export function detectDisc(f: GrayFrame, rMin: number, rMax: number, near?: { x:
   // limiar por percentil (os 8% de gradientes mais fortes): um limiar relativo ao máximo deitava fora o rebordo
   // do disco quando há pormenores de muito contraste (logótipos, miolo).
   const sorted = mag.slice().sort()
-  const thr = Math.max(sorted[Math.floor(sorted.length * 0.92)]!, 8)
+  // piso relativo ao p99,5 (12%): rampas suaves e coerentes (faixas de luz a piscar, gradientes) passavam o percentil e afogavam
+  // os votos do rebordo. Relativo ao p99,5 e não ao máximo, para um logótipo de muito contraste não deitar fora o rebordo.
+  const thr = Math.max(sorted[Math.floor(sorted.length * 0.92)]!, 8, 0.12 * sorted[Math.floor(sorted.length * 0.995)]!)
 
   // acumulador: posição em células de B px, raio em passos de B px
   const B = 2

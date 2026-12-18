@@ -19,6 +19,8 @@ A app mede a velocidade, a força e a potência da barra, e a velocidade no spri
 | Discos | Todos os discos do ginásio parecem ser de 45 cm |
 | Referência | O clube tem células fotoelétricas, mas só disponíveis no próximo mês |
 | Marcador | Sem autocolante obrigatório: detetar o disco inteiro, com a ponta da barra como alternativa (ver "Resultados dos primeiros testes") |
+| Início e fim de cada subida (VM) | Fica o limiar de 0,01 m/s (decidido a 2026-12-17). O cruzamento por zero piora a VM em 4% a 10%. Uma fronteira relativa ao pico (~3%) só se decide com vídeos do ginásio ou um encoder |
+| Seguimento em frame reduzido | Não entra (2026-12-17): mudou o pico em 1% a 8% no vídeo real, ver "Seguimento em frame reduzido" |
 
 ## Utilizadores e plataforma
 
@@ -71,6 +73,32 @@ A força calculada assim é a que o atleta aplica na barra, não a força no ch�
 ```
 v(t) = v_max · (1 − e^(−t/τ))
 ```
+
+### Subidas que não são repetições (supino e agachamento; decidido a 2026-12-17)
+
+Tirar a barra dos suportes, os passos de saída do agachamento, os ajustes e pousar a barra no fim também são subidas. Regras (`src/analysis/validity.ts`, só para supino e agachamento):
+
+1. **Candidatas:** subidas de pelo menos 3 cm (as repetições continuam a exigir o mínimo do exercício: 12 cm agachamento, 8 cm supino). A junção de subidas separadas por menos de 0,2 s continua a usar o mínimo do exercício.
+2. **Descida antes:** a descida entre o fim da subida anterior (ou o início) e o início desta tem de ser pelo menos 60% da subida.
+3. **Vertical:** o deslocamento horizontal (máx − mín de x durante a subida) é no máximo 50% do vertical.
+4. **Amplitude:** pelo menos 50% da mediana das subidas que cumprem as regras 2 e 3 (e o mínimo do exercício).
+
+As que falham ficam marcadas com o motivo e um rótulo ("tirar da barra" = a primeira, antes de todas as contadas; "pousar" = a última, depois de todas; "ajuste" = as outras). Não entram na VM, no melhor valor, na perda de velocidade, no histórico nem no CSV. O utilizador pode incluir ou excluir qualquer subida nos Resultados; a escolha guarda-se com a análise (`Series.naoContadas`; as contadas ficam em `reps`).
+
+- **Limiares são palpites**, a afinar com vídeos reais de ginásio (supino com os suportes, agachamento com saída). Validado **só com vídeos sintéticos** (variantes de tirar e pousar com subidas de 5 e 15 cm, passos de saída) e testes de resposta conhecida; nenhum vídeo real com estes movimentos.
+- **Olímpicos fora:** no arranque, na metida e no arremesso a barra sai do chão e a primeira subida não tem descida antes; as regras não se aplicam sem testar com vídeos desses exercícios.
+- Com a série sem nenhuma repetição que cumpra as regras (ex.: vídeo cortado a meio), nada conta e o utilizador pode incluir à mão.
+
+**Afinações seguintes (2026-12-17), todas só com testes sintéticos:**
+- **Pausa no supino:** a descida conta desde o fim da subida anterior, por isso qualquer pausa parada é aceite (testado 1,5 s no banco e 3 s à mão).
+- **Repetição falhada:** subida que passa as regras 2 e 3 mas fica abaixo de 80% da amplitude da mediana das *outras* subidas válidas (a regra 4 passou de 50% para 80%) ⇒ rótulo "falhada". Com 2 repetições compara com a outra. 80% é um palpite: em vídeo real a variação normal entre repetições pode obrigar a afinar.
+- **Achatamento do disco** (`src/tracking/ellipse.ts`): ajuste de elipse ao rebordo em 90 direções; erro < 2 pontos em elipses sintéticas de 0 a 25%; acima de 10% avisa. Medido no frame da calibração (nada validado com um disco real visto na diagonal).
+- **"A verificar"** (`src/analysis/plausibility.ts`): deslocamento por repetição acima de 100 cm agachamento, 80 supino, 180 arranque, 160 metida, 90 arremesso; pico acima de 2,5 / 2,0 / 3,5 / 3,0 / 3,0 m/s; mais de 25% de frames incertos; disco achatado. Limites são palpites.
+- **4K:** o ficheiro é reduzido para 720 px de lado maior antes da análise; o 4K só custa mais a ler (30 ms por frame contra 17 ms) e não melhora a medição.
+
+### Corte automático por defeito
+
+Depois de o disco ser confirmado, o corte automático corre sozinho uma vez (se o utilizador ainda não cortou) e mostra "Proposto automaticamente" nas pegas. Mexer nas pegas, "Início aqui", "Fim aqui" ou "Usar o vídeo inteiro" fixa o corte: nunca mais muda sozinho (o botão "Corte automático" volta a propor, por pedido).
 
 ## Protocolo de filmagem
 
@@ -201,6 +229,52 @@ A demo (reference/demo-v1.html) funcionou bem no supino filmado no iPhone em vel
 - Câmara lenta do iPhone: o ficheiro chega a 30 fps com o tempo esticado (fator 8 para 240 fps, 4 para 120 fps). A app tem de saber o fator: perguntar ao utilizador ao escolher o vídeo. Atenção: `com.apple.quicktime.full-frame-rate-playback-intent = 0` também aparece em vídeos normais de 60 fps do iPhone 12, por isso **não serve** para detetar câmara lenta; se se tentar detetar sozinho, usar outros indícios (por exemplo, a taxa de captura nos metadados) e confirmar sempre com o utilizador. A queda tem de cair na parte lenta do vídeo (o início e o fim estão a velocidade normal).
 - Os vídeos de teste não devem passar pelo WhatsApp (recomprime e converte câmara lenta em velocidade normal): usar AirDrop ou a app Ficheiros.
 
+### Banco de vídeos sintéticos difíceis (2026-12-17)
+
+Gerador em TypeScript (`tests/synthetic/`, corre no CI): agachamento (2 subidas de 50 cm, 0,95 s e 1,15 s) e supino (2 de 40 cm, 0,8 s e 1,0 s), 60 fps, disco de 45 cm = 150 px, com a resposta calculada à mão (VM = D/T, pico = D·π/2T). Variantes: base, logótipo e furos a rodar, desfocagem de movimento, luz a piscar, mão a tapar ~1/4 do disco (9 frames por subida), compressão forte (DCT 8×8, qualidade ~10), câmara a 2,5° e outro disco parado perto. **Todas as 16 passam** os critérios (repetições certas, VM e pico a menos de 5%, deslocamento a menos de 2 cm, sem pedir ajuda), sem afrouxar nenhum. O que se aprendeu:
+
+- **Luz a piscar partia a deteção automática do disco** (faixas suaves e coerentes passavam o percentil de gradiente e afogavam os votos do rebordo): corrigido com um piso de 12% do p99,5 no limiar das arestas. Fica fraco: a deteção global ainda falha em alguns frames desta variante (1 de 8 frames medidos, com amplitude de 30%); o seguimento, que procura só perto da previsão, não é afetado. A calibração usa o 1.º frame, por isso há risco de o utilizador ter de tocar no disco.
+- **Dois discos iguais:** a deteção automática apanha o parado (empate). O utilizador tem de tocar no disco certo; o teste emula esse toque sem erro. Não se tenta escolher sozinho.
+- **VM sistematicamente baixa:** 1–4% abaixo do valor certo (supino, subida de 0,8 s: −3,8%), por causa do filtro de 6 Hz e do limiar de 0,01 m/s no início e no fim; é o viés já conhecido da VM, e o pico sai certo (±1,5%). Está perto do limite de 5%: subidas mais curtas e rápidas vão passá-lo.
+- A mão a tapar 1/4 do disco **não** altera a medição: o ajuste de círculo continua a ver ~70% do contorno. Oclusões maiores ou à frente do rebordo superior não foram testadas.
+- São vídeos sintéticos: o fundo é ruído suave, o disco é liso e a luz é uniforme. Não substituem o ginásio.
+
+Testes ponta a ponta (Playwright, Chromium headless, `npm run test:e2e`): o mesmo fluxo completo, com um vídeo sintético, por localhost e pelo IP da rede em http. Reintroduzir `crypto.randomUUID` direto faz o teste em http falhar. Limite: o Chromium não é o Safari do iPhone (WebKit, HEVC, layout a 390 px, tempos).
+
+### Viés da VM: fronteiras pelo cruzamento por zero (2026-12-17)
+
+Repetida a experiência com o banco sintético (16 casos, 2 subidas cada) e o vídeo real da barra falsa. Erro da VM face ao valor certo (D/T), no pipeline completo (`VELO_EXPERIMENTS=1 npx vitest run tests/synthetic/vmBias`):
+
+| Fronteiras da subida | Agachamento (8 variantes × 2 subidas) | Supino (8 × 2) | Barra falsa real (VM, m/s) |
+| --- | --- | --- | --- |
+| **Atual**: v acima de 0,01 m/s | −1,7% a 0,0% | −3,9% a 0,0% | 0,741 e 0,848 |
+| **A**: cruzamento por zero, índices inteiros | −9,5% a −6,7% | −5,7% a −3,1% | 0,741 e 0,832 |
+| **B**: cruzamento por zero, interpolado, VM = deslocamento ÷ duração entre os dois cruzamentos | −10,3% a −8,5% | −7,7% a −5,8% | 0,724 e 0,818 |
+| C (extra): v cruza 5% do pico, interpolado | +1,5% a +2,5% | +0,9% a +1,9% | 0,761 e 0,903 |
+
+- **O cruzamento por zero piora, com ou sem interpolação** (o mesmo que já se tinha medido). A causa: o filtro de 6 Hz espalha a velocidade ~0,03 s para cada lado, e o início de uma subida em cosseno é muito lento (v ≈ 0 durante uns frames). O zero do sinal filtrado cai a meio da pausa, antes do início real: a duração sai 0,95 → 1,06 s (+11%) e a VM desce na mesma proporção. Com a trajetória ideal e sem ruído acontece o mesmo; não é ruído do seguimento.
+- Nenhuma das duas variantes pedidas entrou no código. A VM continua `deslocamento ÷ tempo` com o limiar de 0,01 m/s (−4% a 0% no banco sintético).
+- A opção C (fronteira a uma fração do pico) fica centrada em 0 com uma fração de ~3%: C2 dá −1% a −3% e C5 +1% a +2,5% (sinal trocado), mas só se mediu no sintético e num vídeo real sem verdade de terreno. Fica por decidir se compensa trocar um limiar absoluto por um relativo ao pico antes de haver vídeos de ginásio com encoder.
+
+### Seguimento em frame reduzido (2026-12-17)
+
+Ideia: seguir o disco num frame reduzido (~130 px de diâmetro) e converter as coordenadas de volta ao tamanho real, sem mudar a escala dos resultados. Critério: só fica se VM, pico e deslocamento mudarem menos de 1%. **Não passou e não entrou na app.** O código da experiência está em `tests/synthetic/scaledTracker.ts` (`VELO_EXPERIMENTS=1 npx vitest run tests/synthetic/scaleCompare`).
+
+- **Banco sintético** (disco de 150 px, fator 0,87 → 130 px): mudança máxima de 0,16% em VM, pico e deslocamento (passa), mas o seguimento fica **mais lento** (614 contra 537 ms por segundo de vídeo): reduzir o frame custa quase o que poupa. A 0,5× (75 px) o seguimento fica 58% mais rápido (228 ms/s), mas os discos com logótipo mudam a VM em 3% a 8% e o pico em 0,7% a 2,5%.
+- **Vídeo real da barra falsa** (disco de 175 px, 333 frames, Mac): tempo de seguimento e mudança do pico, por fator:
+
+| Fator (diâmetro) | ms de seguimento por s de vídeo | VM rep. 1 / 2 | Pico rep. 1 / 2 | Deslocamento rep. 1 / 2 |
+| --- | --- | --- | --- | --- |
+| 1 (175 px) | 783 | referência | referência | referência |
+| 0,9 (158 px) | 862 | +0,1% / +0,4% | −6,0% / +0,5% | +0,1% / +0,4% |
+| 0,857 (150 px) | 770 | +0,3% / +0,5% | −7,2% / +1,7% | +0,3% / +0,5% |
+| 0,8 (140 px) | 675 | +0,3% / −0,1% | +0,9% / −1,7% | +0,3% / −0,1% |
+| 0,74 (130 px) | 575 | +0,5% / +1,9% | −0,1% / +5,8% | +0,5% / 0,0% |
+| 0,6 (105 px) | 387 | +0,7% / +2,0% | −8,2% / +1,1% | +0,7% / +0,1% |
+
+- VM e deslocamento mexem menos de 1% na maior parte dos fatores, mas **o pico muda 1% a 8%, sem relação com o fator**: perturbações de décimas de píxel no seguimento chegam para o mexer. Isto diz algo sobre o pico em vídeo real: é sensível ao ruído do seguimento, mais do que a VM (no banco sintético, sem esse ruído, o pico era certo). Fica por medir quanto varia o pico entre duas análises do mesmo vídeo com ruído de seguimento diferente.
+- A 60 fps e discos de ~150 px o seguimento (13 ms por frame no Mac) já não é o passo mais lento: ler o vídeo (~29 ms) é. Reduzir o frame só ajuda se no iPhone o seguimento passar a ser o gargalo; os Resultados mostram agora o tempo por segundo de vídeo e onde vai, para o saber.
+
 **Ainda por testar:** o agachamento e os olímpicos reais, o sprint, o seguimento sem autocolante e a comparação com um encoder ou células fotoelétricas.
 
 ## Fases
@@ -212,6 +286,40 @@ A demo (reference/demo-v1.html) funcionou bem no supino filmado no iPhone em vel
 | 2 · Uso real no ginásio | Algumas semanas com o grupo; afinar algoritmos | Os atletas usam sozinhos e os números são estáveis |
 | 3 · Versão partilhada | Contas, histórico sincronizado, perfil carga-velocidade, 1RM, perfil força-velocidade no sprint | Só se fizer falta |
 | 4 · Opcional: app nativa | Tempo real e acesso direto à câmara lenta | – |
+
+## Como o histórico vai ser usado (decidido a 2026-12-17)
+
+O uso principal do histórico é **uma semana de testes por mês**: comparar, ao longo do ciclo, a repetição com a carga máxima de cada atleta em cada exercício. O dia a dia (séries de treino) é secundário.
+
+- Cada análise pode ser marcada como **teste** e pertence a uma **semana de testes** (por exemplo "Testes · janeiro 2027").
+- Por atleta e exercício, a evolução entre semanas de testes: carga máxima conseguida, velocidade nessa repetição (VMP, ou pico nos olímpicos), velocidade a cargas de referência iguais entre meses e 1RM estimado.
+- A velocidade da repetição máxima de cada atleta (a velocidade mínima individual) fica guardada: com ela, o 1RM estimado nos meses seguintes passa a ser pessoal em vez de usar os valores de referência da literatura.
+- Tentativas falhadas contam como tentativas (mostram-se), mas não como carga máxima.
+- **As semanas de testes são de 1RM real** (subir a carga até à repetição máxima). O número principal é a carga do 1RM conseguido e a velocidade dessa repetição. As séries de aquecimento da subida de cargas dão de graça o perfil carga-velocidade dessa semana: o 1RM estimado a partir delas, comparado com o 1RM real, mostra quão fiável é a estimativa para cada atleta (decidido a 2026-12-17).
+- Até à fase 3 não há servidor: o treinador junta os dados importando no seu telemóvel as cópias de segurança (JSON) dos atletas.
+
+### Semanas de testes: como ficou (2026-12-17)
+
+- **Dados:** `TestWeek {id, nome, mes}` (loja `weeks`, IndexedDB v3); `Series.semanaId` (ausente = treino) e `Series.falhada`. Cópia de segurança v2 inclui `weeks`; cópias v1 abrem-se.
+- **Semana:** o mês propõe o nome ("Testes · dezembro 2026"); o nome encontra a semana existente (sem distinguir maiúsculas), senão cria-a.
+- **Repetição máxima:** entre as séries *válidas* (não falhadas e com pelo menos uma repetição contada), a de carga mais alta; nela, a melhor repetição (VMP; pico nos olímpicos). Tentativas falhadas aparecem, mas não contam. Pode guardar-se uma tentativa sem repetições.
+- **1RM estimado da semana** (só agachamento e supino, os que têm velocidade mínima): reta carga–velocidade das séries válidas *abaixo* da carga máxima (a subida de cargas; precisa de 3 cargas diferentes), até à velocidade mínima. Comparar com o 1RM real (a carga máxima) mostra quão fiável é a estimativa.
+- **1RM real contra estimado:** o 1RM real é a carga mais alta conseguida da semana (não há hora por série, por isso "última tentativa conseguida" = a de carga mais alta válida). Diferença = estimado − real, em kg e % do real; a tabela mostra também a variação em pontos percentuais face ao mês anterior. Sem 3 cargas filmadas abaixo do 1RM não há perfil nem diferença.
+- **Velocidade mínima pessoal:** média da velocidade da repetição máxima das semanas *anteriores* com máximo; sem nenhuma, usa a de referência (0,31 agachamento, 0,17 supino). Só as anteriores, para o 1RM do mês não depender da própria repetição que se quer comparar. Fica derivada dos dados guardados (não há valor guardado à parte, nada fica dessincronizado na cópia de segurança). Ao fim de poucas semanas é uma média de poucos valores: a precisão não está validada.
+- **Cargas de referência:** as que aparecem (séries válidas) em 2 ou mais semanas; diferença = última − primeira semana com essa carga (m/s e %).
+- **Treinador:** os atletas juntam-se pelo id, nunca pelo nome; nomes iguais com ids diferentes mostram-se com uma referência de 4 letras do id (também nos CSV). Semanas com o mesmo nome em telemóveis diferentes juntam-se (as séries passam a apontar para a semana que já existe). Nada disto foi testado com cópias reais de vários telemóveis, só com bases simuladas.
+
+## Requisitos para a versão 1.0.0
+
+Decidido a 2026-12-17: a 1.0.0 só sai com documentação e ajuda para quem nunca usou a app.
+
+- **README com guia de utilização:** o que a app faz, como filmar (com imagens), passo a passo de uma análise, o que significa cada métrica, limitações conhecidas e estado da validação.
+- **Ajuda dentro da app:**
+  - primeira utilização: 3 ou 4 ecrãs curtos sobre como filmar (telemóvel parado, de lado, disco visível, câmara lenta);
+  - botão de ajuda (?) em cada ecrã, com explicação desse passo;
+  - explicação de cada métrica ao tocar nela (VM, VMP, pico, perda de velocidade, força e potência);
+  - mensagens de erro que dizem o que fazer (por exemplo, "Perdi o disco aos 2,3 s: toca nele outra vez ou filma mais de lado").
+- **Uma só fonte de texto:** o guia do README e a ajuda da app vêm dos mesmos ficheiros (por exemplo `docs/guia/*.md`), para não ficarem desatualizados um em relação ao outro.
 
 ## Riscos
 

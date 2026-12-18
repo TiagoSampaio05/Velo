@@ -27,3 +27,6 @@ dist-ssr
 .impeccable/
 *.zip
 test-videos/
+tests/e2e/.tmp/
+test-results/
+playwright-report/
