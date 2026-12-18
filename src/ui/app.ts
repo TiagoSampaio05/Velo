@@ -1,3 +1,4 @@
+import { flushPending } from './pending'
 import { el, q } from './dom'
 import { getPref, setPref } from './prefs'
 
@@ -31,6 +32,7 @@ export async function navigate(name: ScreenName): Promise<void> {
   current = null
   const build = builders[name]
   if (!build) return
+  await flushPending() // um apagamento com "Desfazer" em curso conclui-se antes de outro ecrã ler os dados
   const s = await build()
   current = s
   s.el.classList.add('screen', 'active')

@@ -12,15 +12,26 @@ import { el, esc, q } from '../dom'
 import { fmt } from '../format'
 import { showTestWeekGuide } from '../guide'
 import { resetFlow } from '../state'
+import { flushPending, hasPending, setPending } from '../pending'
+import { confirmDialog } from '../overlay'
+import { commitRemoval, emptiedWeeks, weeksOf, type Removal } from '../../storage/remove'
 
 const ALL = '__all__'
+/** Quanto tempo o "Desfazer" fica à vista; só depois disto se apaga do IndexedDB (se a app fechar antes, a análise fica). */
+export const UNDO_MS = 6000
+
+/** Botão "Apagar" (ou a caixa de seleção) à direita de uma linha; a linha fica à esquerda, com a grelha própria. */
+const rowWrap = (id: string, kind: 's' | 'd', row: string, selecting: boolean, sel: Set<string>) =>
+  `<div class="row-wrap">${row}${selecting
+    ? `<label class="sel-box"><input type="checkbox" data-sel="${esc(id)}" aria-label="Escolher"${sel.has(id) ? ' checked' : ''}></label>`
+    : `<button class="text-btn del-btn" data-del="${esc(id)}" data-kind="${kind}" aria-label="Apagar">Apagar</button>`}</div>`
 
 /** "dez 26" a partir de AAAA-MM. */
 const monthLabel = (mes: string) => { const [y, m] = mes.split('-').map(Number) as [number, number]; return `${new Date(y, m - 1, 1).toLocaleString('pt-PT', { month: 'short' }).replace('.', '')} ${String(y).slice(2)}` }
 const sign = (x: number, d = 2) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${fmt(Math.abs(x), d)}`
 
 /** Vista principal do Histórico: evolução entre semanas de testes de um atleta e um exercício. */
-function testesHtml(res: WeekResult[], mine: Series[], lift: LiftKey): string {
+function testesHtml(res: WeekResult[], mine: Series[], lift: LiftKey, selecting: boolean, sel: Set<string>): string {
   const oly = LIFTS[lift].kind === 'oly'
   const vName = oly ? 'Pico' : 'VMP'
   const last = res[res.length - 1]!
@@ -52,7 +63,7 @@ function testesHtml(res: WeekResult[], mine: Series[], lift: LiftKey): string {
       ${ref.map(r => `<div class="analysis-row ref-row" style="grid-template-columns:90px repeat(${res.length},minmax(70px,1fr)) 120px"><b>${fmt(r.load, 1)} kg</b>${r.v.map(v => `<span>${v === null ? '—' : fmt(v)}</span>`).join('')}<span class="${r.diff >= 0 ? 'diff-up' : 'diff-down'}">${sign(r.diff)} (${sign(r.diffPct, 1)}%)</span></div>`).join('')}</div>` : '<p class="muted">Ainda não há nenhuma carga repetida em dois meses. Quando houver, aparece aqui com a diferença.</p>'}</div>`
   const attempts = `<div class="panel table-panel history-group"><div class="table-title"><div><span class="eyebrow">Detalhe</span><h3>Tentativas de cada semana</h3></div></div>
     ${[...res].reverse().map(r => `<details class="week-details"><summary><b>${esc(r.week.nome)}</b> <span class="muted">${r.attempts.length} ${r.attempts.length === 1 ? 'série' : 'séries'}</span></summary>
-      ${r.attempts.map(a => `<div class="analysis-row"><span>${fmt(a.load, 1)} kg${a.seriesId === r.max?.seriesId ? ' <i class="max-tag">máxima</i>' : ''}</span><b>${a.v === null ? '—' : `${fmt(a.v)} m/s`}</b><span>${a.falhada ? '<em class="check-tag">falhada</em>' : 'válida'}${a.verificar ? ' <em class="check-tag">a verificar</em>' : ''}</span></div>`).join('')}
+      ${r.attempts.map(a => rowWrap(a.seriesId, 's', `<div class="analysis-row"><span>${fmt(a.load, 1)} kg${a.seriesId === r.max?.seriesId ? ' <i class="max-tag">máxima</i>' : ''}</span><b>${a.v === null ? '—' : `${fmt(a.v)} m/s`}</b><span>${a.falhada ? '<em class="check-tag">falhada</em>' : 'válida'}${a.verificar ? ' <em class="check-tag">a verificar</em>' : ''}</span></div>`, selecting, sel)).join('')}
       ${r.perfil ? `<div class="week-profile"><div class="muted">Perfil dos aquecimentos (${r.warmups.length} cargas, R² ${fmt(r.perfil.r2, 2)}): 1RM real ${r.max ? fmt(r.max.load, 1) : '—'} kg, estimado ${r.oneRMEstimado ? fmt(r.oneRMEstimado, 1) : '—'} kg${r.diff ? ` (${sign(r.diff.kg, 1)} kg, ${sign(r.diff.pct, 1)}%)` : ''}.</div><div class="chart-box" data-profile="${esc(r.week.id)}"></div></div>` : '<p class="muted">Sem perfil: precisa de 3 cargas abaixo do 1RM, todas filmadas.</p>'}
       <button class="btn secondary" data-weekcsv="${esc(r.week.id)}">Copiar CSV da semana</button></details>`).join('')}</div>`
   return `${kpis}${mvtCard}<div class="panel chart-panel"><div class="chart-heading"><div><span class="eyebrow">Evolução</span><h3>Carga máxima e velocidade da repetição máxima</h3></div><span class="chart-unit">kg · m/s</span></div><div class="chart-box" id="wk"></div></div>${table}${vsTable}${refTable}${attempts}`
@@ -61,7 +72,10 @@ function testesHtml(res: WeekResult[], mine: Series[], lift: LiftKey): string {
 /** Histórico: análises guardadas por atleta e exercício, relação carga-velocidade e cópia do CSV. */
 export async function history(): Promise<Screen> {
   const repo = await db()
+  await flushPending()
   const [series, athletes, sessions, drops, weeks] = await Promise.all([repo.all('series'), repo.all('athletes'), repo.all('sessions'), repo.all('drops'), repo.all('weeks')])
+  let selecting = false
+  const sel = new Set<string>()
   const nome = athleteLabels(athletes)
   const dia = new Map(sessions.map(s => [s.id, s.data]))
   const dateOf = (s: { sessaoId: string }) => dia.get(s.sessaoId) ?? s.sessaoId
@@ -87,8 +101,9 @@ export async function history(): Promise<Screen> {
   if (latestTest) { fAthlete = latestTest.atletaId; fLift = latestTest.exercicio }
 
   const root = el(`<section>
-    <div class="page-head"><div><p class="eyebrow">Dados no dispositivo</p><h1>Histórico<span class="accent">.</span></h1><p class="muted">A evolução é mais importante do que um resultado isolado.</p></div><button class="btn secondary" id="csv">Copiar CSV</button></div>
+    <div class="page-head"><div><p class="eyebrow">Dados no dispositivo</p><h1>Histórico<span class="accent">.</span></h1><p class="muted">A evolução é mais importante do que um resultado isolado.</p></div><div class="head-actions"><button class="btn secondary" id="selBtn">Selecionar</button> <button class="btn secondary" id="csv">Copiar CSV</button></div></div>
     <p class="field-error hidden" id="csvErr" role="alert"></p>
+    <div class="panel sel-bar hidden" id="selBar"><span id="selCount"></span><button class="btn danger" id="selDel" disabled>Apagar</button></div>
     <div class="filters panel"><div class="filter-field"><label for="fa">Atleta</label><select id="fa"><option value="${ALL}">Todos os atletas</option>${athleteIds.map(id => `<option value="${esc(id)}">${esc(nome.get(id) ?? 'Sem nome')}</option>`).join('')}</select></div>
       <div class="filter-field"><label for="fl">Exercício</label><select id="fl"><option value="${ALL}">Todos</option>${lifts.map(k => `<option value="${k}">${LIFTS[k].nome}</option>`).join('')}</select></div></div>
     <div class="segmented tabs" role="tablist"><button class="seg" role="tab" id="tabT">Semanas de testes</button><button class="seg" role="tab" id="tabN">Treino</button></div>
@@ -121,11 +136,11 @@ export async function history(): Promise<Screen> {
       const [aid, ex] = k.split('|') as [string, LiftKey]
       return `<div class="panel table-panel history-group"><div class="table-title"><div><span class="eyebrow">${esc(nome.get(aid) ?? 'Sem nome')}</span><h3>${LIFTS[ex].nome}</h3></div><span class="chart-unit">${g.length} ${g.length === 1 ? 'análise' : 'análises'}</span></div>
         <div class="analysis-row table-head"><span>Data</span><span>Carga</span><span>${LIFTS[ex].kind === 'oly' ? 'Pico' : 'VMP'}</span><span>Repetições</span></div>
-        ${g.map(s => `<div class="analysis-row"><span>${esc(dateOf(s))}</span><span>${fmt(s.cargaKg, 1)} kg</span><b>${fmt(bestVelocity(s))} m/s</b><span>${s.reps.length}${s.verificar?.length ? ` <em class="check-tag" title="${esc(s.verificar.join('; '))}">a verificar</em>` : ''}</span></div>`).join('')}</div>`
+        ${g.map(s => rowWrap(s.id, 's', `<div class="analysis-row"><span>${esc(dateOf(s))}</span><span>${fmt(s.cargaKg, 1)} kg</span><b>${fmt(bestVelocity(s))} m/s</b><span>${s.reps.length}${s.verificar?.length ? ` <em class="check-tag" title="${esc(s.verificar.join('; '))}">a verificar</em>` : ''}</span></div>`, selecting, sel)).join('')}</div>`
     }).join('')
     const dropHtml = showDrops ? `<div class="panel table-panel history-group"><div class="table-title"><div><span class="eyebrow">Validação</span><h3>Testes de queda</h3></div><span class="chart-unit">${drops.length}</span></div>
         <div class="analysis-row table-head"><span>Data</span><span>Câmara lenta</span><span>g</span><span>Erro</span></div>
-        ${[...drops].sort((a, b) => b.data.localeCompare(a.data)).map(d => `<div class="analysis-row"><span>${esc(d.data.slice(0, 10))}</span><span>${d.fatorCamaraLenta}×</span><b>${fmt(d.gMs2)} m/s²</b><span>${fmt(d.erroPct, 1)}%</span></div>`).join('')}</div>` : ''
+        ${[...drops].sort((a, b) => b.data.localeCompare(a.data)).map(d => rowWrap(d.id, 'd', `<div class="analysis-row"><span>${esc(d.data.slice(0, 10))}</span><span>${d.fatorCamaraLenta}×</span><b>${fmt(d.gMs2)} m/s²</b><span>${fmt(d.erroPct, 1)}%</span></div>`, selecting, sel)).join('')}</div>` : ''
 
     const inv = inversions(pts)
     const chart = !one
@@ -157,7 +172,7 @@ export async function history(): Promise<Screen> {
       body.querySelector('#howWeek')?.addEventListener('click', showTestWeekGuide)
       return
     }
-    body.innerHTML = testesHtml(res, mine, lift)
+    body.innerHTML = testesHtml(res, mine, lift, selecting, sel)
     const box = body.querySelector<HTMLElement>('#wk')
     if (box) responsive(box, 230, (w, h) => weeksChart(res.map(r => ({ label: monthLabel(r.week.mes), load: r.max?.load ?? null, v: r.max?.v ?? null })), w, h))
     body.querySelectorAll<HTMLElement>('[data-profile]').forEach(b => {
@@ -173,7 +188,16 @@ export async function history(): Promise<Screen> {
     }))
   }
 
-  const render = () => { err.classList.add('hidden'); if (tab === 'testes') renderTestes(); else { q(root, '#csv').classList.remove('hidden'); renderTreino() } }
+  const render = () => {
+    err.classList.add('hidden')
+    if (tab === 'testes') renderTestes(); else { q(root, '#csv').classList.remove('hidden'); renderTreino() }
+    q(root, '#selBtn').textContent = selecting ? 'Cancelar' : 'Selecionar'
+    q(root, '#selBar').classList.toggle('hidden', !selecting)
+    q(root, '#selCount').textContent = `${sel.size} ${sel.size === 1 ? 'escolhida' : 'escolhidas'}`
+    q<HTMLButtonElement>(root, '#selDel').disabled = sel.size === 0
+    body.querySelectorAll<HTMLInputElement>('[data-sel]').forEach(c => c.addEventListener('change', () => { if (c.checked) sel.add(c.dataset.sel!); else sel.delete(c.dataset.sel!); render() }))
+    body.querySelectorAll<HTMLElement>('[data-del]').forEach(b => b.addEventListener('click', () => void askDelete([b.dataset.del!])))
+  }
   const setTab = (t: typeof tab) => {
     tab = t
     for (const [id, on] of [['#tabT', t === 'testes'], ['#tabN', t === 'treino']] as const) { const b = q(root, id); b.classList.toggle('active', on); b.setAttribute('aria-selected', String(on)) }
@@ -199,6 +223,59 @@ export async function history(): Promise<Screen> {
     err.classList.remove('hidden')
     ta.focus(); ta.select()
   })
+
+  /** Confirma (com o resumo do que se apaga) e apaga com "Desfazer"; só depois do tempo sai do IndexedDB. */
+  const askDelete = async (ids: string[]) => {
+    const sIds = ids.filter(id => series.some(s => s.id === id)), dIds = ids.filter(id => drops.some(d => d.id === id))
+    const total = sIds.length + dIds.length
+    if (!total) return
+    const line = (s: Series) => `${LIFTS[s.exercicio].nome}, ${fmt(s.cargaKg, 1)} kg, ${esc(dateOf(s))}, melhor ${LIFTS[s.exercicio].kind === 'oly' ? 'pico' : 'VMP'} ${s.reps.length ? `${fmt(bestVelocity(s))} m/s` : '—'}`
+    const dline = (d: (typeof drops)[number]) => `Teste de queda, ${esc(d.data.slice(0, 10))}, g ${fmt(d.gMs2)} m/s²`
+    const items = [...sIds.map(id => line(series.find(s => s.id === id)!)), ...dIds.map(id => dline(drops.find(d => d.id === id)!))]
+    const inWeeks = weeksOf(series, weeks, sIds)
+    const weekNote = inWeeks.length ? `<p><b>${total === 1 ? 'Faz parte' : 'Fazem parte'} da${inWeeks.length === 1 ? '' : 's'} semana${inWeeks.length === 1 ? '' : 's'} de testes ${inWeeks.map(w => `“${esc(w.nome)}”`).join(', ')}</b>: o perfil carga–velocidade e o 1RM estimado ${inWeeks.length === 1 ? 'dessa semana' : 'dessas semanas'} vão mudar, e a velocidade mínima pessoal e a evolução entre semanas são recalculadas.</p>` : ''
+    const head = total === 1 ? 'Apagar esta análise?' : `Apagar ${total} análises?`
+    const ok = await confirmDialog(head, `<ul class="del-list">${items.map(i => `<li>${i}</li>`).join('')}</ul>${weekNote}<p class="muted">O atleta fica. Podes desfazer durante ${UNDO_MS / 1000} s.</p>`, 'Apagar', true)
+    if (!ok) return
+    const empty = emptiedWeeks(series, weeks, sIds)
+    let weekIds: string[] = []
+    if (empty.length) {
+      const del = await confirmDialog(empty.length === 1 ? 'Apagar também a semana?' : 'Apagar também as semanas?', `<p>${empty.map(w => `“${esc(w.nome)}”`).join(', ')} ficar${empty.length === 1 ? 'á' : 'ão'} sem análises.</p>`, 'Apagar a semana', true)
+      if (del) weekIds = empty.map(w => w.id)
+    }
+    await removeWithUndo({ seriesIds: sIds, dropIds: dIds, weekIds }, total)
+  }
+
+  const removeWithUndo = async (r: Removal, total: number) => {
+    await flushPending() // um apagamento de cada vez
+    const out = { s: series.filter(s => r.seriesIds.includes(s.id)), d: drops.filter(d => r.dropIds.includes(d.id)), w: weeks.filter(w => r.weekIds.includes(w.id)) }
+    const drop = <T extends { id: string }>(a: T[], ids: string[]) => { for (const id of ids) { const i = a.findIndex(x => x.id === id); if (i >= 0) a.splice(i, 1) } }
+    drop(series, r.seriesIds); drop(drops, r.dropIds); drop(weeks, r.weekIds)
+    sel.clear(); selecting = false
+    const toast = el(`<div class="undo-toast" role="status"><span>${total === 1 ? 'Análise apagada' : `${total} análises apagadas`}</span><button class="text-btn" data-undo>Desfazer</button></div>`)
+    document.body.append(toast)
+    let timer = 0
+    const commit = async () => {
+      if (!hasPending()) return
+      setPending(null); clearTimeout(timer); toast.remove()
+      try { await commitRemoval(repo, r) } catch (e) { series.push(...out.s); drops.push(...out.d); weeks.push(...out.w); render(); err.textContent = 'Não consegui apagar: a análise voltou à lista.'; err.classList.remove('hidden') }
+    }
+    setPending(commit)
+    timer = window.setTimeout(() => void commit(), UNDO_MS)
+    toast.querySelector('[data-undo]')!.addEventListener('click', () => {
+      setPending(null); clearTimeout(timer); toast.remove()
+      series.push(...out.s); drops.push(...out.d); weeks.push(...out.w)
+      render()
+    })
+    if (!series.length && !drops.length) { // nada que mostrar: o Histórico vazio aparece ao voltar
+      body.innerHTML = '<div class="panel form-panel"><b>Já não há análises guardadas.</b><p class="muted">Podes desfazer em baixo.</p></div>'
+      return
+    }
+    render()
+  }
+
+  q(root, '#selBtn').addEventListener('click', () => { selecting = !selecting; sel.clear(); render() })
+  q(root, '#selDel').addEventListener('click', () => void askDelete([...sel]))
 
   setTab(tab)
   return { el: root }

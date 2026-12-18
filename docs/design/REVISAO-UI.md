@@ -24,3 +24,7 @@ Lista acumulada de problemas de formatação. Primeira parte: prints do iPhone d
 12. **Subidas detetadas:** os botões Incluir/Excluir não estão centrados na vertical com a linha (o texto fica em cima, o botão mais abaixo).
 13. **Tabela "Métricas por repetição" cortada a 390 px:** a coluna "Força…" fica a meio ("Fo", "57") e passa da borda do cartão sem indicação de que há mais para o lado. Opções: scroll horizontal com sombra/fade e a coluna "Rep." fixa; ou um cartão por repetição; ou só VM, VMP, Pico e Desloc., com "Ver tudo".
 14. A nota do fim mistura informação para o atleta com dados técnicos (ms por frame, ler o vídeo, seguir). Deixar à vista "Seguimento: 498 frames, 0 com confiança baixa" e o aviso de validação; os tempos vão para um "Detalhes técnicos" que abre ao tocar.
+
+## Fluxo
+
+15. Sair dos Resultados sem guardar não avisa. O Tiago analisou vários vídeos da Petra e ficou com "0 análises". Ao sair por outro separador ou por "Nova análise" sem ter guardado, perguntar "Guardar esta análise?" (Guardar / Sair sem guardar). O rascunho só recupera a última e não aparece no Histórico.
