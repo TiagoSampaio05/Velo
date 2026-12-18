@@ -108,6 +108,12 @@ Os prompts do Tiago são tarefas, não regras. Sempre que um prompt trouxer uma 
 - **Nunca fazer merge para a `main` sem pedido do Tiago.** O trabalho corre na `develop`; o CI (job `ci`) corre em push para a `develop` e em pull request para a `main`.
 - Passos de uma release: subir a versão em `package.json` (`npm version X.Y.Z --no-git-tag-version`), atualizar o `CHANGELOG.md`, merge da `develop` na `main`, tag anotada, push da `main` e da tag, `gh release create` com as notas do changelog, acompanhar o workflow Deploy e confirmar que a app abre com a versão nova.
 
+## App no iPhone (decidido a 2026-12-18)
+
+- É para usar **instalada no ecrã principal**: sem barra do Safari, por isso cada ecrã que não é separador tem seta de voltar e o histórico do browser (`navigate` em `src/ui/app.ts`). O gesto de voltar nunca sai da app nem deixa uma análise em curso ou por guardar sem perguntar (`beforeLeave`).
+- Nada seleciona texto nem abre menus ao manter premido (exceto inputs); `touch-action: manipulation` em tudo e `none` no vídeo; `:hover` só em `@media (hover: hover)`; inputs com 16 px. As setas de frame dão 1 frame por toque e repetem ao manter premido (`src/ui/hold.ts`). O ecrã fica ligado durante a análise (`src/ui/wakeLock.ts`).
+- Só testado em Chromium com toque emulado: falta o iPhone real.
+
 ## O que não fazer
 
 - Não enviar vídeos para nenhum servidor.

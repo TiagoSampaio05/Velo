@@ -5,6 +5,8 @@ import { el, q } from '../dom'
 import { FrameCanvas, type Pt } from '../frameCanvas'
 import { fmtSec, fmtTime } from '../format'
 import { flow, tracking } from '../state'
+import { confirmDialog } from '../overlay'
+import { keepAwake, letSleep } from '../wakeLock'
 import type { GrayFrame, TrackSample } from '../../tracking/manager'
 
 export function processing(): Screen {
@@ -36,6 +38,8 @@ export function processing(): Screen {
   q(root, '#view').append(fc.el)
   const tag = q(root, '#tag')
   let dead = false
+  let done = false
+  keepAwake()
   let waiting: ((p: Pt) => void) | null = null
 
   const samples: TrackSample[] = []
@@ -65,6 +69,8 @@ export function processing(): Screen {
     flow.decisions = []; flow.analysedAt = '' // análise nova: as decisões e a hora da anterior já não valem
     q(root, '#stTrack').textContent = '✓ Trajetória detetada'; q(root, '#stTrack').className = 'done'
     q(root, '#stCalc').textContent = '● A calcular métricas'; q(root, '#stCalc').className = 'current'
+    done = true
+    letSleep()
     void navigate('results')
   }
   q(root, '#finish').addEventListener('click', () => { if (waiting) { waiting = null; fc.pick(null) } ; stop = 'finish' })
@@ -142,6 +148,7 @@ export function processing(): Screen {
       if (!dead) finish()
     } catch (e) {
       if (dead) return
+      letSleep() // com erro o ecrã já pode apagar
       tag.textContent = 'Erro'; tag.classList.remove('success')
       q(root, '#lostTitle').textContent = e instanceof Error ? e.message : String(e)
       q(root, '#lost').classList.remove('hidden')
@@ -150,6 +157,11 @@ export function processing(): Screen {
     }
   })()
 
-  return { el: root, destroy: () => { dead = true; fc.pick(null) } }
+  return {
+    el: root,
+    // voltar atrás (gesto, seta, separador) a meio da análise pergunta primeiro
+    beforeLeave: async () => dead || done || confirmDialog('Parar a análise?', '<p>A análise está a meio. Se saíres, perde-se o que já foi seguido.</p>', 'Parar a análise', true),
+    destroy: () => { dead = true; letSleep(); fc.pick(null) },
+  }
 }
 

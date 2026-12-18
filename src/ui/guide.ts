@@ -62,6 +62,12 @@ export const frontGuide = (): GuideStep => {
   const { title, intro, sections } = mdSections(Object.values(frontMd)[0]!)
   return { title, html: mdToHtml([intro, ...[...sections].map(([h, b]) => `## ${h}\n${b}`)].join('\n\n')) }
 }
+const installMd = import.meta.glob('../../docs/guia/instalar.md', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
+/** "Instalar no ecrã principal" (docs/guia/instalar.md). */
+export const installGuide = (): GuideStep => {
+  const { title, intro, sections } = mdSections(Object.values(installMd)[0]!)
+  return { title, html: mdToHtml([intro, ...[...sections].map(([h, b]) => `## ${h}\n${b}`)].join('\n\n')) }
+}
 const showOne = (g: GuideStep) => {
   const c = el(`<div class="modal-body guide"><p class="eyebrow">Guia</p><h2></h2><div class="guide-text"></div><div class="guide-actions"><button class="btn primary" data-autofocus>Percebi</button></div></div>`)
   c.querySelector('h2')!.textContent = g.title
@@ -72,6 +78,7 @@ const showOne = (g: GuideStep) => {
 export const showTestWeekGuide = (): void => showOne(testWeekGuide())
 export const showHalfSquatGuide = (): void => showOne(halfSquatGuide())
 export const showFrontGuide = (): void => showOne(frontGuide())
+export const showInstallGuide = (): void => showOne(installGuide())
 
 /** Na primeira utilização mostra o guia uma vez; depois só em "Mais". */
 export function maybeShowGuide(): void {

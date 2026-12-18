@@ -378,6 +378,14 @@ Decidido a 2026-12-17: a 1.0.0 só sai com documentação e ajuda para quem nunc
 | Telemóvel a mexer | Vibração do chão quando a barra cai | Apoio firme e longe da plataforma; cortar o vídeo antes da largada |
 | Histórico perdido | Dados do Safari apagados | Exportar CSV; servidor na fase 3 |
 
+## Comportamento de app no iPhone (2026-12-18)
+
+Decisões (implementação em CHANGELOG, "Por lançar"): a Velo é para usar instalada no ecrã principal, por isso:
+- Sem barra do Safari não há "voltar": os ecrãs que não são separadores têm uma seta no topo e usam o histórico do browser. O gesto de voltar nunca sai da app e nunca abandona uma análise em curso ou por guardar sem perguntar.
+- O ecrã fica ligado enquanto a análise corre (Wake Lock, melhor esforço: sem suporte, nada muda).
+- Nada na interface seleciona texto nem abre menus ao manter premido, exceto campos de texto; o zoom do duplo toque está desligado (o zoom por pinça fica, por acessibilidade).
+- **Por validar:** tudo isto só foi testado em Chromium com toque emulado; o comportamento real do Safari (zoom, lupa do iOS, Wake Lock, gesto de voltar em modo instalado, safe-area) tem de ser confirmado no iPhone.
+
 ## Decisões em aberto
 
 - [ ] (Adiado com o sprint) No sprint, o tempo começa no primeiro movimento do atleta ou num sinal de partida?

@@ -8,7 +8,7 @@ import { db } from '../db'
 import { el, esc, q } from '../dom'
 import { getPref, setPref } from '../prefs'
 import { flow } from '../state'
-import { showFrontGuide, showGuide, showHalfSquatGuide, showTestWeekGuide } from '../guide'
+import { showFrontGuide, showGuide, showInstallGuide, showHalfSquatGuide, showTestWeekGuide } from '../guide'
 import { confirmDialog, openModal } from '../overlay'
 
 const NOMES = { athletes: 'atletas', sessions: 'sessões', series: 'análises', sprints: 'sprints', drops: 'testes de queda', weeks: 'semanas de testes' } as const
@@ -28,6 +28,7 @@ export async function more(): Promise<Screen> {
         <button class="list-row" id="guide"><span>Ver o guia</span><span aria-hidden="true">›</span></button>
         <button class="list-row" id="frontGuideBtn"><span>Filmar de frente</span><span aria-hidden="true">›</span></button>
         <button class="list-row" id="halfGuideBtn"><span>Meio agachamento: que profundidade</span><span aria-hidden="true">›</span></button>
+        <button class="list-row" id="installGuideBtn"><span>Instalar no ecrã principal</span><span aria-hidden="true">›</span></button>
         <button class="list-row" id="weekGuide"><span>Como fazer uma semana de testes</span><span aria-hidden="true">›</span></button>
       </div></div>
     <div class="panel form-panel"><div class="chart-heading"><div><span class="eyebrow">Equipa</span><h3>Atletas</h3></div></div>
@@ -49,6 +50,7 @@ export async function more(): Promise<Screen> {
   q(root, '#guide').addEventListener('click', showGuide)
   q(root, '#weekGuide').addEventListener('click', showTestWeekGuide)
   q(root, '#frontGuideBtn').addEventListener('click', showFrontGuide)
+  q(root, '#installGuideBtn').addEventListener('click', showInstallGuide)
   q(root, '#halfGuideBtn').addEventListener('click', showHalfSquatGuide)
 
   // --- atletas ---

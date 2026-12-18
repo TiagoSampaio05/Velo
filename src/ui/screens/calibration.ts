@@ -2,6 +2,7 @@ import { DROP, exerciseName } from '../../analysis/exercises'
 import { discFlattening } from '../../tracking/ellipse'
 import { pairOf, scaleFromDisc, type Disc } from '../../tracking/disc'
 import { frontRange, type Box } from '../../tracking/frontDisc'
+import { holdRepeat } from '../hold'
 import { navigate, type Screen } from '../app'
 import { autoTrim, frameActivity } from '../../analysis/autotrim'
 import { el, q } from '../dom'
@@ -392,8 +393,8 @@ export function calibration(): Screen {
   }
   autoBtn.addEventListener('click', () => { if (scanning) { markManual(); return } flow.trimMode = 'none'; void runAutoTrim() }) // segundo toque cancela
   const step = (d: number) => void show(cur + d / src.fps)
-  q(root, '#back').addEventListener('click', () => step(-1))
-  q(root, '#fwd').addEventListener('click', () => step(1))
+  holdRepeat(q(root, '#back'), () => step(-1))
+  holdRepeat(q(root, '#fwd'), () => step(1))
   q(root, '#line').addEventListener('pointerdown', e => {
     const b = (e.currentTarget as HTMLElement).getBoundingClientRect()
     void show(((e.clientX - b.left) / b.width) * dur)
