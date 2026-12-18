@@ -10,7 +10,7 @@ App web (PWA) que mede a velocidade, a força e a potência da barra em levantam
 
 ## Estado atual
 
-- **Versão 0.2.0 (pré-lançamento, 2026-12-17).** Projeto: Vite + TS strict + Vitest + vite-plugin-pwa (stack confirmada a 2026-12-17). Repo: `TiagoSampaio05/Velo` (público); trabalho na `develop`, `main` é o que vai para o Pages (https://tiagosampaio05.github.io/Velo/).
+- **Versão 0.3.0 (pré-lançamento, 2026-12-18).** Projeto: Vite + TS strict + Vitest + vite-plugin-pwa (stack confirmada a 2026-12-17). Repo: `TiagoSampaio05/Velo` (público); trabalho na `develop`, `main` é o que vai para o Pages (https://tiagosampaio05.github.io/Velo/).
 - **Lógica pura, com testes de resposta conhecida:**
   - `src/analysis`: `signal`, `trajectory`, `lift` (VM, VMP, pico, F, P, perda de velocidade; subidas com duração mínima `minDur` por exercício e junção de subidas separadas por menos de 0,2 s), `dropTest`, `sprint`, `profiles` (carga-velocidade e 1RM).
   - `src/tracking`: `discTracker` (contorno circular local perto da previsão, invariante à rotação, anel do rebordo em `ring` como apoio, confiança que baixa com saltos) é o seguidor dos levantamentos; `manager` (`Tracker` por modelo NCC) segue a bola do teste de queda (modelo de 6 px, o de 12 px falha); `disc` (deteção do disco, `trackDisc` local, autocalibração); `ncc`, `frame`.
@@ -20,7 +20,7 @@ App web (PWA) que mede a velocidade, a força e a potência da barra em levantam
   - Queda em câmara lenta (iPhone 12, fator 8, 0,891 m): g = 10,06 m/s², +2,6%, fator sugerido 7,9. Um só vídeo.
   - Barra falsa (sinal de 70 cm, 60 fps): 2 subidas, 68 e 73 cm, VM 0,74 e 0,85 m/s (referência 0,79 e 0,89), pico 1,31 e 1,49.
   - Vídeos sintéticos (agachamento e queda). **Nada com levantamentos reais no ginásio com discos de 45 cm**, e nada comparado com encoder ou células fotoelétricas.
-- **Falta:** teste no Safari do iPhone (layout a 390 px, tempos, offline e service worker em HTTPS: `npm run dev:https` / `preview:https`);  vista de frente; ícones definitivos; afinar `minDur`. Sprint adiado até o ginásio estar validado (ver `docs/PLANO.md`).
+- **Falta:** discos reais no ginásio (os limites das regras de repetição e dos avisos são palpites, só com sintéticos; VM 1–4% abaixo; pico sensível ao ruído); teste no Safari do iPhone (layout a 390 px, tempos, offline e service worker em HTTPS: `npm run dev:https` / `preview:https`);  vista de frente; ícones definitivos; afinar `minDur`. Sprint adiado até o ginásio estar validado (ver `docs/PLANO.md`).
 - Fase atual: entre a 0 e a 1 (ver `docs/PLANO.md`, secção Fases).
 
 ### Problemas e pendentes
