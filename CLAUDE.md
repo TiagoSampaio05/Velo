@@ -22,7 +22,7 @@ App web (PWA) que mede a velocidade, a força e a potência da barra em levantam
   - Vídeos sintéticos (agachamento e queda).
   - **Um vídeo real de ginásio (2026-12-18):** agachamento de 70 kg, 60 fps, discos vermelhos de 45 cm (`tests/integration/agachamentoReal.test.ts`). Disco de 113 px, seguimento sem pedir ajuda, 1 repetição de 65,2 cm, VM 0,51, VMP 0,52 m/s; a referência medida à parte (±15%) é ~55 cm e VM 0,45–0,5. Deslocamento 64,8 cm contra uma referência de ~61 cm (critério 56–68 cm), VMP 0,52. Só um atleta, uma cor de disco, câmara quase de lado. O disco vermelho sobre fundo castanho exigiu arestas na cor (ver `docs/PLANO.md`).
   - **Nada comparado com encoder ou células fotoelétricas**, nem com mais levantamentos reais.
-- **Falta:** mais vídeos reais de ginásio (outras cores de disco, supino, olímpicos; os limites das regras de repetição e dos avisos são palpites, só com sintéticos; VM 1–4% abaixo; pico sensível ao ruído); teste no Safari do iPhone (layout a 390 px, tempos, offline e service worker em HTTPS: `npm run dev:https` / `preview:https`);  vista de frente; ícones definitivos; afinar `minDur`. Sprint adiado até o ginásio estar validado (ver `docs/PLANO.md`).
+- **Falta:** mais vídeos reais de ginásio (outras cores de disco, supino, olímpicos; os limites das regras de repetição e dos avisos são palpites, só com sintéticos; VM 1–4% abaixo; pico sensível ao ruído); teste no Safari do iPhone (layout a 390 px, tempos, offline e service worker em HTTPS: `npm run dev:https` / `preview:https`);  vista de frente; ícones definitivos; afinar `minDur`; **vista de frente só validada com sintéticos** (sem vídeo real; ver `docs/PLANO.md`). Sprint adiado até o ginásio estar validado (ver `docs/PLANO.md`).
 - Fase atual: entre a 0 e a 1 (ver `docs/PLANO.md`, secção Fases).
 
 ### Problemas e pendentes
@@ -63,7 +63,7 @@ App web (PWA) que mede a velocidade, a força e a potência da barra em levantam
 4. ~~**Deteção do disco**~~ (feita em `src/tracking/disc`, só testada com sintéticos) **Deteção do disco** (contorno circular, centro = ponta da barra) com autocalibração pelo diâmetro (45 cm por defeito). Não depender de autocolantes: não é viável colá-los em todos os discos.
 5. Seguir a ponta metálica da manga como alternativa quando o disco estiver tapado. Evitar logótipos, que rodam com o disco.
 6. Câmara lenta do iPhone: detetar ou perguntar o fator e validar com o teste de queda. O início e o fim de um vídeo em câmara lenta do iPhone estão a velocidade normal.
-7. Resto da fase 1: ecrãs do plano, histórico em IndexedDB, exportação CSV e vista de frente. **Sprint por cones adiado** para depois de o ginásio (supino, agachamento, olímpicos) estar validado.
+7. Resto da fase 1: ecrãs do plano, histórico em IndexedDB, exportação CSV (vista de frente feita a 2026-12-18, só sintético). **Sprint por cones adiado** para depois de o ginásio (supino, agachamento, olímpicos) estar validado.
 
 ## Regras do domínio (não mudar sem atualizar o plano)
 

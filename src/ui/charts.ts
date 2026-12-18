@@ -107,6 +107,33 @@ export function pathChart(r: LiftResult, asc: Rep[], best: number, w: number, h:
   return s + '</svg>'
 }
 
+/** Inclinação da barra na vista de frente (altura esquerda − direita, em cm, positiva = esquerda mais alta) ao longo do tempo; subidas sombreadas como na velocidade. */
+export function tiltChart(t: number[], tilt: number[], asc: Rep[], w: number, h: number): string {
+  const L = 46, B = 28, T = 8, R = 10
+  const pw = w - L - R, ph = h - T - B
+  const tMax = t[t.length - 1] || 1
+  const vAbs = Math.max(2, ...tilt.map(Math.abs))
+  const step = niceStep(vAbs * 2, 4)
+  const top = Math.ceil(vAbs / step) * step
+  const X = (x: number) => L + (x / tMax) * pw
+  const Y = (v: number) => T + ((top - v) / (2 * top)) * ph
+  let s = `<svg width="${w}" height="${h}" role="img" aria-label="Inclinação da barra, diferença de altura entre o lado esquerdo e o direito, em centímetros, ao longo do tempo">`
+  for (let v = -top; v <= top + 1e-9; v += step)
+    s += `<line x1="${L}" x2="${w - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end" ${AX}>${fmt(v, tickDecimals(step))}</text>`
+  for (const p of asc) {
+    const on = isCounted(p)
+    s += `<rect x="${X(t[p.s]!)}" y="${T}" width="${Math.max(2, X(t[p.e]!) - X(t[p.s]!))}" height="${ph}" fill="${on ? 'var(--accent)' : 'var(--muted)'}" opacity="${on ? '.18' : '.22'}"/>`
+  }
+  s += `<line x1="${L}" x2="${w - R}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--ink)" stroke-opacity=".6"/>`
+  const stride = Math.max(1, Math.floor(tilt.length / pw))
+  let d = ''
+  for (let i = 0; i < tilt.length; i += stride) d += `${d ? 'L' : 'M'}${X(t[i]!).toFixed(1)} ${Y(tilt[i]!).toFixed(1)}`
+  s += `<path d="${d}" fill="none" stroke="var(--chart-line)" stroke-width="2.5" stroke-linejoin="round"/>`
+  const xs = niceStep(tMax, 5)
+  for (let x = 0; x <= tMax + 1e-9; x += xs) s += `<text x="${X(x)}" y="${h - 6}" text-anchor="${x === 0 ? 'start' : 'middle'}" ${AX}>${fmt(x, xs < 1 ? 1 : 0)} s</text>`
+  return s + '</svg>'
+}
+
 /** Velocidade vertical da queda (descendente para baixo), com a janela usada no ajuste de g sombreada. */
 export function dropChart(tr: Trajectory, d: DropResult, w: number, h: number): string {
   const L = 46, B = 28, T = 8, R = 10

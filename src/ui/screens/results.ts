@@ -4,11 +4,12 @@ import { findWeek, monthOf, weekNameFor } from '../../analysis/testWeeks'
 import { RULES } from '../../analysis/validity'
 import { DROP, LIFTS } from '../../analysis/exercises'
 import { ALGORITHM_VERSION } from '../../analysis/version'
+import { maxTilt, resampleTilt } from '../../analysis/tilt'
 import { requestPersistence } from '../../storage/repo'
 import type { Series } from '../../storage/model'
 import { newId } from '../../storage/id'
 import { navigate, type Screen } from '../app'
-import { pathChart, responsive, velocityChart } from '../charts'
+import { pathChart, responsive, tiltChart, velocityChart } from '../charts'
 import { db } from '../db'
 import { el, esc, q } from '../dom'
 import { fmt } from '../format'
@@ -40,8 +41,12 @@ export function results(): Screen {
   if (src) flow.fileFps = src.fps
   if (!flow.analysedAt) flow.analysedAt = new Date().toISOString()
   const oly = ex.kind === 'oly'
+  const isFront = flow.view === 'frente'
+  /** Vista de frente: inclinação (cm) na mesma escala de tempo da trajetória, e o máximo de cada subida. */
+  const tiltCm = isFront ? resampleTilt(flow.samples, r.t) : []
+  const frontDiff = isFront && flow.front ? Math.abs(flow.front.l.h - flow.front.r.h) / ((flow.front.l.h + flow.front.r.h) / 2) : null
   /** Todas as subidas detetadas, por ordem; o utilizador pode incluir ou excluir cada uma (as métricas recalculam). */
-  const ascents: Rep[] = r.ascents.map(a => ({ ...a }))
+  const ascents: Rep[] = r.ascents.map(a => ({ ...a, ...(isFront ? { incl: maxTilt(tiltCm, a) } : {}) }))
   // as decisões do utilizador (também as recuperadas do rascunho): a subida fica como ele a deixou
   for (const d of flow.decisions) {
     const a = ascents.find(x => x.s === d.s)
@@ -94,7 +99,7 @@ export function results(): Screen {
     const B = best >= 0 ? reps[best]! : null
     const bestAsc = B ? ascents.indexOf(ascents.find(a => a.s === B.s)!) : -1
     const maxPeakPower = reps.length ? Math.max(...reps.map(p => p.pp)) : null
-    const issues = plausibilityIssues(key, reps, flow.samples.length ? lowConf / flow.samples.length : 0, flow.discFlat)
+    const issues = plausibilityIssues(key, reps, flow.samples.length ? lowConf / flow.samples.length : 0, flow.discFlat, frontDiff)
     const v = (x: number | null | undefined, d = 2) => (x === null || x === undefined ? '—' : fmt(x, d))
     const row = (p: Rep, i: number) => `<div class="rep-row${i === best ? ' best' : ''}"><b>${String(i + 1).padStart(2, '0')}${i === best ? ' <i>Melhor</i>' : ''}</b><span>${fmt(p.mv)}</span><span>${fmt(p.mpv)}</span><span>${fmt(p.pv)}</span><span>${fmt(p.disp * 100, 1)}</span><span>${fmt(p.fm, 0)}</span><span>${fmt(p.pm, 0)}</span><span>${fmt(p.pp, 0)}</span></div>`
     let n = 0
@@ -118,14 +123,14 @@ export function results(): Screen {
     </div>
     <div class="charts-grid">
       <div class="panel chart-panel"><div class="chart-heading"><div><span class="eyebrow">Desempenho</span><h3>Velocidade ao longo do tempo</h3></div><span class="chart-unit">m/s</span></div><div class="chart-box" id="vel"></div><div class="rep-legend"><span><i></i> Subidas contadas (pico assinalado)</span><span class="legend-off"><i></i> Não contadas: toca numa subida para a incluir ou excluir</span></div></div>
-      <div class="panel chart-panel"><div class="chart-heading"><div><span class="eyebrow">Cinemática</span><h3>Trajetória da barra</h3></div><span class="chart-unit">cm</span></div><div class="chart-box" id="path"></div><div class="chart-foot"><span>Deslocamento vertical: <b>${v(B && B.disp * 100, 1)} cm</b></span><span>Desvio horizontal: <b>${v(B && horizontalSpread(r, B) * 100, 1)} cm</b></span></div></div>
+      <div class="panel chart-panel"><div class="chart-heading"><div><span class="eyebrow">Cinemática</span><h3>${isFront ? 'Inclinação da barra' : 'Trajetória da barra'}</h3></div><span class="chart-unit">cm</span></div><div class="chart-box" id="path"></div><div class="chart-foot"><span>Deslocamento vertical: <b>${v(B && B.disp * 100, 1)} cm</b></span>${isFront ? `<span>Inclinação máxima: <b>${v(B && B.incl, 1)} cm</b> <small class="muted">(esquerda − direita, relativa ao início)</small></span>` : `<span>Desvio horizontal: <b>${v(B && horizontalSpread(r, B) * 100, 1)} cm</b></span>`}</div></div>
     </div>
     <div class="panel table-panel result-table"><div class="table-title"><div><span class="eyebrow">Subidas detetadas</span><h3>Quais contam como repetição</h3></div><span class="chart-unit">${reps.length} de ${ascents.length}</span></div>
       <div class="asc-list">${ascents.map(ascRow).join('')}</div></div>
     <div class="panel table-panel result-table"><div class="table-title"><div><span class="eyebrow">Detalhe</span><h3>Métricas por repetição</h3></div><span class="chart-unit">${fmt(flow.massKg, 1)} kg</span></div><div class="rep-table"><div class="rep-row rep-head"><span>Rep.</span><span class="has-help" role="button" tabindex="0" data-metric="vm">VM (m/s)</span><span class="has-help" role="button" tabindex="0" data-metric="vmp">VMP (m/s)</span><span class="has-help" role="button" tabindex="0" data-metric="pico">Pico (m/s)</span><span>Desloc. (cm)</span><span class="has-help" role="button" tabindex="0" data-metric="forca">Força média (N)</span><span class="has-help" role="button" tabindex="0" data-metric="potencia">Potência média (W)</span><span class="has-help" role="button" tabindex="0" data-metric="potencia">Potência pico (W)</span></div>${reps.map(row).join('')}</div></div>
     <p class="muted note">Seguimento: ${flow.samples.length} frames, ${lowConf} com confiança baixa ou recuperados${backN ? ` (${backN} recuperados pelo disco de trás)` : ''}.${flow.stats && flow.stats.frames > 0 ? ` Análise em ${fmt(flow.stats.totalMs / 1000, 1)} s, ${fmt(flow.stats.totalMs / 1000 / Math.max(flow.stats.videoS, 0.001), 1)} s por segundo de vídeo (${fmt(flow.stats.totalMs / flow.stats.frames, 0)} ms por frame; por frame, ler o vídeo ${fmt((flow.stats.seekMs + flow.stats.grayMs) / flow.stats.frames, 0)} ms e seguir ${fmt(flow.stats.trackMs / flow.stats.frames, 0)} ms, em paralelo).` : ''} Toca numa métrica para ver o que significa. Valores calculados só a partir do vídeo; sem validação com um instrumento de referência.</p>`
     disposers.push(responsive(q(root, '#vel'), 190, (w, h) => velocityChart(r, ascents, w, h)))
-    disposers.push(responsive(q(root, '#path'), 220, (w, h) => pathChart(r, ascents, bestAsc, w, h)))
+    disposers.push(responsive(q(root, '#path'), 220, (w, h) => (isFront ? tiltChart(r.t, tiltCm, ascents, w, h) : pathChart(r, ascents, bestAsc, w, h))))
     const sv = q<HTMLButtonElement>(root, '#save')
     if (savedId && !sv.disabled) sv.textContent = 'Atualizar análise guardada'
   }
@@ -175,12 +180,12 @@ export function results(): Screen {
       await repo.put('sessions', { id: day, data: day })
       const s: Series = {
         id: savedId ?? newId(), atletaId: flow.athleteId, sessaoId: day, exercicio: key, cargaKg: flow.massKg,
-        vista: 'lado', fpsFicheiro: flow.fileFps, fatorCamaraLenta: flow.slow, metrosPorPixel: flow.mPerPx, versaoAlgoritmo: ALGORITHM_VERSION,
-        trajetoria: { t: flow.samples.map(p => p.t), x: flow.samples.map(p => p.x), y: flow.samples.map(p => p.y), confianca: flow.samples.map(p => p.conf) },
+        vista: flow.view, fpsFicheiro: flow.fileFps, fatorCamaraLenta: flow.slow, metrosPorPixel: flow.mPerPx, versaoAlgoritmo: ALGORITHM_VERSION,
+        trajetoria: { t: flow.samples.map(p => p.t), x: flow.samples.map(p => p.x), y: flow.samples.map(p => p.y), confianca: flow.samples.map(p => p.conf), ...(isFront ? { inclinacao: flow.samples.map(p => p.tilt ?? 0) } : {}) },
         reps,
         // as subidas não contadas (e as decisões do utilizador) guardam-se com a análise
         naoContadas: ascents.filter(a => !isCounted(a)),
-        verificar: plausibilityIssues(key, reps, flow.samples.length ? lowConf / flow.samples.length : 0, flow.discFlat),
+        verificar: plausibilityIssues(key, reps, flow.samples.length ? lowConf / flow.samples.length : 0, flow.discFlat, frontDiff),
       }
       if (test) {
         const weeks = await repo.all('weeks')

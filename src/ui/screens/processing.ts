@@ -12,6 +12,8 @@ export function processing(): Screen {
   if (!src || !flow.target || !(flow.mPerPx > 0)) { void navigate('new'); return { el: el('<section></section>') } }
   const target = flow.target
   const drop = flow.exercise === DROP
+  const front = flow.view === 'frente' && !drop ? flow.front : null
+  if (flow.view === 'frente' && !drop && !front) { void navigate('calibration'); return { el: el('<section></section>') } }
 
   const root = el(`<section class="processing-wrap">
     <div class="processing-video">
@@ -41,7 +43,11 @@ export function processing(): Screen {
   const t0 = flow.trimStart
   const n = Math.max(1, Math.floor((flow.trimEnd - t0) / dt))
 
-  const add = (s: TrackSample) => { samples.push(s); fc.path.push({ x: s.x, y: s.y }); fc.target = { x: s.x, y: s.y } }
+  const add = (s: TrackSample) => {
+    samples.push(s)
+    if (s.px) fc.ref = [{ x: s.px.lx, y: s.px.ly }, { x: s.px.rx, y: s.px.ry }] // de frente: uma linha entre os dois discos (mostra a inclinação)
+    else { fc.path.push({ x: s.x, y: s.y }); fc.target = { x: s.x, y: s.y } }
+  }
   const paint = (k: number) => {
     const p = Math.round((k / n) * 100)
     q(root, '#pct').textContent = `${p}%`
@@ -95,7 +101,7 @@ export function processing(): Screen {
       const tFirst = await src.seek(t0)
       fc.path = []
       // levantamento: segue o disco pelo contorno (não depende da rotação); bola: por modelo pequeno
-      const first = await tr.start(src.gray(), target.x, target.y, tFirst, drop ? { templateRadius: DROP_TEMPLATE_RADIUS } : { discRadius: flow.discR > 0 ? flow.discR : undefined, pair: flow.pair })
+      const first = await (front ? tr.startFront(src.gray(), front.l, front.r, tFirst, flow.diameterCm / 100) : tr.start(src.gray(), target.x, target.y, tFirst, drop ? { templateRadius: DROP_TEMPLATE_RADIUS } : { discRadius: flow.discR > 0 ? flow.discR : undefined, pair: flow.pair }))
       if (!first) throw new Error('O alvo está demasiado perto da borda do vídeo. Volta à calibração e marca-o mais ao centro.')
       add(first)
       paint(0)
@@ -116,6 +122,9 @@ export function processing(): Screen {
         if (dead) return
         if (r.status === 'ok' || r.status === 'doubtful' || r.status === 'recovered') {
           if (r.sample.t > samples[samples.length - 1]!.t) add(r.sample)
+        }
+        else if (r.status === 'help' && front) {
+          break // de frente não há ajuda manual: a análise usa o que já foi seguido (os dois discos perdidos)
         }
         else if (r.status === 'help') {
           await nextP?.catch(() => null) // deixa a leitura em curso acabar e volta ao frame onde o alvo se perdeu

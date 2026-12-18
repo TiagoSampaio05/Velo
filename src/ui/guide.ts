@@ -56,6 +56,12 @@ export const halfSquatGuide = (): GuideStep => {
   const { title, intro, sections } = mdSections(Object.values(halfSquatMd)[0]!)
   return { title, html: mdToHtml([intro, ...[...sections].map(([h, b]) => `## ${h}\n${b}`)].join('\n\n')) }
 }
+const frontMd = import.meta.glob('../../docs/guia/filmar-de-frente.md', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
+/** "Filmar de frente" (docs/guia/filmar-de-frente.md). */
+export const frontGuide = (): GuideStep => {
+  const { title, intro, sections } = mdSections(Object.values(frontMd)[0]!)
+  return { title, html: mdToHtml([intro, ...[...sections].map(([h, b]) => `## ${h}\n${b}`)].join('\n\n')) }
+}
 const showOne = (g: GuideStep) => {
   const c = el(`<div class="modal-body guide"><p class="eyebrow">Guia</p><h2></h2><div class="guide-text"></div><div class="guide-actions"><button class="btn primary" data-autofocus>Percebi</button></div></div>`)
   c.querySelector('h2')!.textContent = g.title
@@ -65,6 +71,7 @@ const showOne = (g: GuideStep) => {
 }
 export const showTestWeekGuide = (): void => showOne(testWeekGuide())
 export const showHalfSquatGuide = (): void => showOne(halfSquatGuide())
+export const showFrontGuide = (): void => showOne(frontGuide())
 
 /** Na primeira utilização mostra o guia uma vez; depois só em "Mais". */
 export function maybeShowGuide(): void {

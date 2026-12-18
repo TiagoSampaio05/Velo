@@ -43,9 +43,9 @@ A app só mede a posição da barra (ou do atleta) ao longo do tempo. Tudo o res
 
 | Exercício | Vista | fps | Métricas principais |
 | --- | --- | --- | --- |
-| Agachamento | Lado ou frente | 60 | VM, VMP, pico de velocidade, perda de velocidade na série |
-| Meio agachamento | Lado ou frente | 60 | As do agachamento. Exercício separado: perfil carga–velocidade, 1RM estimado, velocidade mínima pessoal, semanas de testes, histórico, filtros e CSV próprios (decidido a 2026-12-18) |
-| Supino | Lado | 60 | VM, VMP, pico de velocidade, perda de velocidade na série |
+| Agachamento | Lado ou frente (implementado a 2026-12-18, só sintético) | 60 | VM, VMP, pico de velocidade, perda de velocidade na série |
+| Meio agachamento | Lado ou frente (idem) | 60 | As do agachamento. Exercício separado: perfil carga–velocidade, 1RM estimado, velocidade mínima pessoal, semanas de testes, histórico, filtros e CSV próprios (decidido a 2026-12-18) |
+| Supino | Lado ou frente (idem) | 60 | VM, VMP, pico de velocidade, perda de velocidade na série |
 | Arranque | Lado (frente sem trajetória) | 120 | Pico de velocidade, altura máxima da barra, trajetória |
 | Metida | Lado (frente sem trajetória) | 120 | Pico de velocidade, altura máxima da barra, trajetória |
 | Arremesso | Lado (frente sem trajetória) | 120 | As da metida, mais o pico de velocidade na impulsão do arremesso |
@@ -122,6 +122,16 @@ A regra que não tem exceções é o telemóvel estar completamente parado: num 
 - Alvo: ponta da manga da barra ou rebordo do disco.
 - Calibração pela altura do disco, que de frente continua a ser 45 cm.
 - Perde-se a trajetória para a frente e para trás; ganha-se a inclinação da barra (assimetria esquerda/direita).
+
+**Vista de frente: implementação (2026-12-18; só agachamento, meio agachamento e supino; os olímpicos ficam de lado; só validada com sintéticos, sem vídeo real):**
+
+- Na Nova análise escolhe-se "Vista: De lado / De frente" (por defeito de lado); fica na série (`vista`) e no CSV (colunas `vista` e `inclinacao_max_cm`, no fim).
+- **Modelo do disco:** de frente os discos são retângulos altos e estreitos (`src/tracking/frontDisc.ts`). A altura vertical é o diâmetro (45 cm): escala de cada disco = 0,45 m ÷ altura em px. **Não se ajusta uma elipse** (como se pensou): o detetor é um retângulo (arestas de cima e de baixo, e dos lados, em imagens integrais, com alturas em passos de 8%); um disco visto quase de lado (círculo) não se deteta sozinho e marca-se à mão com um toque.
+- **Calibração:** deteta os dois discos (altos e estreitos, à mesma altura, com alturas até 25% diferentes, separados e parecidos: correlação dos recortes ≥ 0,2, o que rejeita as arestas do corpo, que são a imagem espelhada uma da outra). Mostra dois retângulos verdes, com "Não é o da esquerda" / "Não é o da direita" (tocar no disco certo) e, se não deteta, o utilizador toca nos dois. Aviso se as alturas diferem mais de 10% (o atleta não está de frente): na calibração e como "a verificar" nos Resultados.
+- **Seguimento (no worker):** cada disco por NCC de um modelo retangular em torno da previsão no tempo, e o **vertical pelas arestas de cima e de baixo** (centroide sub-pixel do gradiente): o NCC de um retângulo de 150 px de altura quase não distingue posições verticais vizinhas (erros de vários px) e a parábola do NCC tem enviesamento para posições inteiras (a velocidade de pico saía 10% fora). Cada lado na sua escala; a barra = média dos dois (em mm, x = 0); a escala é a do frame inicial (uma aproximação à câmara de ±2% dá ≤2% de erro). Se um disco se perde (NCC < 0,4), usa-se o outro mais o último desnível medido (estado "recuperada"). Se perde os dois durante 12 frames, a análise pára e usa o que já tem (não há ajuda manual de frente).
+- **Resultados:** sem trajetória nem desvio horizontal; "Inclinação da barra" = altura esquerda − direita ao longo do tempo (cm, **relativa ao início**, positiva = esquerda mais alta) e o máximo por repetição (`Rep.incl`).
+- **Sintéticos** (`tests/synthetic/front.test.ts`, 3 exercícios × 5 variantes: base, inclinação de ±3 cm, aproximação de ±2%, disco da esquerda tapado alguns frames, compressão forte): os mesmos VM e pico que de lado, dentro de 5% (deslocamento a menos de 2 cm), sem pedir ajuda, inclinação medida ±6 mm (30 mm) e <10 mm de ruído quando não há. O disco detetado tem ~2% menos altura que o desenhado (a aresta é onde está o gradiente), por isso o deslocamento sai ~2% acima (51,1 contra 50 cm).
+- **Limites:** nenhum vídeo real de frente (a gravar na terça, de lado e de frente ao mesmo tempo, com fita métrica, para o teste de integração); modelo retangular e sem textura (discos reais têm logótipos e várias anilhas empilhadas); o modelo do disco não se atualiza durante a série; a inclinação não distingue a assimetria da barra de uma câmara torta (usa-se a diferença relativa ao início); tempos medidos só em Node (~22 ms/frame).
 
 **Sprint, método dos cones:**
 

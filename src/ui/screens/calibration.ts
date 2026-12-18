@@ -1,6 +1,7 @@
 import { DROP, exerciseName } from '../../analysis/exercises'
 import { discFlattening } from '../../tracking/ellipse'
 import { pairOf, scaleFromDisc, type Disc } from '../../tracking/disc'
+import { frontRange, type Box } from '../../tracking/frontDisc'
 import { navigate, type Screen } from '../app'
 import { autoTrim, frameActivity } from '../../analysis/autotrim'
 import { el, q } from '../dom'
@@ -19,6 +20,7 @@ export function calibration(): Screen {
   const src = flow.src
   if (!src) { void navigate('new'); return { el: el('<section></section>') } }
   const drop = flow.exercise === DROP
+  const front = flow.view === 'frente' && !drop
 
   const root = el(`<section>
     <div class="page-head compact"><div><p class="eyebrow">Passo 2 de 4 · Calibração</p><h1>Define o alvo<span class="accent">.</span></h1><p class="muted" id="sub">${drop ? 'Marca a escala e escolhe a bola.' : 'Confirma o disco para converter píxeis em centímetros.'}</p></div><span class="tag" id="tag"></span></div>
@@ -33,6 +35,8 @@ export function calibration(): Screen {
         <div id="liftBox" class="${drop ? 'hidden' : ''}">
           <div class="target-preview"><div class="target-ring"><span></span></div><div><b id="tpTitle">Disco</b><small id="tpSub">—</small></div><span class="check" id="check"></span></div>
           <button class="btn secondary hidden" id="notDisc">Não é este</button>
+          <button class="btn secondary hidden" id="notLeft">Não é o da esquerda</button>
+          <button class="btn secondary hidden" id="notRight">Não é o da direita</button>
           <button class="btn secondary hidden" id="swapDisc">Trocar pelo disco de trás</button>
           <div class="field"><label for="diam">Diâmetro real do disco</label><div class="input-unit"><input id="diam" type="number" inputmode="decimal" min="10" max="80" step="0.5"><span>cm</span></div></div>
         </div>
@@ -63,6 +67,9 @@ export function calibration(): Screen {
   let scanning = false
   /** true se o disco foi detetado sozinho (e não marcado à mão). */
   let auto = false
+  /** Vista de frente: que disco o utilizador está a corrigir ('l', 'r') ou os que já marcou à mão. */
+  let pickSide: 'l' | 'r' | null = null
+  let manual: Box[] = []
 
   const dur = src.duration
   const pct = (t: number) => `${(t / dur) * 100}%`
@@ -92,6 +99,7 @@ export function calibration(): Screen {
 
   /** Painel e sobreposições do modo levantamento (disco). */
   const paintLift = () => {
+    if (front) return paintFront()
     fc.ref = []
     fc.target = flow.target
     fc.disc = flow.target && flow.discR > 0 ? { ...flow.target, r: flow.discR } : null
@@ -113,6 +121,32 @@ export function calibration(): Screen {
     }
     q(root, '#notDisc').classList.toggle('hidden', phase !== 'ready')
     q(root, '#swapDisc').classList.toggle('hidden', phase !== 'ready' || !flow.pair)
+  }
+
+  /** Vista de frente: dois retângulos verdes (esquerda e direita), a escala de cada um e o aviso se as alturas diferem mais de 10%. */
+  const paintFront = () => {
+    const fr = flow.front
+    fc.ref = []; fc.disc = null; fc.back = null; fc.target = null
+    fc.boxes = fr ? [fr.l, fr.r] : manual
+    fc.render()
+    const mm = (b: Box) => (flow.diameterCm / 100 / b.h) * 1000
+    tag.textContent = phase === 'detecting' ? 'A procurar os discos…' : phase === 'ready' ? (auto ? '● Discos detetados' : '○ Discos marcados à mão') : '○ Marca os discos'
+    tag.classList.toggle('success', phase === 'ready' && auto)
+    const info = (title: string, sub: string, ready: boolean) => { setText('#tpTitle', title); setText('#tpSub', sub); setText('#check', ready ? '✓' : '') }
+    if (phase === 'detecting') { setPanel('A procurar os discos', 'Pode demorar um ou dois segundos.', false); info('Discos de frente', '—', false) }
+    else if (phase === 'center') { setPanel(manual.length ? 'Toca no outro disco' : 'Toca num disco', 'Não consegui detetar os dois discos. Toca num disco (a lupa ajuda) e depois no outro.', false); info('Discos de frente', `${manual.length} de 2`, false) }
+    else if (phase === 'rim') { setPanel(`Toca no disco da ${pickSide === 'l' ? 'esquerda' : 'direita'}`, 'Toca no disco certo, no meio dele.', false); info('Discos de frente', '—', false) }
+    else if (fr) {
+      const diff = Math.abs(fr.l.h - fr.r.h) / ((fr.l.h + fr.r.h) / 2)
+      const warn = diff > 0.1 ? ` Atenção: os discos têm alturas diferentes (${fmt(diff * 100, 0)}%): o atleta não está de frente para a câmara e a escala pode estar errada.` : ''
+      flow.mPerPx = 0.001 // o seguimento de frente devolve a barra já em mm
+      setPanel('Confirma os dois discos', `Os dois retângulos verdes têm de ser os discos, de cima a baixo (a altura é o diâmetro). Se um não for, toca em “Não é o da esquerda” ou “Não é o da direita”.${warn}`, true)
+      info('Discos de frente', `esq. ${fmt(fr.l.h, 0)} px (1 px = ${fmt(mm(fr.l), 2)} mm) · dir. ${fmt(fr.r.h, 0)} px (1 px = ${fmt(mm(fr.r), 2)} mm)`, true)
+    }
+    q(root, '#notDisc').classList.add('hidden')
+    q(root, '#swapDisc').classList.add('hidden')
+    q(root, '#notLeft').classList.toggle('hidden', phase !== 'ready')
+    q(root, '#notRight').classList.toggle('hidden', phase !== 'ready')
   }
 
   /** Painel e sobreposições do teste de queda: escala (2 pontos) e bola. */
@@ -141,11 +175,12 @@ export function calibration(): Screen {
   const paint = () => (drop ? paintDrop() : paintLift())
 
   /** Mede o achatamento do disco no frame que está no ecrã (centro e raio já confirmados). */
-  const measureFlat = () => { flow.discFlat = flow.target && flow.discR > 0 ? discFlattening(src.gray(), flow.target.x, flow.target.y, flow.discR, flow.pair && { x: flow.target.x + flow.pair.dx, y: flow.target.y + flow.pair.dy, r: flow.discR * flow.pair.ratio }) : null }
+  const measureFlat = () => { if (front) { flow.discFlat = null; return } flow.discFlat = flow.target && flow.discR > 0 ? discFlattening(src.gray(), flow.target.x, flow.target.y, flow.discR, flow.pair && { x: flow.target.x + flow.pair.dx, y: flow.target.y + flow.pair.dy, r: flow.discR * flow.pair.ratio }) : null }
   const detect = async () => {
     const my = ++token
     phase = 'detecting'; flow.target = null; flow.discR = 0; paint()
     await seeking
+    if (front) return detectFront(my)
     const side = Math.max(src.w, src.h)
     const d = await tracking().findDisc(src.gray(), Math.max(12, Math.round(side * 0.03)), Math.round(side * 0.3))
     if (my !== token || dead) return
@@ -154,6 +189,45 @@ export function calibration(): Screen {
     } else { phase = 'center'; auto = false; flow.pair = null }
     paint()
     maybeAutoTrim()
+  }
+
+  /** Vista de frente: procura os dois discos; se não os encontra, o utilizador toca em cada um. */
+  const detectFront = async (my: number) => {
+    const [hMin, hMax] = frontRange({ h: src.h })
+    const r = await tracking().findFront(src.gray(), hMin, hMax)
+    if (my !== token || dead) return
+    manual = []
+    if (r?.right) { setFront(r.left, r.right); phase = 'ready'; auto = true } else { flow.front = null; flow.target = null; flow.discR = 0; phase = 'center'; auto = false }
+    paint()
+    maybeAutoTrim()
+  }
+  /** Os dois discos confirmados: o alvo (para o resto do fluxo) é o meio da barra. */
+  const setFront = (a: Box, b: Box) => {
+    const [l, r] = a.x < b.x ? [a, b] : [b, a]
+    flow.front = { l, r }
+    flow.target = { x: (l.x + r.x) / 2, y: (l.y + r.y) / 2 }
+    flow.discR = (l.h + r.h) / 4
+    flow.mPerPx = 0.001
+  }
+  /** Toque num disco (vista de frente): fica a caixa com mais contorno ali; corrige um dos lados ou marca os dois à mão. */
+  const pickFront = async (p: Pt) => {
+    const my = ++token
+    const prev = phase
+    phase = 'detecting'; paint()
+    await seeking
+    const [hMin, hMax] = frontRange({ h: src.h })
+    const r = await tracking().findFront(src.gray(), hMin, hMax, p)
+    if (my !== token || dead) return
+    if (!r) { phase = prev; paint(); setText('#help', 'Não encontrei um disco aí. Toca mais perto do meio do disco.'); return }
+    if (prev === 'rim' && flow.front && pickSide) {
+      setFront(pickSide === 'l' ? r.left : flow.front.l, pickSide === 'l' ? flow.front.r : r.left)
+      phase = 'ready'; auto = false
+    } else {
+      manual.push(r.left)
+      if (manual.length === 2) { setFront(manual[0]!, manual[1]!); manual = []; phase = 'ready'; auto = false } else phase = 'center'
+    }
+    paint()
+    if (phase === 'ready') maybeAutoTrim()
   }
 
   /** Corte automático por defeito: uma vez por vídeo, assim que o disco está confirmado, se o utilizador ainda não cortou. */
@@ -207,6 +281,7 @@ export function calibration(): Screen {
 
   const pickLift = (p: Pt) => {
     if (phase === 'detecting') return
+    if (front) { if (phase === 'center' || phase === 'rim') void pickFront(p); return }
     if (cur > flow.trimEnd - MIN_GAP) { setText('#help', 'O alvo tem de estar antes do fim da série.'); return }
     if (phase === 'rim') { void pickRim(p); return }
     if (phase === 'center') { auto = false; flow.trimStart = cur; flow.target = p; flow.discR = 0; phase = 'edge'; paintTrim() }
@@ -282,8 +357,8 @@ export function calibration(): Screen {
     try {
       const step = 0.1
       const n = Math.floor(dur / step) + 1
-      const x0 = flow.target && flow.discR > 0 ? flow.target.x - 1.3 * flow.discR : 0
-      const x1 = flow.target && flow.discR > 0 ? flow.target.x + 1.3 * flow.discR : src.w
+      const x0 = flow.front ? flow.front.l.x - flow.front.l.w : flow.target && flow.discR > 0 ? flow.target.x - 1.3 * flow.discR : 0
+      const x1 = flow.front ? flow.front.r.x + flow.front.r.w : flow.target && flow.discR > 0 ? flow.target.x + 1.3 * flow.discR : src.w
       const times: number[] = [], act: number[] = []
       let prev: ReturnType<typeof src.gray> | null = null
       for (let i = 0; i < n && scanning && !dead; i++) {
@@ -333,6 +408,8 @@ export function calibration(): Screen {
     measureFlat(); paint()
   })
   q(root, '#notDisc').addEventListener('click', () => { token++; phase = 'rim'; paint() })
+  q(root, '#notLeft').addEventListener('click', () => { token++; pickSide = 'l'; phase = 'rim'; paint() })
+  q(root, '#notRight').addEventListener('click', () => { token++; pickSide = 'r'; phase = 'rim'; paint() })
   q(root, '#reset').addEventListener('click', () => {
     if (!drop) { void show(flow.trimStart).then(detect); return }
     flow.refPts = []; flow.target = null; phase = 'p1'; paint()

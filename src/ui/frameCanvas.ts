@@ -12,6 +12,8 @@ export class FrameCanvas {
   disc: (Pt & { r: number }) | null = null
   /** O disco do outro lado da barra, a tracejado, se se viu. */
   back: (Pt & { r: number }) | null = null
+  /** Vista de frente: os dois discos, como retângulos (x, y = centro). */
+  boxes: Array<Pt & { w: number; h: number }> = []
   /** Marca o alvo (centro do modelo de seguimento). */
   target: Pt | null = null
   path: Pt[] = []
@@ -75,6 +77,11 @@ export class FrameCanvas {
       cx.strokeStyle = '#c5f36b'; cx.lineWidth = lw * 1.5
       cx.beginPath(); cx.arc(d.x, d.y, d.r, 0, 7); cx.stroke()
       this.cross(d.x, d.y, Math.max(8, d.r * 0.15))
+    }
+    for (const b of this.boxes) {
+      cx.strokeStyle = '#c5f36b'; cx.lineWidth = lw * 1.5
+      cx.strokeRect(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h)
+      this.cross(b.x, b.y, Math.max(8, b.h * 0.08))
     }
     if (this.back) {
       const b = this.back

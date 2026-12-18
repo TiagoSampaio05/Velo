@@ -1,4 +1,5 @@
 import { join } from 'node:path'
+import { FRONT_VARIANTS } from '../synthetic/render'
 import { writeVideo } from './makeVideo'
 
 /** Gera uma só vez o vídeo sintético (agachamento, 2 subidas de 50 cm) usado por todos os testes ponta a ponta. */
@@ -11,6 +12,8 @@ export default function globalSetup() {
   process.env.VELO_E2E_VIDEO_RACK = writeVideo(join(import.meta.dirname, '.tmp'), 'supino', { name: 'e2e rack', compress: true, unrack: true, rackEnd: true, big: true }).path
   // meio agachamento: 2 subidas de 35 cm
   process.env.VELO_E2E_VIDEO_HALF = writeVideo(join(import.meta.dirname, '.tmp'), 'meioAgach', { name: 'e2e half', compress: true }).path
+  // vista de frente: dois discos de perfil, com inclinação de ±3 cm
+  process.env.VELO_E2E_VIDEO_FRONT = writeVideo(join(import.meta.dirname, '.tmp'), 'agach', { ...FRONT_VARIANTS[1]!, compress: true }).path
   // 3840×2160 (o clip 4:3 ampliado a 2880×2160 com barras), para o aviso de 4K e a medição do tempo
   process.env.VELO_E2E_VIDEO_4K = writeVideo(join(import.meta.dirname, '.tmp'), 'agach', { name: 'e2e 4k', compress: true }, { leadS: 0, tailS: 0, uhd: true }).path
 }

@@ -1,6 +1,7 @@
 import type { ExerciseKey } from '../analysis/exercises'
 import type { TrackSample } from '../tracking/manager'
 import type { PairHint } from '../tracking/disc'
+import type { Box } from '../tracking/frontDisc'
 import { TrackingClient } from '../tracking/client'
 import type { VideoSource } from '../video/source'
 import { LIFTS } from '../analysis/exercises'
@@ -37,6 +38,10 @@ export interface Flow {
   discFlat: number | null
   /** Disco do outro lado da barra, se se viu na calibração: vetor da frente para trás (px) e razão dos raios. */
   pair: PairHint | null
+  /** Vista da filmagem: de lado (um disco redondo) ou de frente (dois discos de perfil; agachamento, meio agachamento e supino). */
+  view: 'lado' | 'frente'
+  /** Vista de frente: os dois discos (esquerda e direita) confirmados na calibração. */
+  front: { l: Box; r: Box } | null
   /** Teste de queda: dois pontos de referência (px) e a distância real entre eles (m). */
   refPts: Array<{ x: number; y: number }>
   refDistM: number
@@ -57,7 +62,7 @@ const defaultExercise = (): ExerciseKey => {
 }
 
 const fresh = (): Flow => ({
-  athleteId: getPref('velo.athlete') ?? '', athleteName: '', exercise: defaultExercise(), massKg: 60, slow: 1, recFps: 0, repeat: false,
+  athleteId: getPref('velo.athlete') ?? '', athleteName: '', exercise: defaultExercise(), massKg: 60, slow: 1, recFps: 0, repeat: false, view: 'lado', front: null,
   fileName: '', src: null, trimStart: 0, trimEnd: 0, trimMode: 'none', target: null, discR: 0, discFlat: null, pair: null,
   diameterCm: Number(getPref('velo.diameter')) || 45, mPerPx: 0,
   refPts: [], refDistM: Number(getPref('velo.refdist')) || 1, samples: [], decisions: [], fileFps: 0, analysedAt: '', stats: null,
@@ -73,7 +78,7 @@ export function resetFlow() {
 
 /** Próxima série: mesmo atleta, exercício, diâmetro do disco e câmara lenta; só falta o vídeo e a carga. */
 export function nextSeries() {
-  const keep = { athleteId: flow.athleteId, athleteName: flow.athleteName, exercise: flow.exercise, slow: flow.slow, recFps: flow.recFps, diameterCm: flow.diameterCm, massKg: flow.massKg }
+  const keep = { view: flow.view, athleteId: flow.athleteId, athleteName: flow.athleteName, exercise: flow.exercise, slow: flow.slow, recFps: flow.recFps, diameterCm: flow.diameterCm, massKg: flow.massKg }
   resetFlow()
   Object.assign(flow, keep, { repeat: true })
 }

@@ -32,6 +32,14 @@ export interface Variant {
   otherDisc?: boolean
   /** Dois discos da mesma barra, iguais (mesma cor): o de trás (razão `ratio` do raio) desloca-se (dx, dy) px do da frente, que o tapa onde se sobrepõem. */
   twin?: { dx: number; dy: number; ratio: number }
+  /** Vista de frente: dois discos de perfil (retângulos altos e estreitos) nas pontas da barra, com o corpo do atleta entre eles. */
+  view?: 'frente'
+  /** De frente: inclinação da barra, diferença de altura esquerda − direita que oscila ±`frontTiltCm` (cm), com média nula. */
+  frontTiltCm?: number
+  /** De frente: aproximação e afastamento da câmara, fração de amplitude da escala (0,02 = ±2%), 1 no frame 0. */
+  approach?: number
+  /** De frente: o disco da esquerda fica tapado durante alguns frames de cada subida. */
+  hideLeft?: boolean
   /** Com `twin`: o disco da frente fica tapado (menos a parte da direita, onde está o de trás) durante alguns frames de cada subida. */
   coverFront?: boolean
   /** Tirar a barra dos suportes no início: movimento horizontal de 15 cm com uma subida de 5 cm. */
@@ -178,6 +186,10 @@ export interface Clip {
   other: { x: number; y: number } | null
   /** Os dois discos da barra (variantes `twin`): vetor da frente para trás em px e razão dos raios. */
   twin: { dx: number; dy: number; ratio: number } | null
+  /** De frente: centros e tamanho (px) dos dois discos no frame 0. */
+  front: { l: { x: number; y: number; w: number; h: number }; r: { x: number; y: number; w: number; h: number } } | null
+  /** De frente: diferença de altura esquerda − direita (m) no instante t. */
+  tiltAt(t: number): number
   frame(i: number): GrayFrame
   /** Fração do disco tapada (px) no frame i, 0 se não houver oclusão. */
   occludedFraction(i: number): number
@@ -279,10 +291,46 @@ export function makeClip(ex: ExerciseName, v: Variant, seed = 1): Clip {
     return { g: res, w: W, h: H }
   }
 
+  // ---- vista de frente
+  const FX = { l: 150, r: 490 }, HW = 9
+  const tiltAt = (t: number) => (v.frontTiltCm ? ((v.frontTiltCm / 100) * Math.sin(2 * Math.PI * 0.5 * t)) : 0)
+  const scaleAt = (t: number) => 1 + (v.approach ?? 0) * Math.sin(2 * Math.PI * 0.4 * t)
+  const frontFrame = (i: number): GrayFrame => {
+    out.set(bg)
+    const t = i / FS, k = scaleAt(t)
+    const cy = motion.start.y - motion.posAt(t) / MPP
+    const yl = cy - (tiltAt(t) / MPP) / 2, yr = cy + (tiltAt(t) / MPP) / 2 // esquerda mais alta quando tilt > 0 (y cresce para baixo)
+    const hh = DISC_R * k, hw = HW * k
+    // corpo do atleta entre os discos (parado), por trás da barra
+    for (let y = 110; y < H; y++) for (let x = 260; x < 380; x++) out[y * W + x] = 112 + 8 * (hash(x >> 2, y >> 2) - 0.5)
+    for (let y = Math.max(0, Math.round(cy - 6)); y < Math.min(H, Math.round(cy + 7)); y++) for (let x = FX.l; x <= FX.r; x++) out[y * W + x] = BAR // barra
+    const disc = (cx: number, cyd: number) => {
+      for (let y = Math.max(0, Math.floor(cyd - hh - 2)); y < Math.min(H, Math.ceil(cyd + hh + 3)); y++)
+        for (let x = Math.max(0, Math.floor(cx - hw - 2)); x < Math.min(W, Math.ceil(cx + hw + 3)); x++) {
+          const dx = x - cx, dy = y - cyd
+          const a = clamp01(hw + 0.5 - Math.abs(dx)) * clamp01(hh + 0.5 - Math.abs(dy))
+          if (a <= 0) continue
+          const rim = Math.max(clamp01(2 - (hh - Math.abs(dy))), clamp01(2 - (hw - Math.abs(dx)))) // contorno escuro de ~2 px
+          const g = BODY + (RIM - BODY) * rim + (Math.abs(dx) < 0.3 * hw ? 45 : 0) // faixa clara ao meio (relevo do disco)
+          out[y * W + x] = out[y * W + x]! + (g - out[y * W + x]!) * a
+        }
+    }
+    disc(FX.l, yl); disc(FX.r, yr)
+    if (v.hideLeft && frontHidden(i)) for (let y = Math.max(0, Math.round(yl - hh - 4)); y < Math.min(H, Math.round(yl + hh + 5)); y++) for (let x = FX.l - 30; x <= FX.l + 30; x++) out[y * W + x] = SKIN
+    const r = rng(seed * 100003 + i)
+    for (let p = 0; p < W * H; p++) out[p]! += (r() + r() - 1) * 3.5
+    const res = Float32Array.from(out)
+    if (v.compress) compress(res, W, H)
+    for (let p = 0; p < res.length; p++) res[p] = Math.min(255, Math.max(0, Math.round(res[p]!)))
+    return { g: res, w: W, h: H }
+  }
+  const frontHidden = (i: number) => ascentWindows(motion).some(([a]) => i >= Math.round((a + 0.3) * FS) && i < Math.round((a + 0.3) * FS) + 9)
+  const front = v.view === 'frente' ? { l: { x: FX.l, y: motion.start.y - tiltAt(0) / MPP / 2, w: 2 * HW, h: 2 * DISC_R }, r: { x: FX.r, y: motion.start.y + tiltAt(0) / MPP / 2, w: 2 * HW, h: 2 * DISC_R } } : null
+
   const [d0x, d0y] = toImage(motion.start.x, motion.start.y)
   return {
     w: W, h: H, n, fps: FS, times: Array.from({ length: n }, (_, i) => i / FS), motion,
-    disc0: { x: d0x, y: d0y, r: DISC_R }, other, twin: v.twin ?? null, frame,
+    disc0: { x: d0x, y: d0y, r: DISC_R }, other, twin: v.twin ?? null, front, tiltAt, frame: v.view === 'frente' ? frontFrame : frame,
     occludedFraction: i => {
       if (!occluded(i)) return 0
       let inside = 0, cover = 0
@@ -315,4 +363,13 @@ export const VARIANTS: Variant[] = [
   { name: 'tirar e pousar a barra', unrack: true, rackEnd: true },
   { name: 'tirar e pousar com subidas de 15 cm', unrack: true, rackEnd: true, big: true },
   { name: 'passos de saída e pousar (agachamento)', unrack: true, steps: true, rackEnd: true },
+]
+
+/** Variantes de frente (vista de frente, dois discos de perfil): só para agachamento, meio agachamento e supino. */
+export const FRONT_VARIANTS: Variant[] = [
+  { name: 'de frente: base', view: 'frente' },
+  { name: 'de frente: inclinação de ±3 cm', view: 'frente', frontTiltCm: 3 },
+  { name: 'de frente: aproximação e afastamento (±2%)', view: 'frente', approach: 0.02 },
+  { name: 'de frente: disco da esquerda tapado alguns frames', view: 'frente', hideLeft: true },
+  { name: 'de frente: compressão forte', view: 'frente', compress: true },
 ]
