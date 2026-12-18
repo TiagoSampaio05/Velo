@@ -185,7 +185,8 @@ export function loadVelocityChart(points: LoadPoint[], fit: Fit | null, w: numbe
   return s + '</svg>'
 }
 
-export interface WeekPoint { label: string; load: number | null; v: number | null }
+/** `semVideo`: a carga máxima da semana foi registada sem vídeo (não há velocidade): barra tracejada e losango, com a legenda sem vídeo. */
+export interface WeekPoint { label: string; load: number | null; v: number | null; semVideo?: boolean }
 
 /**
  * Evolução entre semanas de testes: barras com a carga máxima (kg, eixo da esquerda) e linha com a velocidade da repetição
@@ -207,12 +208,14 @@ export function weeksChart(points: WeekPoint[], w: number, h: number): string {
   s += `<text x="${L - 6}" y="10" text-anchor="end" ${AX}>kg</text><text x="${w - R + 6}" y="10" ${AX}>m/s</text>`
   points.forEach((p, i) => {
     s += `<text x="${cx(i)}" y="${h - 8}" text-anchor="middle" ${AX}>${esc(p.label)}</text>`
-    if (p.load !== null) s += `<rect x="${cx(i) - bw / 2}" y="${YL(p.load)}" width="${bw}" height="${T + ph - YL(p.load)}" fill="var(--accent)" opacity=".28"><title>${fmt(p.load, 1)} kg</title></rect><text x="${cx(i)}" y="${T + ph - 6}" text-anchor="middle" ${AX} font-size="11">${fmt(p.load, 1)}</text>`
+    if (p.load !== null && p.semVideo) s += `<rect x="${cx(i) - bw / 2}" y="${YL(p.load)}" width="${bw}" height="${T + ph - YL(p.load)}" fill="none" stroke="var(--accent-strong)" stroke-width="2" stroke-dasharray="5 4"><title>${fmt(p.load, 1)} kg (sem vídeo)</title></rect><path d="M${cx(i)} ${YL(p.load) - 7}l7 7l-7 7l-7 -7z" fill="var(--panel)" stroke="var(--accent-strong)" stroke-width="2"/><text x="${cx(i)}" y="${T + ph - 6}" text-anchor="middle" ${AX} font-size="11">${fmt(p.load, 1)}</text>`
+    else if (p.load !== null) s += `<rect x="${cx(i) - bw / 2}" y="${YL(p.load)}" width="${bw}" height="${T + ph - YL(p.load)}" fill="var(--accent)" opacity=".28"><title>${fmt(p.load, 1)} kg</title></rect><text x="${cx(i)}" y="${T + ph - 6}" text-anchor="middle" ${AX} font-size="11">${fmt(p.load, 1)}</text>`
   })
   const pts = points.map((p, i) => (p.v === null ? null : [cx(i), YV(p.v)] as const))
   let d = ''
   pts.forEach(p => { if (p) d += `${d ? 'L' : 'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}` })
   if (d) s += `<path d="${d}" fill="none" stroke="var(--chart-line)" stroke-width="2.5" stroke-linejoin="round"/>`
   points.forEach((p, i) => { if (p.v !== null) s += `<circle cx="${cx(i)}" cy="${YV(p.v)}" r="6" fill="var(--accent-strong)" stroke="var(--panel)" stroke-width="2"><title>${fmt(p.v)} m/s</title></circle><text x="${cx(i)}" y="${Math.max(T - 2, YV(p.v) - 10)}" text-anchor="middle" ${AX} font-size="11">${fmt(p.v)}</text>` })
+  if (points.some(p => p.semVideo)) s += `<text x="${w / 2}" y="10" text-anchor="middle" ${AX} font-size="11">◇ sem vídeo (só carga)</text>`
   return s + '</svg>'
 }

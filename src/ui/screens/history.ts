@@ -11,13 +11,17 @@ import { db } from '../db'
 import { el, esc, q } from '../dom'
 import { fmt } from '../format'
 import { showTestWeekGuide } from '../guide'
+import { openNoVideoForm } from '../noVideoForm'
 import { resetFlow } from '../state'
-import { fmtWhen, openSaved, sortKey } from '../saved'
+import { fmtMonth, fmtWhen, openSaved, sortKey } from '../saved'
 import { flushPending, hasPending, setPending } from '../pending'
 import { confirmDialog } from '../overlay'
 import { commitRemoval, emptiedWeeks, weeksOf, type Removal } from '../../storage/remove'
 
 const ALL = '__all__'
+/** Vista a repor quando o Histórico se reconstrói depois de acrescentar ou corrigir um resultado sem vídeo (atleta, exercício e separador). */
+let restoreView: { a: string; l: string } | null = null
+const reopenOn = (s: Series) => { restoreView = { a: s.atletaId, l: s.exercicio }; void navigate('history') }
 /** Quanto tempo o "Desfazer" fica à vista; só depois disto se apaga do IndexedDB (se a app fechar antes, a análise fica). */
 export const UNDO_MS = 8000
 
@@ -29,6 +33,8 @@ const rowWrap = (id: string, kind: 's' | 'd', row: string, selecting: boolean, s
 
 /** "dez 26" a partir de AAAA-MM. */
 const monthLabel = (mes: string) => { const [y, m] = mes.split('-').map(Number) as [number, number]; return `${new Date(y, m - 1, 1).toLocaleString('pt-PT', { month: 'short' }).replace('.', '')} ${String(y).slice(2)}` }
+/** "novembro" a partir de AAAA-MM. */
+const monthName = (mes: string) => { const [y, m] = mes.split('-').map(Number) as [number, number]; return new Date(y, m - 1, 1).toLocaleString('pt-PT', { month: 'long' }) }
 const sign = (x: number, d = 2) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${fmt(Math.abs(x), d)}`
 
 /** Vista principal do Histórico: evolução entre semanas de testes de um atleta e um exercício. */
@@ -38,35 +44,37 @@ function testesHtml(res: WeekResult[], mine: Series[], lift: LiftKey, selecting:
   const last = res[res.length - 1]!
   const prev = res.length > 1 ? res[res.length - 2]! : null
   const dLoad = last.max && prev?.max ? last.max.load - prev.max.load : null
-  const dV = last.max && prev?.max ? last.max.v - prev.max.v : null
+  const dV = last.max?.v != null && prev?.max?.v != null ? last.max.v - prev.max.v : null
+  // um mês só com a carga (sem vídeo) não tem velocidade para comparar: diz-se em vez de um travessão
+  const noVideoNote = prev?.max && last.max && (prev.max.v === null || last.max.v === null) ? `${monthName(prev.week.mes)}: ${prev.max.v === null ? 'sem vídeo, só carga' : 'com vídeo'}${last.max.v === null ? ` · ${monthName(last.week.mes)}: sem vídeo, só carga` : ''}` : null
   const mvtText = (r: WeekResult) => (r.mvt ? `${fmt(r.mvt.valor, 2)} m/s · ${r.mvt.origem === 'pessoal' ? `pessoal (média de ${r.mvt.semanas} ${r.mvt.semanas === 1 ? 'semana anterior' : 'semanas anteriores'})` : 'de referência'}` : '—')
   const kpis = `<div class="history-kpis">
     <div class="metric-card"><span>Carga máxima</span><b>${last.max ? fmt(last.max.load, 1) : '—'} <small>kg</small></b><em>${esc(last.week.nome)}${dLoad !== null ? ` · ${sign(dLoad, 1)} kg face à anterior` : ''}</em></div>
-    <div class="metric-card"><span>${vName} da repetição máxima</span><b>${last.max ? fmt(last.max.v) : '—'} <small>m/s</small></b><em>${dV !== null ? `${sign(dV)} m/s face à anterior` : 'Sem semana anterior para comparar'}</em></div>
+    <div class="metric-card"><span>${vName} da repetição máxima</span><b>${last.max?.v != null ? fmt(last.max.v) : '—'} <small>m/s</small></b><em>${dV !== null ? `${sign(dV)} m/s face à anterior` : noVideoNote ?? (last.max && last.max.v === null ? 'Sem vídeo, só carga' : 'Sem semana anterior para comparar')}</em></div>
     <div class="metric-card"><span>1RM estimado</span><b>${last.oneRMEstimado ? fmt(last.oneRMEstimado, 1) : '—'} <small>${last.oneRMEstimado ? 'kg' : ''}</small></b><em>${oly ? 'Só no agachamento e no supino' : last.oneRMEstimado ? `Vel. mínima ${mvtText(last)}` : 'Precisa de 3 cargas abaixo da máxima'}</em></div></div>`
-  const weekRow = (r: WeekResult) => `<div class="analysis-row week-row"><span><b>${esc(r.week.nome)}</b></span><span><small class="cell-l">Carga máxima</small>${r.max ? `${fmt(r.max.load, 1)} kg` : '—'}</span><span><small class="cell-l">${vName}</small><b>${r.max ? `${fmt(r.max.v)} m/s` : '—'}</b></span><span><small class="cell-l">1RM estimado</small>${r.oneRMEstimado ? `${fmt(r.oneRMEstimado, 1)} kg` : '—'}</span><span class="mvt-used"><small class="cell-l">Velocidade mínima usada</small>${esc(mvtText(r))}</span></div>`
+  const weekRow = (r: WeekResult) => `<div class="analysis-row week-row"><span><b>${esc(r.week.nome)}</b></span><span><small class="cell-l">Carga máxima</small>${r.max ? `${fmt(r.max.load, 1)} kg` : '—'}</span><span><small class="cell-l">${vName}</small><b>${r.max ? (r.max.v === null ? 'sem vídeo' : `${fmt(r.max.v)} m/s`) : '—'}</b></span><span><small class="cell-l">1RM estimado</small>${r.oneRMEstimado ? `${fmt(r.oneRMEstimado, 1)} kg` : '—'}</span><span class="mvt-used"><small class="cell-l">Velocidade mínima usada</small>${esc(mvtText(r))}</span></div>`
   const table = `<div class="panel table-panel history-group"><div class="table-title"><div><span class="eyebrow">Semana a semana</span><h3>Repetição máxima e 1RM estimado</h3></div><span class="chart-unit">${res.length} ${res.length === 1 ? 'semana' : 'semanas'}</span></div>
     <div class="analysis-row week-row table-head"><span>Semana</span><span>Carga máxima</span><span>${vName}</span><span>1RM estimado</span><span>Velocidade mínima usada</span></div>${res.map(weekRow).join('')}
     <p class="muted note">1RM estimado: reta carga–velocidade das séries abaixo da carga máxima, até à velocidade mínima. Usa a velocidade mínima pessoal (a da repetição máxima das semanas anteriores) quando existe, senão a de referência do exercício.</p></div>`
   const trend = diffTrend(res)
   const vsTable = LIFTS[lift].mvt === undefined ? '' : `<div class="panel table-panel history-group"><div class="table-title"><div><span class="eyebrow">Fiabilidade da estimativa</span><h3>1RM real e estimado</h3></div><span class="chart-unit">kg</span></div>
     <div class="analysis-row vs-row table-head"><span>Semana</span><span>1RM real</span><span>Estimado</span><span>Diferença</span><span>Face ao mês anterior</span></div>
-    ${res.map((r, i) => `<div class="analysis-row vs-row"><span><b>${esc(r.week.nome)}</b></span><span><small class="cell-l">1RM real</small>${r.max ? `${fmt(r.max.load, 1)} <small>(${fmt(r.max.v)} m/s)</small>` : '—'}</span><span><small class="cell-l">Estimado</small>${r.oneRMEstimado ? fmt(r.oneRMEstimado, 1) : '—'}</span><span><small class="cell-l">Diferença</small>${r.diff ? `${sign(r.diff.kg, 1)} kg (${sign(r.diff.pct, 1)}%)` : '—'}</span><span><small class="cell-l">Face ao mês anterior</small>${trend[i] === null || trend[i] === undefined ? '—' : `${sign(trend[i]!, 1)} pontos`}</span></div>`).join('')}
+    ${res.map((r, i) => `<div class="analysis-row vs-row"><span><b>${esc(r.week.nome)}</b></span><span><small class="cell-l">1RM real</small>${r.max ? `${fmt(r.max.load, 1)} <small>(${r.max.v === null ? 'sem vídeo' : `${fmt(r.max.v)} m/s`})</small>` : '—'}</span><span><small class="cell-l">Estimado</small>${r.oneRMEstimado ? fmt(r.oneRMEstimado, 1) : '—'}</span><span><small class="cell-l">Diferença</small>${r.diff ? `${sign(r.diff.kg, 1)} kg (${sign(r.diff.pct, 1)}%)` : '—'}</span><span><small class="cell-l">Face ao mês anterior</small>${trend[i] === null || trend[i] === undefined ? '—' : `${sign(trend[i]!, 1)} pontos`}</span></div>`).join('')}
     <p class="muted note">Diferença = estimado − real. Perto de 0 quer dizer que o perfil carga–velocidade dos aquecimentos previu bem o 1RM; positivo, que passou o real. Cada semana tem o seu perfil nos detalhes abaixo.</p></div>`
   const refMvt = LIFTS[lift].mvt
   const pers = personalMvt(res.map(r => r.mvtMax))
-  const fast = res.filter(r => r.max && !r.mvtMax)
+  const fast = res.filter(r => r.max && r.max.v !== null && !r.mvtMax)
   const mvtCard = refMvt === undefined ? '' : `<div class="panel form-panel mvt-card"><span class="eyebrow">Velocidade mínima pessoal</span>
     <p><b>${pers ? `${fmt(pers.valor, 2)} m/s` : 'Ainda sem valor pessoal'}</b> <span class="muted">${pers ? `(média da repetição máxima de ${pers.semanas} ${pers.semanas === 1 ? 'semana' : 'semanas'})` : ''}</span></p>
     <p class="muted">Valor de referência do exercício: ${fmt(refMvt, 2)} m/s. ${pers ? 'O 1RM estimado da próxima semana de testes usa o pessoal.' : 'Até haver uma semana de testes com repetição máxima, o 1RM estimado usa o de referência.'}</p>
-    ${fast.map(r => `<p class="muted">A repetição máxima de “${esc(r.week.nome)}” foi rápida demais para ser um 1RM real (${fmt(r.max!.v, 2)} m/s): não entra na velocidade mínima pessoal.</p>`).join('')}</div>`
+    ${fast.map(r => `<p class="muted">A repetição máxima de “${esc(r.week.nome)}” foi rápida demais para ser um 1RM real (${fmt(r.max!.v!, 2)} m/s): não entra na velocidade mínima pessoal.</p>`).join('')}</div>`
   const ref = referenceLoads(mine, res)
   const refTable = res.length < 2 ? '' : `<div class="panel table-panel history-group"><div class="table-title"><div><span class="eyebrow">Mesma carga, meses diferentes</span><h3>Cargas de referência</h3></div><span class="chart-unit">${vName} (m/s)</span></div>
     ${ref.length ? `<div class="ref-scroll"><div class="analysis-row ref-row table-head" style="grid-template-columns:90px repeat(${res.length},minmax(70px,1fr)) 120px"><span>Carga</span>${res.map(r => `<span>${esc(monthLabel(r.week.mes))}</span>`).join('')}<span>Diferença</span></div>
       ${ref.map(r => `<div class="analysis-row ref-row" style="grid-template-columns:90px repeat(${res.length},minmax(70px,1fr)) 120px"><b>${fmt(r.load, 1)} kg</b>${r.v.map(v => `<span>${v === null ? '—' : fmt(v)}</span>`).join('')}<span class="${r.diff >= 0 ? 'diff-up' : 'diff-down'}">${sign(r.diff)} (${sign(r.diffPct, 1)}%)</span></div>`).join('')}</div>` : '<p class="muted">Ainda não há nenhuma carga repetida em dois meses. Quando houver, aparece aqui com a diferença.</p>'}</div>`
   const attempts = `<div class="panel table-panel history-group"><div class="table-title"><div><span class="eyebrow">Detalhe</span><h3>Tentativas de cada semana</h3></div></div>
     ${[...res].reverse().map(r => `<details class="week-details" data-week="${esc(r.week.id)}"${openWeeks.has(r.week.id) ? ' open' : ''}><summary><b>${esc(r.week.nome)}</b> <span class="muted">${r.attempts.length} ${r.attempts.length === 1 ? 'série' : 'séries'}</span></summary>
-      ${r.attempts.map(a => rowWrap(a.seriesId, 's', `<div class="analysis-row open-row" data-open="${esc(a.seriesId)}" role="button" tabindex="0" aria-label="Abrir a análise"><span>${fmt(a.load, 1)} kg${a.seriesId === r.max?.seriesId ? ' <i class="max-tag">máxima</i>' : ''}</span><b>${a.v === null ? '—' : `${fmt(a.v)} m/s`}</b><span>${a.falhada ? '<em class="check-tag">falhada</em>' : 'válida'}${a.verificar ? ' <em class="check-tag">a verificar</em>' : ''}</span></div>`, selecting, sel)).join('')}
+      ${r.attempts.map(a => rowWrap(a.seriesId, 's', `<div class="analysis-row open-row" data-open="${esc(a.seriesId)}" role="button" tabindex="0" aria-label="${a.semVideo ? 'Corrigir o resultado' : 'Abrir a análise'}"><span>${fmt(a.load, 1)} kg${a.seriesId === r.max?.seriesId ? ' <i class="max-tag">máxima</i>' : ''}</span><b>${a.semVideo ? 'sem vídeo' : a.v === null ? '—' : `${fmt(a.v)} m/s`}</b><span>${a.falhada ? '<em class="check-tag">falhada</em>' : 'válida'}${a.verificar ? ' <em class="check-tag">a verificar</em>' : ''}</span></div>`, selecting, sel)).join('')}
       ${r.perfil ? `<div class="week-profile"><div class="muted">Perfil dos aquecimentos (${r.warmups.length} cargas, R² ${fmt(r.perfil.r2, 2)}): 1RM real ${r.max ? fmt(r.max.load, 1) : '—'} kg, estimado ${r.oneRMEstimado ? fmt(r.oneRMEstimado, 1) : '—'} kg${r.diff ? ` (${sign(r.diff.kg, 1)} kg, ${sign(r.diff.pct, 1)}%)` : ''}.</div><div class="chart-box" data-profile="${esc(r.week.id)}"></div></div>` : '<p class="muted">Sem perfil: precisa de 3 cargas abaixo do 1RM, todas filmadas.</p>'}
       <button class="btn secondary" data-weekcsv="${esc(r.week.id)}">Copiar CSV da semana</button></details>`).join('')}</div>`
   return `${kpis}${mvtCard}<div class="panel chart-panel"><div class="chart-heading"><div><span class="eyebrow">Evolução</span><h3>Carga máxima e velocidade da repetição máxima</h3></div><span class="chart-unit">kg · m/s</span></div><div class="chart-box" id="wk"></div></div>${table}${vsTable}${refTable}${attempts}`
@@ -83,11 +91,12 @@ export async function history(): Promise<Screen> {
   const nome = athleteLabels(athletes)
   const dia = new Map(sessions.map(s => [s.id, s.data]))
   const dateOf = (s: { sessaoId: string }) => dia.get(s.sessaoId) ?? s.sessaoId
-  const whenOf = (s: Series) => fmtWhen(s.guardadaEm ?? dateOf(s))
+  const whenOf = (s: Series) => (s.semVideo ? fmtMonth(dateOf(s)) : fmtWhen(s.guardadaEm ?? dateOf(s)))
 
   if (!series.length && !drops.length) {
     const empty = el(`<section><div class="page-head"><div><p class="eyebrow">Dados no dispositivo</p><h1>Histórico<span class="accent">.</span></h1><p class="muted">A evolução é mais importante do que um resultado isolado.</p></div></div>
-      <div class="panel form-panel"><b>Ainda não há análises guardadas.</b><p class="muted">Faz uma análise e carrega em “Guardar análise” nos Resultados.</p><button class="btn primary" id="new">Nova análise</button></div></section>`)
+      <div class="panel form-panel"><b>Ainda não há análises guardadas.</b><p class="muted">Faz uma análise e carrega em “Guardar análise” nos Resultados.</p><button class="btn primary" id="new">Nova análise</button> <button class="btn secondary" id="addNv0">Acrescentar resultado sem vídeo</button></div></section>`)
+    q(empty, '#addNv0').addEventListener('click', () => void openNoVideoForm({ onDone: reopenOn }))
     q(empty, '#new').addEventListener('click', () => { resetFlow(); void navigate('new') })
     return { el: empty }
   }
@@ -104,6 +113,7 @@ export async function history(): Promise<Screen> {
   // sem nenhuma semana de testes guardada, abre no Treino (é onde há alguma coisa para ver)
   let tab: 'testes' | 'treino' = latestTest ? 'testes' : 'treino'
   if (latestTest) { fAthlete = latestTest.atletaId; fLift = latestTest.exercicio }
+  if (restoreView) { fAthlete = restoreView.a; fLift = restoreView.l; tab = 'testes'; restoreView = null }
 
   const root = el(`<section>
     <div class="page-head"><div><p class="eyebrow">Dados no dispositivo</p><h1>Histórico<span class="accent">.</span></h1><p class="muted">A evolução é mais importante do que um resultado isolado.</p></div><div class="head-actions"><button class="btn secondary" id="csv">Copiar CSV</button></div></div>
@@ -112,6 +122,7 @@ export async function history(): Promise<Screen> {
     <div class="filters panel"><div class="filter-field"><label for="fa">Atleta</label><div class="select-wrap"><select id="fa"><option value="${ALL}">Todos os atletas</option>${athleteIds.map(id => `<option value="${esc(id)}">${esc(nome.get(id) ?? 'Sem nome')}</option>`).join('')}</select><span>⌄</span></div></div>
       <div class="filter-field"><label for="fl">Exercício</label><div class="select-wrap"><select id="fl"><option value="${ALL}">Todos</option>${lifts.map(k => `<option value="${k}">${LIFTS[k].nome}</option>`).join('')}</select><span>⌄</span></div></div></div>
     <div class="tabs-row"><div class="segmented tabs" role="tablist"><button class="seg" role="tab" id="tabT">Semanas de testes</button><button class="seg" role="tab" id="tabN">Treino</button></div><button class="text-btn" id="selBtn">Selecionar</button></div>
+    <button class="btn secondary hidden" id="addNv">Acrescentar resultado sem vídeo</button>
     <div id="body"></div>
   </section>`)
   const fa = q<HTMLSelectElement>(root, '#fa'), fl = q<HTMLSelectElement>(root, '#fl'), body = q(root, '#body')
@@ -125,7 +136,7 @@ export async function history(): Promise<Screen> {
     const showDrops = fLift === ALL && fAthlete === ALL && drops.length > 0
     if (!rows.length && !showDrops) { body.innerHTML = '<div class="panel form-panel"><b>Nenhuma análise com estes filtros.</b><p class="muted">Muda o atleta ou o exercício.</p></div>'; return }
 
-    const bests = rows.map(bestVelocity)
+    const bests = rows.filter(s => !s.semVideo).map(bestVelocity)
     const maxLoad = rows.length ? Math.max(...rows.map(s => s.cargaKg)) : 0
     const oly = rows.length > 0 && rows.every(s => LIFTS[s.exercicio].kind === 'oly')
     const slow = rows.length > 0 && rows.every(s => LIFTS[s.exercicio].kind === 'slow')
@@ -141,7 +152,7 @@ export async function history(): Promise<Screen> {
       const [aid, ex] = k.split('|') as [string, LiftKey]
       return `<div class="panel table-panel history-group"><div class="table-title"><div><span class="eyebrow">${esc(nome.get(aid) ?? 'Sem nome')}</span><h3>${LIFTS[ex].nome}</h3></div><span class="chart-unit">${g.length} ${g.length === 1 ? 'análise' : 'análises'}</span></div>
         <div class="analysis-row table-head"><span>Data</span><span>Carga</span><span>${LIFTS[ex].kind === 'oly' ? 'Pico' : 'VMP'}</span><span>Repetições</span></div>
-        ${g.map(s => rowWrap(s.id, 's', `<div class="analysis-row open-row" data-open="${esc(s.id)}" role="button" tabindex="0" aria-label="Abrir a análise"><span>${esc(whenOf(s))}</span><span>${fmt(s.cargaKg, 1)} kg</span><b>${fmt(bestVelocity(s))} m/s</b><span>${s.reps.length}${s.verificar?.length ? ` <em class="check-tag" title="${esc(s.verificar.join('; '))}">a verificar</em>` : ''}</span></div>`, selecting, sel)).join('')}</div>`
+        ${g.map(s => rowWrap(s.id, 's', `<div class="analysis-row open-row" data-open="${esc(s.id)}" role="button" tabindex="0" aria-label="${s.semVideo ? 'Corrigir o resultado' : 'Abrir a análise'}"><span>${esc(whenOf(s))}</span><span>${fmt(s.cargaKg, 1)} kg</span><b>${s.semVideo ? 'sem vídeo' : `${fmt(bestVelocity(s))} m/s`}</b><span>${s.semVideo ? '—' : s.reps.length}${s.verificar?.length ? ` <em class="check-tag" title="${esc(s.verificar.join('; '))}">a verificar</em>` : ''}</span></div>`, selecting, sel)).join('')}</div>`
     }).join('')
     const dropHtml = showDrops ? `<div class="panel table-panel history-group"><div class="table-title"><div><span class="eyebrow">Validação</span><h3>Testes de queda</h3></div><span class="chart-unit">${drops.length}</span></div>
         <div class="analysis-row table-head"><span>Data</span><span>Câmara lenta</span><span>g</span><span>Erro</span></div>
@@ -158,7 +169,7 @@ export async function history(): Promise<Screen> {
             <small>Melhor ${metric} por carga, ${pts.length} ${pts.length === 1 ? 'carga' : 'cargas'}.</small></div></div>`
 
     body.innerHTML = `<div class="history-kpis"><div class="metric-card"><span>Análises</span><b>${rows.length} <small>total</small></b><em>Com estes filtros</em></div>
-      <div class="metric-card"><span>Melhor velocidade</span><b>${rows.length ? fmt(Math.max(...bests)) : '—'} <small>m/s</small></b><em>${metric}</em></div>
+      <div class="metric-card"><span>Melhor velocidade</span><b>${bests.length ? fmt(Math.max(...bests)) : '—'} <small>m/s</small></b><em>${metric}</em></div>
       <div class="metric-card"><span>Carga máxima</span><b>${rows.length ? fmt(maxLoad, 1) : '—'} <small>kg</small></b><em>${fAthlete === ALL || fLift === ALL ? 'Entre as análises filtradas' : LIFTS[fLift as LiftKey].nome}</em></div></div>
       ${chart}${groupHtml}${dropHtml}`
     const box = body.querySelector<HTMLElement>('#lv')
@@ -180,7 +191,7 @@ export async function history(): Promise<Screen> {
     body.innerHTML = testesHtml(res, mine, lift, selecting, sel, openWeeks)
     body.querySelectorAll<HTMLDetailsElement>('details[data-week]').forEach(d => d.addEventListener('toggle', () => { if (d.open) openWeeks.add(d.dataset.week!); else openWeeks.delete(d.dataset.week!) }))
     const box = body.querySelector<HTMLElement>('#wk')
-    if (box) responsive(box, 230, (w, h) => weeksChart(res.map(r => ({ label: monthLabel(r.week.mes), load: r.max?.load ?? null, v: r.max?.v ?? null })), w, h))
+    if (box) responsive(box, 230, (w, h) => weeksChart(res.map(r => ({ label: monthLabel(r.week.mes), load: r.max?.load ?? null, v: r.max?.v ?? null, semVideo: r.max !== null && r.max.v === null })), w, h))
     body.querySelectorAll<HTMLElement>('[data-profile]').forEach(b => {
       const r = res.find(x => x.week.id === b.dataset.profile)!
       responsive(b, 200, (w, h) => loadVelocityChart(r.warmups, r.perfil, w, h))
@@ -196,13 +207,19 @@ export async function history(): Promise<Screen> {
 
   const render = () => {
     err.classList.add('hidden')
+    q(root, '#addNv').classList.toggle('hidden', tab !== 'testes')
     if (tab === 'testes') renderTestes(); else { q(root, '#csv').classList.remove('hidden'); renderTreino() }
     q(root, '#selBtn').textContent = selecting ? 'Cancelar' : 'Selecionar'
     q(root, '#selBar').classList.toggle('hidden', !selecting)
     q(root, '#selCount').textContent = `${sel.size} ${sel.size === 1 ? 'escolhida' : 'escolhidas'}`
     q<HTMLButtonElement>(root, '#selDel').disabled = sel.size === 0
     body.querySelectorAll<HTMLInputElement>('[data-sel]').forEach(c => c.addEventListener('change', () => { if (c.checked) sel.add(c.dataset.sel!); else sel.delete(c.dataset.sel!); render() }))
-    const open = (id: string) => { const s = series.find(x => x.id === id); if (s) openSaved(s, nome.get(s.atletaId) ?? '', dateOf(s)) }
+    const open = (id: string) => {
+      const s = series.find(x => x.id === id)
+      if (!s) return
+      if (s.semVideo) void openNoVideoForm({ series: s, onDone: reopenOn, onDelete: x => void askDelete([x]) }) // sem vídeo: formulário pequeno, não os Resultados
+      else openSaved(s, nome.get(s.atletaId) ?? '', dateOf(s))
+    }
     body.querySelectorAll<HTMLElement>('[data-open]').forEach(r => {
       if (selecting) { r.removeAttribute('role'); return }
       r.addEventListener('click', () => open(r.dataset.open!))
@@ -241,7 +258,7 @@ export async function history(): Promise<Screen> {
     const sIds = ids.filter(id => series.some(s => s.id === id)), dIds = ids.filter(id => drops.some(d => d.id === id))
     const total = sIds.length + dIds.length
     if (!total) return
-    const line = (s: Series) => `${LIFTS[s.exercicio].nome}, ${fmt(s.cargaKg, 1)} kg, ${esc(whenOf(s))}, melhor ${LIFTS[s.exercicio].kind === 'oly' ? 'pico' : 'VMP'} ${s.reps.length ? `${fmt(bestVelocity(s))} m/s` : '—'}`
+    const line = (s: Series) => `${LIFTS[s.exercicio].nome}, ${fmt(s.cargaKg, 1)} kg, ${esc(whenOf(s))}, melhor ${LIFTS[s.exercicio].kind === 'oly' ? 'pico' : 'VMP'} ${s.semVideo ? 'sem vídeo' : s.reps.length ? `${fmt(bestVelocity(s))} m/s` : '—'}`
     const dline = (d: (typeof drops)[number]) => `Teste de queda, ${esc(d.data.slice(0, 10))}, g ${fmt(d.gMs2)} m/s²`
     const items = [...sIds.map(id => line(series.find(s => s.id === id)!)), ...dIds.map(id => dline(drops.find(d => d.id === id)!))]
     const inWeeks = weeksOf(series, weeks, sIds)
@@ -286,6 +303,7 @@ export async function history(): Promise<Screen> {
     render()
   }
 
+  q(root, '#addNv').addEventListener('click', () => void openNoVideoForm({ prefill: { ...(fAthlete !== ALL ? { atletaId: fAthlete } : {}), ...(fLift !== ALL ? { exercicio: fLift as LiftKey } : {}) }, onDone: reopenOn }))
   q(root, '#selBtn').addEventListener('click', () => { selecting = !selecting; sel.clear(); render() })
   q(root, '#selDel').addEventListener('click', () => void askDelete([...sel]))
 

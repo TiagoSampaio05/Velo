@@ -22,6 +22,12 @@ Uma semana de testes por mês, para ver como a repetição com a carga máxima m
 - Por semana vês o 1RM real e a sua velocidade, o perfil dos aquecimentos (só as séries abaixo do 1RM), o 1RM estimado e a diferença para o real, em kg e em %, mês a mês: mostra se a estimativa serve a este atleta.
 - O 1RM estimado usa a velocidade mínima pessoal (a da repetição máxima das semanas anteriores) quando existe. Na primeira semana usa a de referência do exercício, e a tabela diz qual foi usada.
 
+## Semana que não foi filmada
+- Em **Histórico › Semanas de testes**, **Acrescentar resultado sem vídeo**: atleta, exercício (o meio agachamento também), mês e semana, carga em kg e se foi falhada. Nos Resultados, ao marcar “É um teste”, também há um atalho.
+- Para muitos de uma vez, **Definições › Resultados sem vídeo › Importar CSV** com as colunas `atleta;exercicio;semana;mes;carga_kg;falhada` (separador “;”, vírgula ou ponto nos decimais, mês AAAA-MM). Se faltar o mês de uma semana, a app pergunta. Antes de importar mostra o resumo e, se alguma linha tiver erro, não importa nada. Exercícios que a Velo não tem (Peso Morto, 1/4 Agachamento, Pull Over) ficam ignorados. Importar o mesmo ficheiro duas vezes não duplica.
+- Conta para a **carga máxima** e o **1RM real** da semana, para a evolução (barra tracejada com um losango, “sem vídeo”), para o CSV e para a cópia de segurança. **Não conta** para o perfil carga–velocidade, o 1RM estimado, a velocidade da repetição máxima nem a velocidade mínima pessoal: sem vídeo não há velocidade. Uma tentativa falhada nunca é a máxima.
+- No Histórico a linha diz “sem vídeo” em vez da VMP; tocar abre um formulário para corrigir ou apagar (com “Desfazer”). Nas comparações com um mês assim a app diz “novembro: sem vídeo, só carga”.
+
 ## Abrir uma análise guardada
 - No Início e no Histórico, toca numa linha para abrir os Resultados dessa análise. Podes incluir ou excluir subidas e carregar em “Atualizar análise guardada”.
 

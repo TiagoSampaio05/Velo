@@ -17,15 +17,10 @@ import { showMetric, type MetricKey } from '../metricHelp'
 import { clearDraft, saveDraft } from '../draft'
 import { flow, nextSeries, resetFlow } from '../state'
 import { fmtWhen } from '../saved'
+import { monthOptions } from '../months'
+import { openNoVideoForm } from '../noVideoForm'
 import { openModal } from '../overlay'
 import { dropResults } from './dropResults'
-
-/** Meses (em PT) para a semana de testes: 18 para trás até ao próximo, com o valor AAAA-MM; o `type=month` do Chrome mostra o mês em inglês. */
-const monthOptions = (): string => {
-  const now = new Date()
-  return Array.from({ length: 20 }, (_, i) => new Date(now.getFullYear(), now.getMonth() + 1 - i, 1))
-    .map(d => `<option value="${monthOf(d)}">${d.toLocaleString('pt-PT', { month: 'long' })} ${d.getFullYear()}</option>`).join('')
-}
 
 /** "Guardar esta análise?" com três saídas: guardar, sair sem guardar, ou ficar (Esc ou toque fora). */
 const askLeave = (): Promise<'save' | 'leave' | 'stay'> => new Promise(res => {
@@ -89,6 +84,7 @@ export function results(): Screen {
         <div class="field"><label for="weekName">Semana de testes</label><input id="weekName" class="text-input" type="text" list="weekList" maxlength="60" autocomplete="off"><datalist id="weekList"></datalist>
           <small class="hint">Proposta pelo mês; escreve outro nome para criar outra semana, ou escolhe uma que já existe.</small></div>
         <label class="check"><input type="checkbox" id="failedAttempt"><span><b>Tentativa falhada</b><small class="muted block">Aparece, mas não conta como carga máxima.</small></span></label>
+        <button class="text-btn" id="addNoVideo" type="button">Acrescentar um resultado sem vídeo nesta semana</button><p class="muted small-copy hidden" id="nvOk" role="status">Resultado sem vídeo guardado. Vê-o no Histórico.</p>
       </div>
     </div>
     <div class="save-row"><button class="btn primary" id="save">Guardar análise</button></div>
@@ -108,6 +104,7 @@ export function results(): Screen {
   weekMonth.addEventListener('input', () => { if (!nameEdited && weekMonth.value) weekName.value = weekNameFor(weekMonth.value) })
   weekName.addEventListener('input', () => { nameEdited = true })
   const dirty = () => { const sv = q<HTMLButtonElement>(root, '#save'); sv.disabled = false; sv.classList.replace('secondary', 'primary'); sv.textContent = savedId ? 'Atualizar análise guardada' : 'Guardar análise' }
+  q(root, '#addNoVideo').addEventListener('click', () => void openNoVideoForm({ prefill: { atletaId: flow.athleteId, exercicio: key, mes: weekMonth.value, semana: weekName.value }, onDone: () => q(root, '#nvOk').classList.remove('hidden') }))
   isTest.addEventListener('change', () => { q(root, '#testFields').classList.toggle('hidden', !isTest.checked); dirty() })
   for (const i of [weekMonth, weekName, failedAttempt]) i.addEventListener('input', dirty)
 

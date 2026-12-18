@@ -5,6 +5,17 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e 
 
 ## [Por lançar]
 
+### Adicionado
+- **1RM sem vídeo** (semanas de testes que não foram filmadas):
+  - **Acrescentar resultado sem vídeo** no Histórico › Semanas de testes (atleta, exercício incl. meio agachamento, semana, mês, carga, falhada), com atalho nos Resultados ao marcar "É um teste". Guarda-se como uma análise marcada `semVideo`, sem trajetória nem repetições.
+  - **Conta para:** carga máxima e 1RM real da semana, gráfico de evolução (barra tracejada e losango, legenda "sem vídeo"), CSV (nova coluna `sem_video`), cópia de segurança, importação do treinador e comparação com o mês anterior ("novembro: sem vídeo, só carga"). **Não conta para:** perfil carga–velocidade, 1RM estimado, velocidade da repetição máxima, velocidade mínima pessoal, cargas de referência.
+  - No Histórico e no Início a linha diz "sem vídeo" em vez da VMP, com o mês; tocar abre um formulário pequeno para corrigir ou apagar (com Apagar/Desfazer), não os Resultados.
+  - **Importar CSV** em Definições › Resultados sem vídeo (`atleta;exercicio;semana;mes;carga_kg;falhada`, separador ";", vírgula ou ponto decimal, UTF-8 ou Windows-1252). Aceita os nomes da folha (Agachamento; Meio agachamento ou 1/2 Agachamento; Supino; Arranque; Arremesso; Metida ou Metida ao peito, sem maiúsculas nem acentos); Peso Morto, 1/4 Agachamento e Pull Over ficam ignorados. Cria os atletas e as semanas que faltam, pergunta o mês das semanas sem mês, mostra o resumo e os erros por linha e, com erros, não importa nada. Importar duas vezes não duplica.
+  - Testes: `tests/noVideo.test.ts` (o ficheiro real de `docs/dados` dá 16 resultados e 0 erros) e `tests/e2e/noVideo.spec.ts` (importar, evolução out–dez, acrescentar, corrigir, apagar e desfazer, 390×720). Guia "Como fazer uma semana de testes" atualizado.
+
+### Corrigido
+- O CSV da semana desalinhava uma coluna nas tentativas sem repetições (a_verificar, versão e vista ficavam uma casa à direita).
+
 ## [0.5.0] - 2026-12-18
 
 Resumo: meio agachamento como exercício separado, vista de frente (só validada com sintéticos), apagar análises com Desfazer, abrir análises guardadas, revisão da interface a 390 px e a Velo a comportar-se como app no iPhone (modo instalado, toques, lupa, ecrã sempre ligado). Pré-lançamento: nada foi testado no iPhone real nem comparado com encoder.

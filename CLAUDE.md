@@ -108,6 +108,10 @@ Os prompts do Tiago são tarefas, não regras. Sempre que um prompt trouxer uma 
 - **Nunca fazer merge para a `main` sem pedido do Tiago.** O trabalho corre na `develop`; o CI (job `ci`) corre em push para a `develop` e em pull request para a `main`.
 - Passos de uma release: subir a versão em `package.json` (`npm version X.Y.Z --no-git-tag-version`), atualizar o `CHANGELOG.md`, merge da `develop` na `main`, tag anotada, push da `main` e da tag, `gh release create` com as notas do changelog, acompanhar o workflow Deploy e confirmar que a app abre com a versão nova.
 
+## Resultados sem vídeo (decidido a 2026-12-18)
+
+- Semanas de testes sem filmagem: `Series.semVideo` (só carga, sem trajetória nem repetições). Conta para a carga máxima, o 1RM real, a evolução, o CSV, a cópia e a importação do treinador; **nunca** para o perfil carga–velocidade, o 1RM estimado, a velocidade da repetição máxima nem a MVT pessoal (ver `docs/PLANO.md`). Importação de CSV em Definições (`src/storage/noVideo.ts`).
+
 ## App no iPhone (decidido a 2026-12-18)
 
 - É para usar **instalada no ecrã principal**: sem barra do Safari, por isso cada ecrã que não é separador tem seta de voltar e o histórico do browser (`navigate` em `src/ui/app.ts`). O gesto de voltar nunca sai da app nem deixa uma análise em curso ou por guardar sem perguntar (`beforeLeave`).

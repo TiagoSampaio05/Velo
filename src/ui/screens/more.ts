@@ -2,6 +2,7 @@ import { addAthlete, deleteAthlete, renameAthlete, summarize } from '../../stora
 import { newId } from '../../storage/id'
 import { requestPersistence } from '../../storage/repo'
 import { LIFTS, type LiftKey } from '../../analysis/exercises'
+import { importResultsCsv } from '../importCsv'
 import { backupFileName, exportBackup, importBackup, parseBackup, previewImport, summarizeImport, type AthleteImport, type ImportReport } from '../../storage/backup'
 import type { Screen } from '../app'
 import { db } from '../db'
@@ -45,6 +46,11 @@ export async function more(): Promise<Screen> {
       <input id="importFile" type="file" accept="application/json,.json" class="hidden">
       <p class="muted small-copy" id="persist"></p>
       <p class="muted small-copy hidden" id="bkOk" role="status"></p><p class="field-error hidden" id="bkErr" role="alert"></p></div>
+    <div class="panel form-panel"><div class="chart-heading"><div><span class="eyebrow">Dados</span><h3>Resultados sem vídeo</h3></div></div>
+      <div class="muted">Para semanas de testes que não foram filmadas: importa um CSV com as colunas <b>atleta;exercicio;semana;mes;carga_kg;falhada</b> (separador “;”, vírgula ou ponto nos decimais). O mês é AAAA-MM.</div>
+      <div class="side-actions"><button class="btn secondary" id="csvImport">Importar CSV…</button></div>
+      <input id="csvFile" type="file" accept=".csv,text/csv,text/plain" class="hidden">
+      <div class="muted small-copy hidden" id="csvOk" role="status"></div><div class="field-error hidden" id="csvErr" role="alert"></div></div>
     <p class="muted version">Velo v${__APP_VERSION__}</p>
   </section>`)
   q(root, '#guide').addEventListener('click', showGuide)
@@ -139,6 +145,25 @@ export async function more(): Promise<Screen> {
       await paintAthletes()
       say(`Cópia restaurada: acrescentei ${resumo(r, 'novos')}; substituí ${resumo(r, 'substituidos')}.`)
     } catch (e) { say(e instanceof Error ? e.message : String(e), true) }
+  })
+
+  // resultados sem vídeo: importar CSV (o Excel em PT pode gravar em Windows-1252: tenta UTF-8 e cai nele)
+  const csvOk = q(root, '#csvOk'), csvErr = q(root, '#csvErr'), csvFile = q<HTMLInputElement>(root, '#csvFile')
+  q(root, '#csvImport').addEventListener('click', () => csvFile.click())
+  csvFile.addEventListener('change', async () => {
+    const f = csvFile.files?.[0]
+    csvFile.value = ''
+    if (!f) return
+    csvOk.classList.add('hidden'); csvErr.classList.add('hidden')
+    try {
+      const buf = await f.arrayBuffer()
+      let text: string
+      try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf) } catch { text = new TextDecoder('windows-1252').decode(buf) }
+      const r = await importResultsCsv(text, repo)
+      const box = r.ok ? csvOk : csvErr
+      box.innerHTML = r.html; box.classList.remove('hidden')
+      if (r.ok) await paintAthletes()
+    } catch (e) { csvErr.textContent = e instanceof Error ? e.message : String(e); csvErr.classList.remove('hidden') }
   })
   return { el: root }
 }

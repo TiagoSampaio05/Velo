@@ -10,6 +10,9 @@ export function fmtWhen(when: string): string {
   return when.length === 10 ? day : `${day}, ${d.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}`
 }
 
+/** "dez 2026" a partir de AAAA-MM ou de uma data AAAA-MM-DD: um resultado sem vídeo só tem o mês. */
+export const fmtMonth = (d: string): string => { const [y, m] = d.split('-').map(Number) as [number, number]; return new Date(y, m - 1, 1).toLocaleString('pt-PT', { month: 'short', year: 'numeric' }).replace('.', '') }
+
 /** Chave de ordenação (mais recente = maior): a hora guardada, ou o dia. */
 export const sortKey = (s: Series, day: string): string => s.guardadaEm ?? `${day}T00:00:00`
 

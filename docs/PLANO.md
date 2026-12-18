@@ -386,6 +386,15 @@ Decisões (implementação em CHANGELOG, "Por lançar"): a Velo é para usar ins
 - Nada na interface seleciona texto nem abre menus ao manter premido, exceto campos de texto; o zoom do duplo toque está desligado (o zoom por pinça fica, por acessibilidade).
 - **Por validar:** tudo isto só foi testado em Chromium com toque emulado; o comportamento real do Safari (zoom, lupa do iOS, Wake Lock, gesto de voltar em modo instalado, safe-area) tem de ser confirmado no iPhone.
 
+## Resultados sem vídeo (2026-12-18)
+
+Decisões: uma semana de testes pode não ter sido filmada. O resultado (só carga) guarda-se como uma análise marcada `semVideo`, sem trajetória nem repetições.
+- **Conta para:** carga máxima e 1RM real da semana, evolução (marcador diferente, legenda "sem vídeo"), CSV, cópia de segurança, importação do treinador e comparação com o mês anterior.
+- **Nunca conta para:** perfil carga–velocidade, 1RM estimado, velocidade da repetição máxima, velocidade mínima pessoal (a MVT pessoal só vem de repetições medidas), cargas de referência. Sem vídeo não há velocidade e nada se inventa.
+- Se a carga mais alta só tem resultado sem vídeo, a repetição máxima fica só com a carga (sem velocidade); se à mesma carga há uma série com vídeo, a velocidade vem dela. Uma tentativa falhada nunca é a máxima.
+- Sem data exata: a data é o dia 1 do mês da semana (a interface mostra só o mês).
+- Importação de CSV (`atleta;exercicio;semana;mes;carga_kg;falhada`): atletas e semanas juntam-se pelo nome (sem maiúsculas, acentos nem espaços a mais) e criam-se se faltam; mesmo atleta, exercício, semana e carga = o mesmo resultado (não duplica). Exercícios fora da Velo (Peso Morto, 1/4 Agachamento, Pull Over) são ignorados; qualquer outro desconhecido é erro. Com erros numa linha não se importa nada. Dados reais: `docs/dados/testes-tiago-2026-27.csv`.
+
 ## Decisões em aberto
 
 - [ ] (Adiado com o sprint) No sprint, o tempo começa no primeiro movimento do atleta ou num sinal de partida?

@@ -35,6 +35,8 @@ export interface Series {
   semanaId?: string
   /** Quando a análise foi feita (ISO, com hora). Ausente nas guardadas antes da 0.4.1: aí só há o dia da sessão. */
   guardadaEm?: string
+  /** Resultado sem vídeo (só carga, numa semana de testes): sem trajetória nem repetições. Conta para a carga máxima e o 1RM real; nunca para o perfil, o 1RM estimado nem a velocidade mínima. */
+  semVideo?: boolean
   /** Tentativa falhada numa semana de testes: aparece, mas nunca conta como carga máxima. */
   falhada?: boolean
 }

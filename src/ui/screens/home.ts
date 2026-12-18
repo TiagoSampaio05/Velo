@@ -6,7 +6,8 @@ import { el, esc, q } from '../dom'
 import { fmt } from '../format'
 import { clearDraft, loadDraft, restoreDraft } from '../draft'
 import { resetFlow } from '../state'
-import { fmtWhen, openSaved, sortKey } from '../saved'
+import { fmtMonth, fmtWhen, openSaved, sortKey } from '../saved'
+import { openNoVideoForm } from '../noVideoForm'
 
 export async function home(): Promise<Screen> {
   const repo = await db()
@@ -21,7 +22,7 @@ export async function home(): Promise<Screen> {
       const best = s.reps.length ? bestVelocity(s) : null
       const day = date_.get(s.sessaoId) ?? ''
       const date = sortKey(s, day)
-      return { date, row: `<div class="analysis-row open-row" data-open="${esc(s.id)}" role="button" tabindex="0" aria-label="Abrir a análise"><span><b>${ex.nome}</b><small class="row-sub">${esc(name.get(s.atletaId) ?? '')} · ${s.reps.length} rep.${s.semanaId ? (s.falhada ? ' · teste falhado' : ' · teste') : ''}${s.verificar?.length ? ' · a verificar' : ''}</small></span><span>${fmt(s.cargaKg, 1)} kg</span><strong>${best === null ? '—' : `${fmt(best)} m/s`}</strong><span>${esc(fmtWhen(s.guardadaEm ?? day))}</span></div>` }
+      return { date, row: `<div class="analysis-row open-row" data-open="${esc(s.id)}" role="button" tabindex="0" aria-label="${s.semVideo ? 'Corrigir o resultado' : 'Abrir a análise'}"><span><b>${ex.nome}</b><small class="row-sub">${esc(name.get(s.atletaId) ?? '')} · ${s.semVideo ? 'sem vídeo' : `${s.reps.length} rep.`}${s.semanaId ? (s.falhada ? ' · teste falhado' : ' · teste') : ''}${s.verificar?.length ? ' · a verificar' : ''}</small></span><span>${fmt(s.cargaKg, 1)} kg</span><strong>${s.semVideo ? 'sem vídeo' : best === null ? '—' : `${fmt(best)} m/s`}</strong><span>${esc(s.semVideo ? fmtMonth(day) : fmtWhen(s.guardadaEm ?? day))}</span></div>` }
     }),
     ...drops.map(d => ({ date: d.data, row: `<div class="analysis-row"><span><b>Teste de queda</b><small class="row-sub">Câmara lenta ${d.fatorCamaraLenta}× · erro ${fmt(d.erroPct, 1)}%</small></span><span>—</span><strong>${fmt(d.gMs2)} m/s²</strong><span>${esc(fmtWhen(d.data))}</span></div>` })),
   ]
@@ -43,7 +44,12 @@ export async function home(): Promise<Screen> {
     q(root, '#recover').addEventListener('click', () => { restoreDraft(draft); void navigate('results') })
     q(root, '#discard').addEventListener('click', () => { void clearDraft().then(() => q(root, '#draftBox').remove()) })
   }
-  const open = (id: string) => { const s = series.find(x => x.id === id); if (s) openSaved(s, name.get(s.atletaId) ?? '', date_.get(s.sessaoId) ?? '') }
+  const open = (id: string) => {
+    const s = series.find(x => x.id === id)
+    if (!s) return
+    if (s.semVideo) void openNoVideoForm({ series: s, onDone: () => { void navigate('home') } }) // apagar faz-se no Histórico
+    else openSaved(s, name.get(s.atletaId) ?? '', date_.get(s.sessaoId) ?? '')
+  }
   root.querySelectorAll<HTMLElement>('[data-open]').forEach(r => {
     r.addEventListener('click', () => open(r.dataset.open!))
     r.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(r.dataset.open!) } })

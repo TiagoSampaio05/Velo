@@ -18,11 +18,11 @@ test('alturas dos discos diferentes em mais de 10% (de frente): a análise fica 
   expect(plausibilityIssues('agach', [], 0, null, 0.14).join()).toContain('não está de frente para a câmara')
 })
 
-test('CSV: a vista e a inclinação máxima vão no fim de cada linha', () => {
+test('CSV: a vista e a inclinação máxima vão no fim de cada linha (antes de sem_video)', () => {
   const rep = { s: 0, e: 1, pk: 0, pe: 1, mv: 0.5, mpv: 0.5, pv: 0.8, tpv: 0, dur: 1, disp: 0.5, fm: 0, fp: 0, pm: 0, pp: 0 }
   const mk = (vista: 'lado' | 'frente', incl?: number) => ({ id: 's', atletaId: 'a', sessaoId: 'd', exercicio: 'agach', cargaKg: 100, vista, fpsFicheiro: 60, fatorCamaraLenta: 1, metrosPorPixel: 0.001, versaoAlgoritmo: 3, trajetoria: { t: [], x: [], y: [], confianca: [] }, reps: [{ ...rep, ...(incl === undefined ? {} : { incl }) }] }) as Series
   const rows = seriesToCsv([mk('lado'), mk('frente', 2.84)], [{ id: 'a', nome: 'A' }], [{ id: 'd', data: '2026-12-18' }]).split('\r\n')
-  expect(rows[0]!.endsWith(';vista;inclinacao_max_cm')).toBe(true)
-  expect(rows[1]!.endsWith(';lado;')).toBe(true)
-  expect(rows[2]!.endsWith(';frente;2,8')).toBe(true)
+  expect(rows[0]!.endsWith(';vista;inclinacao_max_cm;sem_video')).toBe(true)
+  expect(rows[1]!.endsWith(';lado;;nao')).toBe(true)
+  expect(rows[2]!.endsWith(';frente;2,8;nao')).toBe(true)
 })
