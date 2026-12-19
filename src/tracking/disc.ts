@@ -277,9 +277,10 @@ const withBack = (f: GrayFrame, front: Disc): Disc => {
  * Escolhe-se a maior fração com contorno. `coverage` do resultado é essa fração.
  * Limite: só um frame; o fundo também tem círculos, por isso os critérios são estritos e na dúvida não há par.
  */
-export function findBackDisc(f: GrayFrame, front: Disc, e: EdgeField | null = edgeField(f)): Disc | null {
+export function findBackDisc(f: GrayFrame, front: Disc, e: EdgeField | null = edgeField(f), light = false): Disc | null {
   if (!e) return null
-  const cs = discCandidates(f, 0.4 * front.r, 1.05 * front.r, undefined, 60, { peakMin: 0.05, perBand: 10, e })
+  // `light` (aprender o par durante o seguimento, vezes sem conta): menos candidatos e só centros a menos de 1,8 raios da frente (o critério de baixo); a calibração usa a procura completa
+  const cs = discCandidates(f, 0.4 * front.r, 1.05 * front.r, light ? { x: front.x, y: front.y, maxDist: 1.8 * front.r } : undefined, light ? 20 : 60, { peakMin: 0.05, perBand: light ? 4 : 10, e })
   const ok: Disc[] = []
   for (const c of cs) {
     const off = Math.hypot(c.x - front.x, c.y - front.y)

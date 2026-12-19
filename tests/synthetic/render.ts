@@ -32,6 +32,8 @@ export interface Variant {
   otherDisc?: boolean
   /** Dois discos da mesma barra, iguais (mesma cor): o de trás (razão `ratio` do raio) desloca-se (dx, dy) px do da frente, que o tapa onde se sobrepõem. */
   twin?: { dx: number; dy: number; ratio: number }
+  /** Com `twin`: o disco de trás só aparece a partir deste instante (s); antes disso vê-se só um disco. */
+  twinFrom?: number
   /** De frente: fps reais da câmara (120 em câmara lenta) e fator de câmara lenta (4: lido a 30 fps). Por defeito 60 e 1. */
   fps?: number
   slow?: number
@@ -282,7 +284,7 @@ export function makeClip(ex: ExerciseName, v: Variant, seed = 1): Clip {
           // barra: faixa horizontal de 12 px
           g += (BAR - g) * clamp01(6.5 - Math.abs(sy - s.cy))
           if (inDisc) {
-            if (tw) { // o disco de trás é desenhado primeiro: o da frente tapa-o onde se sobrepõem
+            if (tw && t >= (v.twinFrom ?? 0)) { // o disco de trás é desenhado primeiro: o da frente tapa-o onde se sobrepõem
               const [gb, ab] = shadeDisc(sx - s.cx - tw.dx, sy - s.cy - tw.dy, s.ang, !!v.logo, tw.ratio * DISC_R, true)
               g += (gb - g) * ab
             }
@@ -402,6 +404,7 @@ export const VARIANTS: Variant[] = [
   { name: 'dois discos: sobreposição parcial (trás 7% menor)', twin: { dx: 60, dy: 40, ratio: 0.93 } },
   { name: 'dois discos: sem sobreposição (trás 10% menor)', twin: { dx: 120, dy: 20, ratio: 0.9 } },
   { name: 'dois discos: o de trás quase todo escondido (3% menor)', twin: { dx: 14, dy: 10, ratio: 0.97 } },
+  { name: 'dois discos: o de trás só aparece a meio da série', twin: { dx: 110, dy: 25, ratio: 0.93 }, twinFrom: 1.2 },
   { name: 'dois discos: frente tapada durante alguns frames', twin: { dx: 110, dy: 25, ratio: 0.93 }, coverFront: true },
   { name: 'supino com pausa de 1,5 s no peito', pauseS: 1.5 },
   { name: 'repetição falhada (60% da amplitude)', failed: true },

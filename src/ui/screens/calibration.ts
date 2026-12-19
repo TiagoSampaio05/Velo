@@ -1,6 +1,7 @@
 import { DROP, exerciseName } from '../../analysis/exercises'
 import { discFlattening } from '../../tracking/ellipse'
 import { pairOf, scaleFromDisc, type Disc } from '../../tracking/disc'
+import { stablePair, type PairObs } from '../../tracking/pair'
 import { frontRange, type Box } from '../../tracking/frontDisc'
 import { holdRepeat } from '../hold'
 import { navigate, type Screen } from '../app'
@@ -187,6 +188,9 @@ export function calibration(): Screen {
     if (my !== token || dead) return
     if (d && d.coverage >= 0.5) {
       useDisc(d); phase = 'ready'; auto = true; measureFlat()
+      paint()
+      await confirmPairOverTime(d, my)
+      if (my !== token || dead) return
     } else { phase = 'center'; auto = false; flow.pair = null }
     paint()
     maybeAutoTrim()
@@ -240,6 +244,31 @@ export function calibration(): Screen {
     flow.target = null
     phase = flow.refPts.length === 2 ? 'ball' : 'p1'
     paint()
+  }
+
+  /**
+   * O disco de trás só fica como par se se confirmar nos primeiros ~0,5 s (vetor e razão estáveis em ≥3 frames); um só frame
+   * aceitava círculos do fundo. Enquanto confirma, o par do 1.º frame fica à vista; no fim volta ao frame onde estava.
+   */
+  const confirmPairOverTime = async (d: Disc, my: number) => {
+    if (!d.back || !flow.target) { flow.pair = null; return } // sem par num frame, só se aprende durante o seguimento
+    const obs: PairObs[] = [{ ...pairOf(d)!, fx: d.x, fy: d.y }]
+    let at = { x: d.x, y: d.y, r: d.r }
+    const t0 = cur
+    for (const dt of [0.1, 0.2, 0.3, 0.4, 0.5]) {
+      if (t0 + dt > dur) break
+      await src.seek(t0 + dt)
+      if (my !== token || dead) return
+      const o = await tracking().pairAt(src.gray(), at.x, at.y, at.r)
+      if (my !== token || dead) return
+      if (!o) continue
+      at = o.front
+      if (o.obs) obs.push(o.obs)
+    }
+    await src.seek(t0)
+    if (my !== token || dead) return
+    flow.pair = stablePair(obs)
+    fc.render()
   }
 
   /** O disco da frente passa a ser o alvo e a escala; o de trás (se se viu) fica como par para o seguimento. */

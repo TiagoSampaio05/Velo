@@ -1,8 +1,9 @@
 import { analyseLift, type Rep } from '../../src/analysis/lift'
 import type { LiftKey } from '../../src/analysis/exercises'
-import { findDisc, pairOf, scaleFromDisc } from '../../src/tracking/disc'
+import { findDisc, scaleFromDisc } from '../../src/tracking/disc'
+import { confirmPair } from '../../src/tracking/pair'
 import { DiscTracker } from '../../src/tracking/discTracker'
-import type { TrackSample } from '../../src/tracking/manager'
+import type { GrayFrame, TrackSample } from '../../src/tracking/manager'
 import { ScaledDiscTracker } from './scaledTracker'
 import type { Clip } from './render'
 
@@ -19,7 +20,9 @@ export interface Measured {
   /** Tempo só do seguimento (ms), sem desenhar os frames. */
   trackMs: number
   /** Disco de trás visto na calibração (vetor e razão), se houve. */
-  pair: ReturnType<typeof pairOf>
+  pair: ReturnType<typeof confirmPair>
+  /** Par no fim do seguimento: o da calibração, ou o aprendido durante o seguimento. */
+  finalPair: ReturnType<typeof confirmPair>
 }
 
 /** Mesmo caminho da app (Calibração → seguimento pelo contorno → análise), sem interface nem vídeo. */
@@ -34,7 +37,10 @@ export function measure(clip: Clip, ex: LiftKey, load = 100, scale = 1): Measure
     autoCalibrated = false
     disc = { ...clip.disc0, coverage: 1 }
   }
-  const pair = autoCalibrated ? pairOf(disc) : clip.twin
+  // como na calibração: o par só se aceita se se confirmar em vários frames dos primeiros ~0,5 s
+  const calFrames: GrayFrame[] = []
+  for (const dt of [0.1, 0.2, 0.3, 0.4, 0.5]) { const k = clip.times.findIndex(t => t >= clip.times[0]! + dt); if (k > 0) calFrames.push(clip.frame(k)) }
+  const pair = autoCalibrated ? confirmPair(disc, calFrames) : clip.twin
   const mPerPx = scaleFromDisc(disc.r, 0.45)
   const tr = scale < 1 ? ScaledDiscTracker.start(f0, disc.x, disc.y, clip.times[0]!, disc.r, scale) : DiscTracker.start(f0, disc.x, disc.y, clip.times[0]!, disc.r, {}, pair)
   if (!tr) throw new Error('DiscTracker.start falhou')
@@ -51,5 +57,5 @@ export function measure(clip: Clip, ex: LiftKey, load = 100, scale = 1): Measure
   }
   const res = analyseLift(track.map(p => ({ t: p.t, x: p.x, y: p.y })), mPerPx, 1, ex, load)
   if ('err' in res) throw new Error(res.err)
-  return { reps: res.reps, ascents: res.ascents, track, autoCalibrated, mPerPx, helpAt, trackMs, pair }
+  return { reps: res.reps, ascents: res.ascents, track, autoCalibrated, mPerPx, helpAt, trackMs, pair, finalPair: tr instanceof DiscTracker ? tr.pair : null }
 }

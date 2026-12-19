@@ -2,10 +2,11 @@ import { beforeAll, describe, expect, test } from 'vitest'
 import { analyseLift } from '../../src/analysis/lift'
 import type { Sample } from '../../src/analysis/trajectory'
 import { findDisc, pairOf, scaleFromDisc } from '../../src/tracking/disc'
+import { confirmPair } from '../../src/tracking/pair'
 import { discFlattening } from '../../src/tracking/ellipse'
 import { DiscTracker } from '../../src/tracking/discTracker'
 import type { TrackSample } from '../../src/tracking/manager'
-import { canDecode, compressedCopy, decode } from './frames'
+import { canDecode, compressedCopy, decode, framesAfter } from './frames'
 
 /**
  * Primeiro vídeo de ginásio: agachamento, 70 kg (barra e 2 discos vermelhos de 45 cm), 60 fps, 1920×1080, 1 repetição
@@ -23,7 +24,8 @@ function run(name: string) {
   const side = Math.max(v.w, v.h)
   const disc = findDisc(f0, Math.max(12, Math.round(side * 0.03)), Math.round(side * 0.3))!
   const flat = discFlattening(f0, disc.x, disc.y, disc.r, disc.back)
-  const tr = DiscTracker.start(f0, disc.x, disc.y, v.times[0]!, disc.r, {}, pairOf(disc))!
+  const single = pairOf(disc), pair = confirmPair(disc, framesAfter(v)) // um frame / vários frames (~0,5 s)
+  const tr = DiscTracker.start(f0, disc.x, disc.y, v.times[0]!, disc.r, {}, pair)!
   const track: TrackSample[] = [tr.last]
   let misses = 0, helpAt: number | null = null
   for (let i = 1; i < v.times.length; i++) {
@@ -39,9 +41,9 @@ function run(name: string) {
   if ('err' in res) throw new Error(res.err)
   // frames sem confiança: falhas (sem medida) e medidas duvidosas ou recuperadas, como nos Resultados
   const low = misses + track.filter(p => p.state !== 'good').length
-  console.log(`agachamento real: disco r ${disc.r.toFixed(1)} px, ${frames} frames, ${misses} sem medida, ${low} sem confiança (${((100 * low) / frames).toFixed(1)}%), recuperados pelo disco de trás em ${track.filter(p => p.back).length} frames, par ${pairOf(disc) ? 'visto' : 'não visto'}, achatamento ${flat === null ? 'n/d' : (100 * flat).toFixed(1) + '%'}; ` +
+  console.log(`agachamento real: disco r ${disc.r.toFixed(1)} px, ${frames} frames, ${misses} sem medida, ${low} sem confiança (${((100 * low) / frames).toFixed(1)}%), recuperados pelo disco de trás em ${track.filter(p => p.back).length} frames, par ${single ? 'visto' : 'não visto'} num frame, ${pair ? 'confirmado' : 'não confirmado'} em vários, ${tr.pair ? (pair ? 'em uso' : 'aprendido a seguir') : 'nenhum no fim'}, achatamento ${flat === null ? 'n/d' : (100 * flat).toFixed(1) + '%'}; ` +
     res.reps.map(r => `disp ${(r.disp * 100).toFixed(1)} cm, VM ${r.mv.toFixed(2)}, VMP ${r.mpv.toFixed(2)}, pico ${r.pv.toFixed(2)} m/s`).join(' | '))
-  return { disc, frames, low, helpAt, reps: res.reps, pair: pairOf(disc) }
+  return { disc, frames, low, helpAt, reps: res.reps, single, pair, final: tr.pair }
 }
 
 // o original, uma cópia comprimida (720p, ~2 Mb/s) e a cópia a ~0,4 Mb/s (crf 27, 720p) da revisão do Tiago, com os mesmos critérios

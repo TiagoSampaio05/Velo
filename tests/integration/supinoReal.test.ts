@@ -1,10 +1,11 @@
 import { beforeAll, describe, expect, test } from 'vitest'
 import { analyseLift } from '../../src/analysis/lift'
 import { findDisc, pairOf, scaleFromDisc } from '../../src/tracking/disc'
+import { confirmPair } from '../../src/tracking/pair'
 import { DiscTracker } from '../../src/tracking/discTracker'
 import { discFlattening, FLAT_WARN } from '../../src/tracking/ellipse'
 import type { TrackSample } from '../../src/tracking/manager'
-import { canDecode, compressedCopy, decode } from './frames'
+import { canDecode, compressedCopy, decode, framesAfter } from './frames'
 
 /**
  * Supino real, 55 kg (barra e 2 discos amarelos de 45 cm), 60 fps, 1080×1920 na vertical, 2 repetições, com tirar e pousar
@@ -19,7 +20,7 @@ function run(name: string) {
   const f0 = v.frame(0)
   const side = Math.max(v.w, v.h)
   const disc = findDisc(f0, Math.max(12, Math.round(side * 0.03)), Math.round(side * 0.3))!
-  const pair = pairOf(disc)
+  const single = pairOf(disc), pair = confirmPair(disc, framesAfter(v)) // um frame / vários frames (~0,5 s)
   const flat = discFlattening(f0, disc.x, disc.y, disc.r, disc.back)
   const tr = DiscTracker.start(f0, disc.x, disc.y, v.times[0]!, disc.r, {}, pair)!
   const track: TrackSample[] = [tr.last]
@@ -35,10 +36,10 @@ function run(name: string) {
   const res = analyseLift(track.map(p => ({ t: p.t, x: p.x, y: p.y })), scaleFromDisc(disc.r, 0.45), 1, 'supino', 55)
   if ('err' in res) throw new Error(res.err)
   const low = misses + track.filter(p => p.state !== 'good').length
-  console.log(`supino real: disco r ${disc.r.toFixed(1)} px, ${frames} frames, ${misses} sem medida, ${low} sem confiança (${((100 * low) / frames).toFixed(1)}%), recuperados pelo disco de trás em ${track.filter(p => p.back).length} frames, par ${pair ? 'visto' : 'não visto'}, achatamento ${flat === null ? 'n/d' : (100 * flat).toFixed(1) + '%'}; ` +
+  console.log(`supino real: disco r ${disc.r.toFixed(1)} px, ${frames} frames, ${misses} sem medida, ${low} sem confiança (${((100 * low) / frames).toFixed(1)}%), recuperados pelo disco de trás em ${track.filter(p => p.back).length} frames, par ${single ? 'visto' : 'não visto'} num frame, ${pair ? 'confirmado' : 'não confirmado'} em vários, ${tr.pair ? (pair ? 'em uso' : 'aprendido a seguir') : 'nenhum no fim'}, achatamento ${flat === null ? 'n/d' : (100 * flat).toFixed(1) + '%'}; ` +
     res.reps.map(r => `disp ${(r.disp * 100).toFixed(1)} cm, VM ${r.mv.toFixed(2)}, VMP ${r.mpv.toFixed(2)}, pico ${r.pv.toFixed(2)} m/s`).join(' | ') +
     ' | subidas: ' + res.ascents.map(a => `${a.contada === false ? a.rotulo : 'repetição'} ${(a.disp * 100).toFixed(1)} cm`).join(', '))
-  return { frames, low, helpAt, reps: res.reps, ascents: res.ascents, flat }
+  return { frames, low, helpAt, reps: res.reps, ascents: res.ascents, flat, single, pair, final: tr.pair }
 }
 
 // o original e uma cópia comprimida (720p, ~2 Mb/s), com os mesmos critérios (menos o par, que só se exige no original)

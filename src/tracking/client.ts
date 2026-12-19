@@ -37,6 +37,10 @@ export class TrackingClient {
   findDisc(frame: GrayFrame, rMin: number, rMax: number, hint?: DiscHint): Promise<Disc | null> {
     return this.call<'findDisc'>({ type: 'findDisc', frame, rMin, rMax, hint })
   }
+  /** Uma observação do par de discos neste frame, a partir de onde se espera o da frente (ver `pairObservation`). */
+  pairAt(frame: GrayFrame, x: number, y: number, r: number): Promise<ValueMap['pairAt']> {
+    return this.call<'pairAt'>({ type: 'pairAt', frame, x, y, r })
+  }
   /** Vista de frente: os dois discos (sem `tap`) ou o disco tocado (com `tap`, em `left`). */
   findFront(frame: GrayFrame, hMin: number, hMax: number, tap?: { x: number; y: number }): Promise<{ left: Box; right: Box | null } | null> {
     return this.call<'findFront'>({ type: 'findFront', frame, hMin, hMax, tap })
