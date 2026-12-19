@@ -1,4 +1,5 @@
 import { findDisc, findDiscHinted } from './disc'
+import { pairObservation } from './pair'
 import { DiscTracker } from './discTracker'
 import { detectFrontDiscs, findFrontBox, FrontTracker } from './frontDisc'
 import { Tracker } from './manager'
@@ -14,12 +15,14 @@ ctx.onmessage = e => {
     switch (m.type) {
       case 'findDisc':
         return ctx.postMessage({ id: m.id, value: m.hint ? findDiscHinted(m.frame, m.rMin, m.rMax, m.hint) : findDisc(m.frame, m.rMin, m.rMax) })
+      case 'pairAt':
+        return ctx.postMessage({ id: m.id, value: pairObservation(m.frame, { x: m.x, y: m.y, r: m.r }) })
       case 'findFront': {
         if (m.tap) { const b = findFrontBox(m.frame, m.tap, m.hMin, m.hMax); return ctx.postMessage({ id: m.id, value: b && { left: b, right: null } }) }
         return ctx.postMessage({ id: m.id, value: detectFrontDiscs(m.frame, m.hMin, m.hMax) })
       }
       case 'startFront':
-        tracker = FrontTracker.start(m.frame, m.l, m.r, m.t, m.diameterM)
+        tracker = FrontTracker.start(m.frame, m.l, m.r, m.t, m.diameterM, m.opts)
         return ctx.postMessage({ id: m.id, value: tracker ? tracker.last : null })
       case 'start':
         tracker = m.discRadius

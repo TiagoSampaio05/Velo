@@ -25,7 +25,7 @@ export const EDGE_K = 0.8
 /** Campo de arestas do frame: gradiente (Sobel), direção unitária e limiar. */
 export interface EdgeField { w: number; h: number; mag: Float32Array; ux: Float32Array; uy: Float32Array; thr: number }
 
-export function edgeField(f: GrayFrame): EdgeField | null {
+export function edgeField(f: GrayFrame, thrRef = 0): EdgeField | null {
   const { w, h } = f
   const chans = f.c ? [f.g, f.c[0], f.c[1]] : [f.g]
   const mag = new Float32Array(w * h), ux = new Float32Array(w * h), uy = new Float32Array(w * h)
@@ -52,7 +52,9 @@ export function edgeField(f: GrayFrame): EdgeField | null {
   const sorted = mag.slice().sort()
   // piso relativo ao p99,5 (12%): rampas suaves e coerentes (faixas de luz a piscar, gradientes) passavam o percentil e afogavam
   // os votos do rebordo. Relativo ao p99,5 e não ao máximo, para um logótipo de muito contraste não deitar fora o rebordo.
-  const thr = Math.max(sorted[Math.floor(sorted.length * 0.92)]!, 8, 0.12 * sorted[Math.floor(sorted.length * 0.995)]!)
+  // `thrRef`: limiar do frame inteiro (seguimento). Num recorte pequeno dominado pelo disco o percentil 92 sobe (~280 contra ~190 no frame
+  // todo) e deitava fora o rebordo mole de um vídeo comprimido; o do frame inteiro acompanha o desfoque e a compressão do próprio vídeo.
+  const thr = Math.max(thrRef > 0 ? thrRef : sorted[Math.floor(sorted.length * 0.92)]!, 8, 0.12 * sorted[Math.floor(sorted.length * 0.995)]!)
   return { w, h, mag, ux, uy, thr }
 }
 
@@ -275,9 +277,10 @@ const withBack = (f: GrayFrame, front: Disc): Disc => {
  * Escolhe-se a maior fração com contorno. `coverage` do resultado é essa fração.
  * Limite: só um frame; o fundo também tem círculos, por isso os critérios são estritos e na dúvida não há par.
  */
-export function findBackDisc(f: GrayFrame, front: Disc, e: EdgeField | null = edgeField(f)): Disc | null {
+export function findBackDisc(f: GrayFrame, front: Disc, e: EdgeField | null = edgeField(f), light = false): Disc | null {
   if (!e) return null
-  const cs = discCandidates(f, 0.4 * front.r, 1.05 * front.r, undefined, 60, { peakMin: 0.05, perBand: 10, e })
+  // `light` (aprender o par durante o seguimento, vezes sem conta): menos candidatos e só centros a menos de 1,8 raios da frente (o critério de baixo); a calibração usa a procura completa
+  const cs = discCandidates(f, 0.4 * front.r, 1.05 * front.r, light ? { x: front.x, y: front.y, maxDist: 1.8 * front.r } : undefined, light ? 20 : 60, { peakMin: 0.05, perBand: light ? 4 : 10, e })
   const ok: Disc[] = []
   for (const c of cs) {
     const off = Math.hypot(c.x - front.x, c.y - front.y)
@@ -320,13 +323,13 @@ export interface Found { front: Disc | null; back: Disc | null }
  * Com `pair`, procura também o disco de trás (previsão + vetor): um candidato que coincida com a posição dele nunca é o
  * disco da frente, e o de trás só conta pelo arco que fica fora do da frente.
  */
-export function trackPair(f: GrayFrame, px: number, py: number, r: number, S: number, pair: PairHint | null = null): Found {
+export function trackPair(f: GrayFrame, px: number, py: number, r: number, S: number, pair: PairHint | null = null, thrRef = 0): Found {
   const bx = pair ? pair.dx : 0, by = pair ? pair.dy : 0
   const half = Math.ceil(r * 1.1 + S + 6)
   const reg = cropFrame(f, Math.min(px, px + bx) - half, Math.min(py, py + by) - half, Math.abs(bx) + 2 * half + 1, Math.abs(by) + 2 * half + 1)
   const none: Found = { front: null, back: null }
   if (!reg || reg.frame.w < 2 * r || reg.frame.h < 2 * r) return none
-  const e = edgeField(reg.frame)
+  const e = edgeField(reg.frame, thrRef)
   if (!e) return none
   const near = { x: px - reg.x0, y: py - reg.y0, maxDist: S }
   const bpred = pair ? { x: near.x + bx, y: near.y + by } : null
@@ -350,4 +353,4 @@ export function trackPair(f: GrayFrame, px: number, py: number, r: number, S: nu
 }
 
 /** O disco da frente (ver `trackPair`), sem a pista do disco de trás. */
-export const trackDisc = (f: GrayFrame, px: number, py: number, r: number, S: number): Disc | null => trackPair(f, px, py, r, S).front
+export const trackDisc = (f: GrayFrame, px: number, py: number, r: number, S: number, thrRef = 0): Disc | null => trackPair(f, px, py, r, S, null, thrRef).front

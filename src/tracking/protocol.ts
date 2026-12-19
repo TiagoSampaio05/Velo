@@ -1,4 +1,5 @@
 import type { Disc, PairHint } from './disc'
+import type { PairObs } from './pair'
 import type { Box } from './frontDisc'
 import type { GrayFrame, StepResult, TrackSample } from './manager'
 
@@ -9,13 +10,16 @@ export interface DiscHint { through?: { x: number; y: number }; center?: { x: nu
 export type Req =
   | { id: number; type: 'findDisc'; frame: GrayFrame; rMin: number; rMax: number; hint?: DiscHint }
   | { id: number; type: 'start'; frame: GrayFrame; x: number; y: number; t: number; templateRadius?: number; discRadius?: number; pair?: PairHint | null }
+  | { id: number; type: 'pairAt'; frame: GrayFrame; x: number; y: number; r: number }
   | { id: number; type: 'findFront'; frame: GrayFrame; hMin: number; hMax: number; tap?: { x: number; y: number } }
-  | { id: number; type: 'startFront'; frame: GrayFrame; l: Box; r: Box; t: number; diameterM: number }
+  | { id: number; type: 'startFront'; frame: GrayFrame; l: Box; r: Box; t: number; diameterM: number; opts?: { slow: number; vMax: number } }
   | { id: number; type: 'step'; frame: GrayFrame; t: number }
   | { id: number; type: 'resume'; frame: GrayFrame; x: number; y: number; t: number }
 
 export interface ValueMap {
   findDisc: Disc | null
+  /** Observação do par num frame (ver `pairObservation`). */
+  pairAt: { front: Disc; obs: PairObs | null } | null
   /** Os dois discos de frente (sem `tap`) ou o disco tocado (com `tap`: `left` é a caixa e `right` null). */
   findFront: { left: Box; right: Box | null } | null
   startFront: TrackSample | null

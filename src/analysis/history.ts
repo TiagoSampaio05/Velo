@@ -4,7 +4,7 @@ import { linfit, type Fit } from './profiles'
 
 /** Melhor velocidade de uma série: VMP nos exercícios de força, pico nos olímpicos (a métrica principal de cada um). */
 export const bestVelocity = (s: Pick<Series, 'exercicio' | 'reps'>): number =>
-  Math.max(...s.reps.map(r => (LIFTS[s.exercicio].kind === 'oly' ? r.pv : r.mpv)))
+  s.reps.length ? Math.max(...s.reps.map(r => (LIFTS[s.exercicio].kind === 'oly' ? r.pv : r.mpv))) : NaN
 
 export interface LoadPoint { load: number; v: number }
 

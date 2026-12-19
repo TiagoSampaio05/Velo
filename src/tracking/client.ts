@@ -37,12 +37,16 @@ export class TrackingClient {
   findDisc(frame: GrayFrame, rMin: number, rMax: number, hint?: DiscHint): Promise<Disc | null> {
     return this.call<'findDisc'>({ type: 'findDisc', frame, rMin, rMax, hint })
   }
+  /** Uma observação do par de discos neste frame, a partir de onde se espera o da frente (ver `pairObservation`). */
+  pairAt(frame: GrayFrame, x: number, y: number, r: number): Promise<ValueMap['pairAt']> {
+    return this.call<'pairAt'>({ type: 'pairAt', frame, x, y, r })
+  }
   /** Vista de frente: os dois discos (sem `tap`) ou o disco tocado (com `tap`, em `left`). */
   findFront(frame: GrayFrame, hMin: number, hMax: number, tap?: { x: number; y: number }): Promise<{ left: Box; right: Box | null } | null> {
     return this.call<'findFront'>({ type: 'findFront', frame, hMin, hMax, tap })
   }
-  startFront(frame: GrayFrame, l: Box, r: Box, t: number, diameterM: number): Promise<TrackSample | null> {
-    return this.call<'startFront'>({ type: 'startFront', frame, l, r, t, diameterM })
+  startFront(frame: GrayFrame, l: Box, r: Box, t: number, diameterM: number, opts?: { slow: number; vMax: number }): Promise<TrackSample | null> {
+    return this.call<'startFront'>({ type: 'startFront', frame, l, r, t, diameterM, ...(opts ? { opts } : {}) })
   }
   /** `discRadius` (px) segue o disco pelo contorno; `templateRadius` segue por modelo (bola, sem disco). */
   start(frame: GrayFrame, x: number, y: number, t: number, opts: { templateRadius?: number; discRadius?: number; pair?: PairHint | null } = {}): Promise<TrackSample | null> {

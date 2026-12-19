@@ -1,4 +1,6 @@
-import { DROP } from '../../analysis/exercises'
+import { DROP, LIFTS, type LiftKey } from '../../analysis/exercises'
+import { FRONT_VMAX_OLY } from '../../tracking/frontDisc'
+import { perspectiveCorrect } from '../../tracking/perspective'
 import { DROP_TEMPLATE_RADIUS } from '../../tracking/manager'
 import { navigate, type Screen } from '../app'
 import { el, q } from '../dom'
@@ -65,7 +67,7 @@ export function processing(): Screen {
     stats.totalMs = performance.now() - runStart
     stats.videoS = stats.frames * dt
     flow.stats = { ...stats }
-    flow.samples = samples
+    flow.samples = front ? perspectiveCorrect(samples) : samples // de frente: escala que varia com a aproximação à câmara
     flow.decisions = []; flow.analysedAt = '' // análise nova: as decisões e a hora da anterior já não valem
     q(root, '#stTrack').textContent = '✓ Trajetória detetada'; q(root, '#stTrack').className = 'done'
     q(root, '#stCalc').textContent = '● A calcular métricas'; q(root, '#stCalc').className = 'current'
@@ -108,7 +110,7 @@ export function processing(): Screen {
       const tFirst = await src.seek(t0)
       fc.path = []
       // levantamento: segue o disco pelo contorno (não depende da rotação); bola: por modelo pequeno
-      const first = await (front ? tr.startFront(src.gray(), front.l, front.r, tFirst, flow.diameterCm / 100) : tr.start(src.gray(), target.x, target.y, tFirst, drop ? { templateRadius: DROP_TEMPLATE_RADIUS } : { discRadius: flow.discR > 0 ? flow.discR : undefined, pair: flow.pair }))
+      const first = await (front ? tr.startFront(src.gray(), front.l, front.r, tFirst, flow.diameterCm / 100, { slow: flow.slow, vMax: LIFTS[flow.exercise as LiftKey].kind === 'oly' ? FRONT_VMAX_OLY : 0 }) : tr.start(src.gray(), target.x, target.y, tFirst, drop ? { templateRadius: DROP_TEMPLATE_RADIUS } : { discRadius: flow.discR > 0 ? flow.discR : undefined, pair: flow.pair }))
       if (!first) throw new Error('O alvo está demasiado perto da borda do vídeo. Volta à calibração e marca-o mais ao centro.')
       add(first)
       paint(0)

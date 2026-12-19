@@ -16,9 +16,9 @@ export function playwrightFfmpeg(): string {
 }
 
 /** Escreve um vídeo WebM (VP9, todos os frames chave para os seeks serem exatos) do clip sintético. Devolve o caminho. */
-export function writeVideo(outDir: string, ex: ExerciseName, v: Variant, pad: { leadS: number; tailS: number; uhd?: boolean } = { leadS: 0, tailS: 0 }): { path: string; expected: ReturnType<typeof makeClip>['motion']['expected'] } {
+export function writeVideo(outDir: string, ex: ExerciseName, v: Variant, pad: { leadS: number; tailS: number; uhd?: boolean; vertical?: boolean } = { leadS: 0, tailS: 0 }): { path: string; expected: ReturnType<typeof makeClip>['motion']['expected'] } {
   mkdirSync(outDir, { recursive: true })
-  const path = join(outDir, `${ex}-${v.name.replace(/\W+/g, '_')}${pad.leadS || pad.tailS ? `-pad${pad.leadS}-${pad.tailS}` : ''}${pad.uhd ? '-4k' : ''}.webm`)
+  const path = join(outDir, `${ex}-${v.name.replace(/\W+/g, '_')}${pad.leadS || pad.tailS ? `-pad${pad.leadS}-${pad.tailS}` : ''}${pad.uhd ? '-4k' : ''}${pad.vertical ? '-vertical' : ''}.webm`)
   const clip = makeClip(ex, v)
   if (!existsSync(path)) {
     const jpgs: Buffer[] = []
@@ -29,7 +29,7 @@ export function writeVideo(outDir: string, ex: ExerciseName, v: Variant, pad: { 
     for (let k = 0; k < Math.round(pad.tailS * FS); k++) seq.push(clip.n - 24 + (k % 24))
     for (const i of seq) jpgs.push(Buffer.from(encodeJpeg(clip.frame(i))))
     execFileSync(playwrightFfmpeg(), ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', String(FS), '-i', 'pipe:0',
-      ...(pad.uhd ? ['-vf', 'scale=2880:2160,pad=3840:2160:480:0'] : []), '-c:v', 'libvpx-vp9', '-pix_fmt', 'yuv420p', '-b:v', '0', '-crf', '15', '-g', '1', '-deadline', 'realtime', '-cpu-used', '8', path],
+      ...(pad.uhd ? ['-vf', 'scale=2880:2160,pad=3840:2160:480:0'] : pad.vertical ? ['-vf', 'transpose=1,scale=1080:1440,pad=1080:1920:0:240'] : []), '-c:v', 'libvpx-vp9', '-pix_fmt', 'yuv420p', '-b:v', '0', '-crf', '15', '-g', '1', '-deadline', 'realtime', '-cpu-used', '8', path],
     { input: Buffer.concat(jpgs), maxBuffer: 1 << 28 })
   }
   return { path, expected: clip.motion.expected }

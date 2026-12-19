@@ -32,6 +32,11 @@ export function decode(name: string, t0: number, t1: number): Decoded {
   }
 }
 
+/** Os frames dos instantes `dts` (s) depois do primeiro: o que a calibração olha para confirmar o par de discos (~0,5 s). */
+export function framesAfter(v: Decoded, dts = [0.1, 0.2, 0.3, 0.4, 0.5]): GrayFrame[] {
+  return dts.map(dt => v.times.findIndex(t => t >= v.times[0]! + dt)).filter(i => i > 0).map(i => v.frame(i))
+}
+
 /**
  * Cópia comprimida do vídeo (720p, H.264 a ~2 Mb/s pelo codificador do sistema: é o que acontece quando passa por uma app de
  * mensagens), criada uma vez em `test-videos/` (git-ignored). Devolve o nome, ou '' se não há vídeo, OpenCV ou codificador.

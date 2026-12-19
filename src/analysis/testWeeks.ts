@@ -14,8 +14,9 @@ import { loadVelocityProfile, type Fit } from './profiles'
  * - Velocidade mínima usada: a pessoal (média da velocidade da repetição máxima das semanas *anteriores* com máximo) se existir,
  *   senão a de referência do exercício. Usar só as anteriores evita que o 1RM do mês dependa da própria repetição que se quer comparar.
  */
-export type Attempt = { seriesId: string; load: number; v: number | null; falhada: boolean; verificar: boolean }
-export interface MaxRep { load: number; v: number; seriesId: string; repIndex: number }
+export type Attempt = { seriesId: string; load: number; v: number | null; falhada: boolean; verificar: boolean; semVideo: boolean }
+/** Repetição máxima da semana. Sem vídeo (a carga mais alta foi registada à mão), `v` e `repIndex` são null: só há a carga. */
+export interface MaxRep { load: number; v: number | null; seriesId: string; repIndex: number | null }
 export interface WeekResult {
   week: TestWeek
   attempts: Attempt[]
@@ -41,7 +42,10 @@ export interface WeekResult {
 export const MVT_MAX_V: Partial<Record<Series['exercicio'], number>> = { agach: 0.45, meioAgach: 0.45, supino: 0.35 }
 export const tooFastForMvt = (ex: Series['exercicio'], v: number): boolean => v > (MVT_MAX_V[ex] ?? Infinity)
 
-const isValid = (s: Pick<Series, 'falhada' | 'reps'>) => !s.falhada && s.reps.length > 0
+/** Tentativa conseguida: não falhada e com repetições, ou um resultado sem vídeo (só carga). */
+const isValid = (s: Pick<Series, 'falhada' | 'reps' | 'semVideo'>) => !s.falhada && (s.reps.length > 0 || !!s.semVideo)
+/** Com repetições medidas: só estas entram no perfil carga–velocidade e na velocidade da repetição máxima. */
+const hasReps = (s: Pick<Series, 'reps' | 'semVideo'>) => !s.semVideo && s.reps.length > 0
 const metric = (s: Pick<Series, 'exercicio'>) => (r: Series['reps'][number]) => (LIFTS[s.exercicio].kind === 'oly' ? r.pv : r.mpv)
 
 /** Melhor repetição de uma série, com o índice. */
@@ -54,7 +58,7 @@ function bestRep(s: Series): { v: number; i: number } {
 
 /** Velocidade mínima pessoal: média da velocidade das repetições máximas dadas; null sem nenhuma. */
 export const personalMvt = (maxes: Array<MaxRep | null>): { valor: number; semanas: number } | null => {
-  const v = maxes.filter((m): m is MaxRep => m !== null).map(m => m.v)
+  const v = maxes.flatMap(m => (m && m.v !== null ? [m.v] : []))
   return v.length ? { valor: v.reduce((a, b) => a + b, 0) / v.length, semanas: v.length } : null
 }
 
@@ -67,17 +71,19 @@ export function weekResults(series: Series[], weeks: TestWeek[], atletaId: strin
   for (const week of ordered) {
     const ss = mine.filter(s => s.semanaId === week.id)
     if (!ss.length) continue
-    const attempts: Attempt[] = ss.map(s => ({ seriesId: s.id, load: s.cargaKg, v: s.reps.length ? bestVelocity(s) : null, falhada: !isValid(s), verificar: !!s.verificar?.length }))
+    const attempts: Attempt[] = ss.map(s => ({ seriesId: s.id, load: s.cargaKg, v: hasReps(s) ? bestVelocity(s) : null, falhada: !isValid(s), verificar: !!s.verificar?.length, semVideo: !!s.semVideo }))
       .sort((a, b) => a.load - b.load)
     const valid = ss.filter(isValid)
     let max: MaxRep | null = null
     if (valid.length) {
       const top = Math.max(...valid.map(s => s.cargaKg))
-      const best = valid.filter(s => s.cargaKg === top).map(s => ({ s, b: bestRep(s) })).sort((a, b) => b.b.v - a.b.v)[0]!
-      max = { load: top, v: best.b.v, seriesId: best.s.id, repIndex: best.b.i }
+      // à carga máxima, uma série com vídeo dá a velocidade da repetição máxima; só com resultados sem vídeo fica só a carga
+      const atTop = valid.filter(s => s.cargaKg === top)
+      const timed = atTop.filter(hasReps).map(s => ({ s, b: bestRep(s) })).sort((a, b) => b.b.v - a.b.v)[0]
+      max = timed ? { load: top, v: timed.b.v, seriesId: timed.s.id, repIndex: timed.b.i } : { load: top, v: null, seriesId: atTop[0]!.id, repIndex: null }
     }
-    const warmups = bestByLoad(valid.filter(s => !max || s.cargaKg < max.load))
-    const mvtMax = max && !tooFastForMvt(exercicio, max.v) ? max : null
+    const warmups = bestByLoad(valid.filter(s => hasReps(s) && (!max || s.cargaKg < max.load)))
+    const mvtMax = max && max.v !== null && !tooFastForMvt(exercicio, max.v) ? max : null
     const pers = personalMvt(out.map(r => r.mvtMax))
     const mvt = ref === undefined ? null : pers ? { valor: pers.valor, origem: 'pessoal' as const, semanas: pers.semanas } : { valor: ref, origem: 'referencia' as const, semanas: 0 }
     const prof = mvt ? loadVelocityProfile(warmups.map(p => p.load), warmups.map(p => p.v), mvt.valor) : null
@@ -99,7 +105,7 @@ export interface ReferenceRow {
 
 /** Cargas de referência: as que aparecem (em séries válidas) em 2 ou mais semanas, com a velocidade em cada uma e a diferença. `series` são só as do atleta e exercício dos `results`. */
 export function referenceLoads(series: Series[], results: WeekResult[]): ReferenceRow[] {
-  const byWeek = results.map(r => new Map(bestByLoad(series.filter(s => s.semanaId === r.week.id && isValid(s))).map(p => [p.load, p.v])))
+  const byWeek = results.map(r => new Map(bestByLoad(series.filter(s => s.semanaId === r.week.id && isValid(s) && hasReps(s))).map(p => [p.load, p.v])))
   const loads = [...new Set(byWeek.flatMap(m => [...m.keys()]))].sort((a, b) => a - b)
   const rows: ReferenceRow[] = []
   for (const load of loads) {
