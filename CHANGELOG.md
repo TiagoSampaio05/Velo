@@ -5,6 +5,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e 
 
 ## [Por lançar]
 
+## [0.6.0] - 2026-12-19
+
+Resumo: 1RM sem vídeo e importação de CSV (testes de out–dez); vista de frente nos olímpicos (experimental); robustez a vídeos comprimidos (limiar de arestas do frame inteiro); escala com perspetiva na vista de frente; disco de trás só com vários frames concordantes; restos da revisão da interface e tema escuro.
+
 ### Adicionado
 - **Vista de frente nos olímpicos (arranque, metida, arremesso), EXPERIMENTAL** (só validada com vídeos sintéticos, nenhum real; de lado continua a ser a vista recomendada):
   - Nova análise: "De frente" com a etiqueta "Experimental" e a linha "de frente não há trajetória da barra; de lado é a vista recomendada nos olímpicos". Câmara lenta obrigatória (120 ou 240 fps): a 60 fps mostra um aviso antes de continuar.

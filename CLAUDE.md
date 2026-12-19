@@ -14,7 +14,7 @@ Os prompts do Tiago são tarefas, não regras. Sempre que um prompt trouxer uma 
 
 ## Estado atual
 
-- **Versão 0.5.0 (pré-lançamento, 2026-12-18).** Projeto: Vite + TS strict + Vitest + vite-plugin-pwa (stack confirmada a 2026-12-17). Repo: `TiagoSampaio05/Velo` (público); trabalho na `develop`, `main` é o que vai para o Pages (https://tiagosampaio05.github.io/Velo/).
+- **Versão 0.6.0 (pré-lançamento, 2026-12-19).** Projeto: Vite + TS strict + Vitest + vite-plugin-pwa (stack confirmada a 2026-12-17). Repo: `TiagoSampaio05/Velo` (público); trabalho na `develop`, `main` é o que vai para o Pages (https://tiagosampaio05.github.io/Velo/).
 - **Lógica pura, com testes de resposta conhecida:**
   - `src/analysis`: `signal`, `trajectory`, `lift` (VM, VMP, pico, F, P, perda de velocidade; subidas com duração mínima `minDur` por exercício e junção de subidas separadas por menos de 0,2 s), `dropTest`, `sprint`, `profiles` (carga-velocidade e 1RM).
   - `src/tracking`: `discTracker` (contorno circular local perto da previsão, invariante à rotação, anel do rebordo em `ring` como apoio, confiança que baixa com saltos) é o seguidor dos levantamentos; `manager` (`Tracker` por modelo NCC) segue a bola do teste de queda (modelo de 6 px, o de 12 px falha); `disc` (deteção do disco, `trackDisc` local, autocalibração); `ncc`, `frame`.
