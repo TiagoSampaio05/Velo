@@ -1,3 +1,5 @@
+import { mkdirSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 
 /**
@@ -6,9 +8,14 @@ import { expect, test, type Page } from '@playwright/test'
  */
 test.use({ viewport: { width: 390, height: 720 }, hasTouch: true, isMobile: true })
 
+// capturas de cada ecrã, nos dois temas, em tests/e2e/.tmp/shots (fora do git) ou em VELO_SHOTS
+const SHOTS = process.env.VELO_SHOTS ?? join(import.meta.dirname, '.tmp', 'shots')
+mkdirSync(SHOTS, { recursive: true })
 const shot = async (page: Page, name: string) => {
   const w = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth }))
-  if (process.env.VELO_SHOTS) await page.screenshot({ path: `${process.env.VELO_SHOTS}/${name}.png`, fullPage: true })
+  await page.waitForTimeout(450) // a animação de entrada do ecrã (senão os botões saem esbatidos)
+  await page.evaluate(() => window.scrollTo(0, 0)) // sem isto o cabeçalho fixo aparece a meio da imagem inteira
+  await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true })
   expect(w.sw, `${name}: scroll horizontal (${w.sw} > ${w.iw})`).toBeLessThanOrEqual(w.iw)
 }
 const nav = (page: Page, s: string) => page.locator(`.mobile-nav [data-screen=${s}]`).click()
@@ -42,8 +49,10 @@ for (const dark of [false, true]) {
     await shot(page, `${t}-03-nova-com-video`)
     await page.click('#next')
     await expect(page.locator('#ok')).toBeEnabled({ timeout: 90_000 })
-    await shot(page, `${t}-04-calibracao`)
+    await shot(page, `${t}-04-calibracao-lado`)
     await page.click('#ok')
+    await expect(page.locator('#pct')).toBeVisible()
+    await shot(page, `${t}-04b-processamento`)
     await expect(page.locator('.metric-grid')).toBeVisible({ timeout: 200_000 })
     await shot(page, `${t}-05-resultados`)
     await page.check('#isTest'); await page.selectOption('#weekMonth', '2026-12')
@@ -65,6 +74,13 @@ for (const dark of [false, true]) {
     await shot(page, `${t}-10-historico-selecao`)
     await nav(page, 'settings')
     await shot(page, `${t}-11-definicoes`)
+    for (const [id, name] of [['guide', 'como-filmar'], ['frontGuideBtn', 'filmar-de-frente'], ['halfGuideBtn', 'meio-agachamento'], ['installGuideBtn', 'instalar'], ['weekGuide', 'semana-de-testes']] as const) {
+      await page.click(`#${id}`)
+      await expect(page.locator('.modal-body.guide')).toBeVisible()
+      await shot(page, `${t}-13-guia-${name}`)
+      await page.keyboard.press('Escape')
+      await expect(page.locator('.modal-body.guide')).toHaveCount(0)
+    }
 
     // vista de frente: calibração
     await nav(page, 'new')
@@ -73,7 +89,15 @@ for (const dark of [false, true]) {
     await page.locator('[data-view=frente]').click()
     await page.setInputFiles('#file', process.env.VELO_E2E_VIDEO_FRONT!)
     await page.click('#next')
-    await shot(page, `${t}-12-calibracao-frente`)
     await expect(page.locator('#ok')).toBeEnabled({ timeout: 90_000 })
+    await shot(page, `${t}-12-calibracao-frente`)
+
+    // teste de queda: calibração
+    await nav(page, 'new')
+    await page.locator('[data-ex=queda]').click()
+    await page.setInputFiles('#file', process.env.VELO_E2E_VIDEO!)
+    await page.click('#next')
+    await expect(page.locator('#h3')).toBeVisible({ timeout: 60_000 })
+    await shot(page, `${t}-14-calibracao-queda`)
   })
 }

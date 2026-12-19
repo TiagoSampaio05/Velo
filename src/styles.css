@@ -350,8 +350,9 @@ body.dark .field-error{color:#ffb4a8}
 .trim-actions{flex-wrap:wrap}.trim-actions .btn{flex:1 1 140px}
 .video-top{flex-wrap:wrap;gap:2px 12px;height:auto;min-height:43px;padding:8px 16px;letter-spacing:0}
 .video-view{display:flex;justify-content:center}
-#notDisc,#swapDisc{margin:0 8px 12px 0}
-#notLeft:not(.hidden),#notRight:not(.hidden){display:inline-flex;justify-content:center;width:calc(50% - 5px);margin:0 0 12px}#notLeft:not(.hidden){margin-right:6px}
+/* calibração: botões de correção lado a lado com a mesma largura, e o (?) do tracejado azul ao lado do título */
+.cal-actions{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}.cal-actions:not(:has(.btn:not(.hidden))){display:none}.cal-actions .btn{flex:1 1 calc(50% - 4px);justify-content:center;margin:0}
+.h3-row{display:flex;align-items:center;gap:10px}.h3-row h3{margin:0}.q-btn{flex:none;width:26px;height:26px;border-radius:50%;border:1px solid var(--muted);background:none;color:var(--muted);font:600 13px "DM Sans",sans-serif;padding:0;cursor:pointer;display:grid;place-items:center}.q-btn.hidden{display:none}
 /* Definições: guias em lista, campos alinhados, margens */
 .guide-list{display:grid;gap:8px;margin-top:14px}
 .list-row{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:48px;padding:0 16px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--panel-soft);font-weight:600;text-align:left}
@@ -369,7 +370,7 @@ body.dark .field-error{color:#ffb4a8}
 @media(max-width:760px){.side-tip{display:none}}
 #changeCfg{text-decoration:underline;color:var(--accent-strong);font-weight:700;padding:0 4px}
 /* guias: o texto rola dentro da janela e os botões (Saltar incluído) ficam sempre à vista */
-.guide .guide-text{max-height:calc(100dvh - 340px);overflow-y:auto}
+.guide .guide-text{max-height:calc(100dvh - 430px);overflow-y:auto}
 .guide-actions .btn:disabled{opacity:.4;cursor:default}
 .error-demo b{font-size:15px}.error-demo p{font-size:14px}
 .check .block{font-weight:400}
@@ -412,3 +413,11 @@ button:active,.btn:active,.list-row:active,.open-row:active,[role=button]:active
 }
 .exp-tag{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:999px;background:color-mix(in srgb,#d98a00 18%,var(--panel));border:1px solid color-mix(in srgb,#d98a00 45%,var(--line));color:#8a5a00;font-style:normal;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;vertical-align:middle}body.dark .exp-tag{color:#ffcf6b}
 .view-warn{margin:0 0 14px}
+/* revisão de 2026-12-19: cabeçalho compacto alinhado à esquerda (o centrado recuava o título curto da calibração do teste de queda), campo do diâmetro a toda a largura, o logo a rodar fora da borda do vídeo */
+@media(max-width:760px){.page-head.compact{align-items:flex-start}}
+.input-unit{max-width:none}
+#persist{margin-top:12px}
+.processing-info .velo-spinner{margin-top:10px;margin-left:6px}
+/* o separador das linhas com "Apagar" ocupa a largura toda (antes parava onde começa o botão) */
+.row-wrap{border-top:1px solid var(--line)}.row-wrap>.analysis-row{border-top:0}
+.cal-actions .btn{min-width:0;padding-left:10px;padding-right:10px;white-space:normal;line-height:1.2;text-align:center}

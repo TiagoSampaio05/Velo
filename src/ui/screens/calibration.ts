@@ -7,6 +7,7 @@ import { holdRepeat } from '../hold'
 import { navigate, type Screen } from '../app'
 import { autoTrim, frameActivity } from '../../analysis/autotrim'
 import { el, q } from '../dom'
+import { openModal } from '../overlay'
 import { FrameCanvas, type Pt } from '../frameCanvas'
 import { fmt, fmtTime } from '../format'
 import { setPref } from '../prefs'
@@ -33,13 +34,15 @@ export function calibration(): Screen {
         <div class="video-controls"><button class="control-btn" id="back" aria-label="Frame anterior">◀</button><button class="control-btn" id="fwd" aria-label="Frame seguinte">▶</button><span class="timeline" id="line" role="slider" aria-label="Posição no vídeo"><i></i></span><span class="mono" id="now"></span></div>
       </div>
       <div class="calibration-side panel">
-        <span class="eyebrow">1 · ${drop ? 'Escala e bola' : 'Alvo'}</span><h3 id="h3"></h3><p class="muted small-copy" id="help"></p>
+        <span class="eyebrow">1 · ${drop ? 'Escala e bola' : 'Alvo'}</span><div class="h3-row"><h3 id="h3"></h3><button type="button" class="q-btn hidden" id="pairHelp" aria-label="O que é o tracejado azul?">?</button></div><p class="muted small-copy" id="help"></p>
         <div id="liftBox" class="${drop ? 'hidden' : ''}">
           <div class="target-preview"><div class="target-ring"><span></span></div><div><b id="tpTitle">Disco</b><small id="tpSub">—</small></div><span class="check" id="check"></span></div>
-          <button class="btn secondary hidden" id="notDisc">Não é este</button>
-          <button class="btn secondary hidden" id="notLeft">Não é o da esquerda</button>
-          <button class="btn secondary hidden" id="notRight">Não é o da direita</button>
-          <button class="btn secondary hidden" id="swapDisc">Trocar pelo disco de trás</button>
+          <div class="cal-actions">
+            <button class="btn secondary hidden" id="notDisc">Não é este</button>
+            <button class="btn secondary hidden" id="notLeft">Não é o da esquerda</button>
+            <button class="btn secondary hidden" id="notRight">Não é o da direita</button>
+            <button class="btn secondary hidden" id="swapDisc">Trocar pelo disco de trás</button>
+          </div>
           <div class="field"><label for="diam">Diâmetro real do disco</label><div class="input-unit"><input id="diam" type="number" inputmode="decimal" min="10" max="80" step="0.5"><span>cm</span></div></div>
         </div>
         <div id="dropBox" class="${drop ? '' : 'hidden'}">
@@ -117,12 +120,12 @@ export function calibration(): Screen {
     else if (phase === 'edge') { setPanel('Toca no rebordo do disco', 'Agora toca num ponto do rebordo do disco, para eu saber o tamanho.', false); info('Alvo manual', 'Falta o rebordo', false) }
     else if (phase === 'rim') { setPanel('Toca no rebordo certo', 'Toca num ponto da borda de fora do disco inteiro (não no miolo escuro nem no anel de dentro).', false); info('Disco', 'Falta o rebordo', false) }
     else {
-      const two = flow.pair ? ' Vi também o disco de trás (a tracejado azul); se o verde for esse, toca em “Trocar pelo disco de trás”.' : ''
-      setPanel('Confirma o disco', `O círculo verde tem de ser o disco inteiro. Se não for, toca em “Não é este”.${two}`, mpp > 0)
+      setPanel('Confirma o disco', 'O círculo verde tem de ser o disco inteiro. Se não for, toca em “Não é este”.', mpp > 0)
       info('Disco olímpico', mpp ? `${fmt(flow.discR * 2, 0)} px · 1 px = ${fmt(mpp * 1000, 2)} mm` : '—', mpp > 0)
     }
     q(root, '#notDisc').classList.toggle('hidden', phase !== 'ready')
     q(root, '#swapDisc').classList.toggle('hidden', phase !== 'ready' || !flow.pair)
+    q(root, '#pairHelp').classList.toggle('hidden', phase !== 'ready' || !flow.pair)
   }
 
   /** Vista de frente: dois retângulos verdes (esquerda e direita), a escala de cada um e o aviso se as alturas diferem mais de 10%. */
@@ -142,11 +145,12 @@ export function calibration(): Screen {
       const diff = Math.abs(fr.l.h - fr.r.h) / ((fr.l.h + fr.r.h) / 2)
       const warn = diff > 0.1 ? ` Atenção: os discos têm alturas diferentes (${fmt(diff * 100, 0)}%): o atleta não está de frente para a câmara e a escala pode estar errada.` : ''
       flow.mPerPx = 0.001 // o seguimento de frente devolve a barra já em mm
-      setPanel('Confirma os dois discos', `Os dois retângulos verdes têm de ser os discos, de cima a baixo (a altura é o diâmetro). Se um não for, toca em “Não é o da esquerda” ou “Não é o da direita”.${warn}`, true)
+      setPanel('Confirma os dois discos', `Os dois retângulos verdes têm de ser os discos, de cima a baixo. Se um não for, corrige-o em baixo.${warn}`, true)
       info('Discos de frente', `esq. ${fmt(fr.l.h, 0)} px (1 px = ${fmt(mm(fr.l), 2)} mm) · dir. ${fmt(fr.r.h, 0)} px (1 px = ${fmt(mm(fr.r), 2)} mm)`, true)
     }
     q(root, '#notDisc').classList.add('hidden')
     q(root, '#swapDisc').classList.add('hidden')
+    q(root, '#pairHelp').classList.add('hidden')
     q(root, '#notLeft').classList.toggle('hidden', phase !== 'ready')
     q(root, '#notRight').classList.toggle('hidden', phase !== 'ready')
   }
@@ -175,6 +179,11 @@ export function calibration(): Screen {
     else setPanel('Tudo marcado', 'Confirma para analisar a queda. Podes refazer a escala ou a bola.', scaleOk && ballOk)
   }
   const paint = () => (drop ? paintDrop() : paintLift())
+  q(root, '#pairHelp').addEventListener('click', () => {
+    const c = el('<div class="modal-body"><h2>O tracejado azul</h2><div class="confirm-text"><p>É o disco do outro lado da barra, que também vi nos primeiros frames. Serve de apoio quando o disco da frente fica tapado.</p><p>Se o círculo verde for afinal esse, toca em “Trocar pelo disco de trás”.</p></div><div class="guide-actions"><button class="btn primary" data-autofocus>Percebi</button></div></div>')
+    const close = openModal(c, 'O tracejado azul')
+    c.querySelector('button')!.addEventListener('click', close)
+  })
 
   /** Mede o achatamento do disco no frame que está no ecrã (centro e raio já confirmados). */
   const measureFlat = () => { if (front) { flow.discFlat = null; return } flow.discFlat = flow.target && flow.discR > 0 ? discFlattening(src.gray(), flow.target.x, flow.target.y, flow.discR, flow.pair && { x: flow.target.x + flow.pair.dx, y: flow.target.y + flow.pair.dy, r: flow.discR * flow.pair.ratio }) : null }
