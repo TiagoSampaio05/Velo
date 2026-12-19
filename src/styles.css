@@ -417,7 +417,7 @@ button:active,.btn:active,.list-row:active,.open-row:active,[role=button]:active
 @media(max-width:760px){.page-head.compact{align-items:flex-start}}
 .input-unit{max-width:none}
 #persist{margin-top:12px}
-.processing-info .velo-spinner{margin-top:10px;margin-left:6px}
+.processing-info .velo-spinner{margin-top:20px;margin-left:6px}
 /* o separador das linhas com "Apagar" ocupa a largura toda (antes parava onde começa o botão) */
 .row-wrap{border-top:1px solid var(--line)}.row-wrap>.analysis-row{border-top:0}
 .cal-actions .btn{min-width:0;padding-left:10px;padding-right:10px;white-space:normal;line-height:1.2;text-align:center}

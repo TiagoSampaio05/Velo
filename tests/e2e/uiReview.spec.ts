@@ -34,8 +34,13 @@ test('processamento: o logo a rodar não toca na borda do vídeo', async ({ page
   await expect(page.locator('#ok')).toBeEnabled({ timeout: 90_000 })
   await page.click('#ok')
   await expect(page.locator('#pct')).toBeVisible()
-  const v = (await page.locator('.processing-video').boundingBox())!, sp = (await page.locator('.velo-spinner').boundingBox())!
-  expect(sp.y - (v.y + v.height), 'folga entre o vídeo e o logo (px)').toBeGreaterThanOrEqual(8)
+  // as duas caixas no mesmo instante: o processamento pode acabar entre duas leituras
+  const gap = await page.evaluate(() => {
+    const v = document.querySelector('.processing-video')?.getBoundingClientRect(), sp = document.querySelector('.velo-spinner')?.getBoundingClientRect()
+    return v && sp ? sp.top - v.bottom : null
+  })
+  expect(gap, 'folga entre o vídeo e o logo (px)').not.toBeNull()
+  expect(gap!, 'folga entre o vídeo e o logo (px)').toBeGreaterThanOrEqual(8)
 })
 
 test('vídeo na vertical (1080×1920, como o supino filmado ao alto): o leitor não passa de 55% da altura, a confirmação aparece sem scroll longo e o (?) explica o tracejado azul', async ({ page }) => {
