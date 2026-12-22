@@ -42,4 +42,35 @@ test('abrir uma análise guardada (Início e Histórico), só com Incluir/Exclui
   await hrows.nth(1).click()
   await expect(page.locator('#titleBox')).toContainText('90,0 kg')
   await expect(page.locator('.rep-row:not(.rep-head)')).toHaveCount(1) // a exclusão ficou guardada
+  await page.click('#again')
+
+  // "Atualizar" não apaga os avisos: nem com o estado dos frames e o achatamento guardados, nem numa análise antiga sem eles
+  const LOW = '40% dos frames com confiança baixa no seguimento', FLAT = 'Disco achatado 20%: filma mais de lado, a escala pode estar errada'
+  const edit = (antiga: boolean) => page.evaluate(async ([old, issues]) => {
+    const db: IDBDatabase = await new Promise(ok => { const r = indexedDB.open('velo'); r.onsuccess = () => ok(r.result) })
+    const st = db.transaction('series', 'readwrite').objectStore('series')
+    const all: any[] = await new Promise(ok => { const r = st.getAll(); r.onsuccess = () => ok(r.result) })
+    const s = all.find(x => x.cargaKg === 95), n = s.trajetoria.t.length
+    s.verificar = issues
+    if (old) { delete s.trajetoria.estado; delete s.achatamento }
+    else { s.trajetoria.estado = s.trajetoria.t.map((_: number, i: number) => (i < Math.round(0.4 * n) ? 'doubtful' : 'good')); s.achatamento = 0.2 }
+    await new Promise(ok => { st.put(s).onsuccess = ok })
+    db.close()
+  }, [antiga, [LOW, FLAT]] as const)
+  for (const antiga of [false, true]) {
+    await edit(antiga)
+    await page.locator('[data-screen=home]:visible').first().click()
+    await page.locator('.home-recent [data-open]', { hasText: '95,0 kg' }).click()
+    await page.locator('.asc-row [data-asc]').first().click()
+    await page.click('#save')
+    await expect(page.locator('#save')).toHaveText('Guardado ✓')
+    await page.click('#again')
+    await page.locator('[data-screen=home]:visible').first().click()
+    await expect(page.locator('.home-recent [data-open]', { hasText: '95,0 kg' })).toContainText('a verificar')
+    await page.locator('.home-recent [data-open]', { hasText: '95,0 kg' }).click()
+    await expect(page.locator('.check-banner')).toContainText(LOW)
+    await expect(page.locator('.check-banner')).toContainText(FLAT)
+    await expect(page.locator('#body')).toContainText(antiga ? 'sem registo dos que tiveram confiança baixa' : /\d+ com confiança baixa ou recuperados/)
+    await page.click('#again')
+  }
 })

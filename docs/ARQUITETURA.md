@@ -99,6 +99,8 @@ erDiagram
     string guardadaEm
     bool semVideo
     bool falhada
+    number achatamento
+    number difDiscos "só de frente"
     array verificar }
   REP { number mv
     number mpv
@@ -111,6 +113,7 @@ erDiagram
     array x
     array y
     array confianca
+    array estado "bom, duvidoso, recuperado"
     array inclinacao "só de frente" }
   DROP { number gMs2
     number erroPct

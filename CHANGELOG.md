@@ -7,6 +7,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e 
 
 ### Corrigido
 - **Atualização da app:** a primeira análise depois de uma release podia dar 404, porque a versão nova entrava com a app aberta e apagava os ficheiros da versão em uso. Agora fica à espera: entra ao tocar em **"Nova versão disponível · Atualizar"** (Início, Histórico e Definições, nunca a meio de uma análise) ou ao reabrir a app.
+- **"Atualizar análise guardada" já não apaga os avisos "a verificar":** o estado de cada frame, o achatamento do disco e, de frente, a diferença entre os dois discos guardam-se com a análise. Nas análises antigas, que não têm esses dados, ficam os avisos que já tinham, e os Resultados dizem que não há registo dos frames incertos em vez de mostrar 0.
 
 ### Documentação
 - `CLAUDE.md` reescrito (86 linhas): só o que serve em todas as tarefas, com regras de trabalho novas (ir até ao fim num pedido claro, causa antes da correção, subir `ALGORITHM_VERSION`, preferir simplificar).

@@ -1,5 +1,5 @@
 import { analyseLift, isCounted, velocityLoss, type LiftResult, type Rep } from '../../analysis/lift'
-import { plausibilityIssues } from '../../analysis/plausibility'
+import { plausibilityIssues, savedIssues } from '../../analysis/plausibility'
 import { findWeek, monthOf, weekNameFor } from '../../analysis/testWeeks'
 import { RULES } from '../../analysis/validity'
 import { DROP, LIFTS } from '../../analysis/exercises'
@@ -71,6 +71,9 @@ export function results(): Screen {
   const saved = flow.saved
   const when = fmtWhen(flow.analysedAt)
   const lowConf = flow.samples.filter(s => s.state !== 'good').length
+  /** Uma análise guardada antiga não diz que frames foram incertos. */
+  const knowsState = !saved || !!saved.trajetoria.estado
+  const issuesOf = (reps: Rep[]) => (saved ? savedIssues(saved, reps) : plausibilityIssues(key, reps, lowConf / flow.samples.length, flow.discFlat, frontDiff))
   const backN = flow.samples.filter(s => s.back).length
   /** Id da análise já guardada: guardar outra vez, depois de mudar o que conta, atualiza em vez de duplicar. */
   let savedId: string | null = saved?.id ?? null
@@ -120,7 +123,7 @@ export function results(): Screen {
     const bestAsc = B ? ascents.indexOf(ascents.find(a => a.s === B.s)!) : -1
     const maxPeakPower = reps.length ? Math.max(...reps.map(p => p.pp)) : null
     const of = olyFront ? olympicFrontMetrics(r, reps, tiltCm) : null
-    const issues = plausibilityIssues(key, reps, flow.samples.length ? lowConf / flow.samples.length : 0, flow.discFlat, frontDiff)
+    const issues = issuesOf(reps)
     const v = (x: number | null | undefined, d = 2) => (x === null || x === undefined ? '—' : fmt(x, d))
     const row = (p: Rep, i: number) => `<div class="rep-row${i === best ? ' best' : ''}"><b>${String(i + 1)}${i === best ? ' <i>Melhor</i>' : ''}</b><span>${fmt(p.mv)}</span><span>${fmt(p.mpv)}</span><span>${fmt(p.pv)}</span><span>${fmt(p.disp * 100, 1)}</span><span>${fmt(p.fm, 0)}</span><span>${fmt(p.pm, 0)}</span><span>${fmt(p.pp, 0)}</span></div>`
     let n = 0
@@ -158,7 +161,7 @@ export function results(): Screen {
     <div class="panel table-panel result-table"><div class="table-title"><div><span class="eyebrow">Subidas detetadas</span><h3>Quais contam como repetição</h3></div><span class="chart-unit">${reps.length} de ${ascents.length}</span></div>
       <div class="asc-list">${ascents.map(ascRow).join('')}</div></div>
     <div class="panel table-panel result-table"><div class="table-title"><div><span class="eyebrow">Detalhe</span><h3>Métricas por repetição</h3></div><span class="chart-unit">${fmt(flow.massKg, 1)} kg</span></div><div class="rep-table"><div class="rep-row rep-head"><span>Rep.</span><span class="has-help" role="button" tabindex="0" data-metric="vm">VM (m/s)</span><span class="has-help" role="button" tabindex="0" data-metric="vmp">VMP (m/s)</span><span class="has-help" role="button" tabindex="0" data-metric="pico">Pico (m/s)</span><span>Desloc. (cm)</span><span class="has-help" role="button" tabindex="0" data-metric="forca">Força média (N)</span><span class="has-help" role="button" tabindex="0" data-metric="potencia">Potência média (W)</span><span class="has-help" role="button" tabindex="0" data-metric="potencia">Potência pico (W)</span></div>${reps.map(row).join('')}</div><p class="scroll-hint">Desliza para o lado para ver a força e a potência →</p></div>
-    <div class="muted note">Seguimento: ${flow.samples.length} frames, ${lowConf} com confiança baixa ou recuperados${backN ? ` (${backN} recuperados pelo disco de trás)` : ''}. Valores calculados só a partir do vídeo; sem validação com um instrumento de referência. Toca numa métrica para ver o que significa.
+    <div class="muted note">Seguimento: ${flow.samples.length} frames, ${knowsState ? `${lowConf} com confiança baixa ou recuperados` : 'sem registo dos que tiveram confiança baixa (análise antiga)'}${backN ? ` (${backN} recuperados pelo disco de trás)` : ''}. Valores calculados só a partir do vídeo; sem validação com um instrumento de referência. Toca numa métrica para ver o que significa.
     ${flow.stats && flow.stats.frames > 0 ? `<details class="more-info"><summary>Detalhes técnicos</summary>Análise em ${fmt(flow.stats.totalMs / 1000, 1)} s, ${fmt(flow.stats.totalMs / 1000 / Math.max(flow.stats.videoS, 0.001), 1)} s por segundo de vídeo (${fmt(flow.stats.totalMs / flow.stats.frames, 0)} ms por frame; por frame, ler o vídeo ${fmt((flow.stats.seekMs + flow.stats.grayMs) / flow.stats.frames, 0)} ms e seguir ${fmt(flow.stats.trackMs / flow.stats.frames, 0)} ms, em paralelo).</details>` : ''}</div>`
     disposers.push(responsive(q(root, '#vel'), 190, (w, h) => velocityChart(r, ascents, w, h)))
     disposers.push(responsive(q(root, '#path'), 220, (w, h) => (isFront ? tiltChart(r.t, tiltCm, ascents, w, h) : pathChart(r, ascents, bestAsc, w, h))))
@@ -227,14 +230,14 @@ export function results(): Screen {
       const day = saved?.sessaoId ?? new Date().toISOString().slice(0, 10)
       if (!saved) await repo.put('sessions', { id: day, data: day })
       const s: Series = {
-        ...(saved ?? {}), // atualizar mantém a semana de testes, a tentativa falhada e o dia; uma análise antiga (só com o dia) continua sem hora
+        ...(saved ?? { achatamento: flow.discFlat, ...(frontDiff !== null ? { difDiscos: frontDiff } : {}) }), // atualizar mantém a semana de testes, a tentativa falhada e o dia; uma análise antiga (só com o dia) continua sem hora
         id: savedId ?? newId(), atletaId: flow.athleteId, sessaoId: day, guardadaEm: (saved ? saved.guardadaEm : flow.analysedAt) as string, exercicio: key, cargaKg: flow.massKg,
         vista: flow.view, fpsFicheiro: flow.fileFps, fatorCamaraLenta: flow.slow, metrosPorPixel: flow.mPerPx, versaoAlgoritmo: ALGORITHM_VERSION,
-        trajetoria: { t: flow.samples.map(p => p.t), x: flow.samples.map(p => p.x), y: flow.samples.map(p => p.y), confianca: flow.samples.map(p => p.conf), ...(isFront ? { inclinacao: flow.samples.map(p => p.tilt ?? 0) } : {}) },
+        trajetoria: { t: flow.samples.map(p => p.t), x: flow.samples.map(p => p.x), y: flow.samples.map(p => p.y), confianca: flow.samples.map(p => p.conf), ...(knowsState ? { estado: flow.samples.map(p => p.state) } : {}), ...(isFront ? { inclinacao: flow.samples.map(p => p.tilt ?? 0) } : {}) },
         reps,
         // as subidas não contadas (e as decisões do utilizador) guardam-se com a análise
         naoContadas: ascents.filter(a => !isCounted(a)),
-        verificar: plausibilityIssues(key, reps, flow.samples.length ? lowConf / flow.samples.length : 0, flow.discFlat, frontDiff),
+        verificar: issuesOf(reps),
       }
       if (test) {
         const weeks = await repo.all('weeks')

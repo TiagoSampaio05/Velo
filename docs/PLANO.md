@@ -97,7 +97,7 @@ As que falham ficam marcadas com o motivo e um rótulo ("tirar da barra" = a pri
 - **Pausa no supino:** a descida conta desde o fim da subida anterior, por isso qualquer pausa parada é aceite (testado 1,5 s no banco e 3 s à mão).
 - **Repetição falhada:** subida que passa as regras 2 e 3 mas fica abaixo de 80% da amplitude da mediana das *outras* subidas válidas ⇒ rótulo "falhada". Com 2 repetições compara com a outra. 80% é um palpite: em vídeo real a variação normal entre repetições pode obrigar a afinar.
 - **Achatamento do disco** (`src/tracking/ellipse.ts`): ajuste de elipse ao rebordo em 90 direções; erro < 2 pontos em elipses sintéticas de 0 a 25%; acima de 10% avisa. Medido no frame da calibração; nos dois vídeos reais dá 2,8% e 0,7% (nada validado com um disco real visto na diagonal).
-- **"A verificar"** (`src/analysis/plausibility.ts`): deslocamento por repetição acima de 100 cm agachamento, 80 supino, 180 arranque, 160 metida, 90 arremesso; pico acima de 2,5 / 2,0 / 3,5 / 3,0 / 3,0 m/s; mais de 25% de frames incertos; disco achatado. Limites são palpites.
+- **"A verificar"** (`src/analysis/plausibility.ts`): deslocamento por repetição acima de 100 cm agachamento, 80 supino, 180 arranque, 160 metida, 90 arremesso; pico acima de 2,5 / 2,0 / 3,5 / 3,0 / 3,0 m/s; mais de 25% de frames incertos; disco achatado. Limites são palpites. O estado dos frames, o achatamento e a diferença entre discos guardam-se com a análise (2026-12-22), para os avisos se refazerem ao atualizar; numa análise antiga, sem eles, ficam os avisos que já tinha.
 - **4K:** o ficheiro é reduzido para 720 px de lado maior antes da análise; o 4K só custa mais a ler (30 ms por frame contra 17 ms) e não melhora a medição.
 
 ### Corte automático por defeito
