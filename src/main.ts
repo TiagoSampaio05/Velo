@@ -15,6 +15,7 @@ import { newAnalysis } from './ui/screens/newAnalysis'
 import { placeholder } from './ui/screens/placeholder'
 import { processing } from './ui/screens/processing'
 import { results } from './ui/screens/results'
+import { installUpdates } from './ui/update'
 
 installErrorReporting()
 register('home', home)
@@ -26,6 +27,8 @@ register('sprint', placeholder('Sprint', 'Marca a passagem em cada cone para med
 register('history', history)
 register('settings', more)
 
-mountShell(document.querySelector<HTMLDivElement>('#app')!)
+const app = document.querySelector<HTMLDivElement>('#app')!
+mountShell(app)
+installUpdates(app)
 void navigate('home')
 maybeShowGuide()

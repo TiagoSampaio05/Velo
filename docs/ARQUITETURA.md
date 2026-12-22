@@ -136,4 +136,4 @@ erDiagram
 
 ## Instalação e publicação
 
-Site estático no GitHub Pages, com service worker (`vite-plugin-pwa`) para funcionar sem rede. CI na `develop` (typecheck, testes, build, e2e); o push na `main` publica. O fluxo está no `CLAUDE.md`, "Releases".
+Site estático no GitHub Pages, com service worker (`vite-plugin-pwa`) para funcionar sem rede. A versão nova instala-se e espera pelo "Atualizar" ou pela reabertura da app (`src/ui/update.ts`). CI na `develop` (typecheck, testes, build, e2e); o push na `main` publica. O fluxo está no `CLAUDE.md`, "Releases".

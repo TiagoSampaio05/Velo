@@ -421,3 +421,7 @@ button:active,.btn:active,.list-row:active,.open-row:active,[role=button]:active
 /* o separador das linhas com "Apagar" ocupa a largura toda (antes parava onde começa o botão) */
 .row-wrap{border-top:1px solid var(--line)}.row-wrap>.analysis-row{border-top:0}
 .cal-actions .btn{min-width:0;padding-left:10px;padding-right:10px;white-space:normal;line-height:1.2;text-align:center}
+/* atualização da app: só nos ecrãs sem análise em curso (a mesma lista de src/ui/update.ts) */
+.update-bar{display:none}
+body:is([data-at=home],[data-at=history],[data-at=settings]) .update-bar:not(.hidden){display:flex;align-items:center;justify-content:space-between;gap:14px;margin:14px 14px 0;padding:4px 16px;border-radius:14px;background:var(--dark);color:#fff}
+.update-bar button{min-height:44px;padding:0 8px;color:var(--accent)}

@@ -270,6 +270,7 @@ Decisões (na app desde a 0.5.0): a Velo é para usar instalada no ecrã princip
 - Sem barra do Safari não há "voltar": os ecrãs que não são separadores têm uma seta no topo e usam o histórico do browser. O gesto de voltar nunca sai da app e nunca abandona uma análise em curso ou por guardar sem perguntar.
 - O ecrã fica ligado enquanto a análise corre (Wake Lock, melhor esforço: sem suporte, nada muda).
 - Nada na interface seleciona texto nem abre menus ao manter premido, exceto campos de texto; o zoom do duplo toque está desligado (o zoom por pinça fica, por acessibilidade).
+- **Atualização (decidido a 2026-12-22):** uma versão nova nunca entra sozinha com a app aberta (apagava da cache o worker da versão em uso e a análise seguinte dava 404). Fica à espera até ao toque em "Atualizar" ou até a app reabrir. O aviso só aparece no Início, no Histórico e nas Definições: nos outros ecrãs pode haver uma análise em curso ou por guardar. Quem vem da 0.6.0 ou anterior ainda não tem o aviso: a primeira versão com isto entra ao fechar e reabrir a app.
 - **Por validar:** tudo isto só foi testado em Chromium com toque emulado; o comportamento real do Safari (zoom, lupa do iOS, Wake Lock, gesto de voltar em modo instalado, safe-area) tem de ser confirmado no iPhone.
 
 ## Resultados sem vídeo (2026-12-18)

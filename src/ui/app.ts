@@ -48,6 +48,7 @@ export async function navigate(name: ScreenName, opts: { pop?: boolean } = {}): 
   if (opts.pop || curName === null || curName === name) history.replaceState({ screen: name }, '')
   else history.pushState({ screen: name }, '')
   curName = name
+  document.body.dataset.at = name // para o aviso de atualização (update.ts)
   document.body.classList.toggle('has-back', !TABS.includes(name))
   current = s
   s.el.classList.add('screen', 'active')

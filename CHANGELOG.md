@@ -5,6 +5,9 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e 
 
 ## [Por lançar]
 
+### Corrigido
+- **Atualização da app:** a primeira análise depois de uma release podia dar 404, porque a versão nova entrava com a app aberta e apagava os ficheiros da versão em uso. Agora fica à espera: entra ao tocar em **"Nova versão disponível · Atualizar"** (Início, Histórico e Definições, nunca a meio de uma análise) ou ao reabrir a app.
+
 ### Documentação
 - `CLAUDE.md` reescrito (86 linhas): só o que serve em todas as tarefas, com regras de trabalho novas (ir até ao fim num pedido claro, causa antes da correção, subir `ALGORITHM_VERSION`, preferir simplificar).
 - `docs/PLANO.md` dividido: as decisões ficam lá, as medições e experiências passam para `docs/RESULTADOS.md`. Medições novas de 2026-12-22: a hipótese do erro de escala não se confirma e o filtro corta mais abaixo do que o nominal.

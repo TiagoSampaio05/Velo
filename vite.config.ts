@@ -13,9 +13,10 @@ export default defineConfig({
     // só com HTTPS=1 (scripts dev:https / preview:https): certificado autoassinado para testar no iPhone em contexto seguro
     ...(process.env.HTTPS ? [basicSsl()] : []),
     VitePWA({
-      registerType: 'autoUpdate',
+      registerType: 'prompt', // a versão nova espera pelo toque em "Atualizar" (src/ui/update.ts); com autoUpdate apagava os ficheiros da versão aberta
       // por defeito o Workbox não guarda fontes: sem isto a app ficaria sem letra offline
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest}'] },
+      // clientsClaim: a primeira visita fica logo com service worker; sem ele, a versão seguinte ativava-se sem esperar por essa página
+      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest}'], clientsClaim: true },
       includeAssets: ['favicon.svg', 'icon-192.png', 'apple-touch-icon.png'],
       manifest: {
         name: 'Velo',

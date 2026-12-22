@@ -9,13 +9,14 @@ import { el, esc, q } from '../dom'
 import { fmtTime } from '../format'
 import { showFrontGuide, showHalfSquatGuide } from '../guide'
 import { lastLoad, saveLoad, setPref, stepLoad } from '../prefs'
-import { flow } from '../state'
+import { flow, tracking } from '../state'
 import { confirmDialog } from '../overlay'
 
 const ICONS: Record<LiftKey, string> = { agach: '▥', meioAgach: '▤', supino: '↗', arranque: '⇡', metida: '⇧', arremesso: '↟' }
 const NEW = '__new__'
 
 export async function newAnalysis(): Promise<Screen> {
+  tracking() // o worker carrega já: se outro separador atualizar a app a meio, esta análise acaba com o seu
   const athletes = (await (await db()).all('athletes')).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'))
   if (!athletes.some(a => a.id === flow.athleteId)) flow.athleteId = athletes[0]?.id ?? NEW
   /** fps a que a câmara gravou (120 ou 240) ou 0 se não foi câmara lenta. */
