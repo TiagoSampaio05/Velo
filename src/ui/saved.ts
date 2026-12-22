@@ -16,6 +16,9 @@ export const fmtMonth = (d: string): string => { const [y, m] = d.split('-').map
 /** Chave de ordenação (mais recente = maior): a hora guardada, ou o dia. */
 export const sortKey = (s: Series, day: string): string => s.guardadaEm ?? `${day}T00:00:00`
 
+/** Aviso (HTML) dos registos guardados que esta versão não sabe mostrar, ou vazio: não rebentam o ecrã, mas também não desaparecem em silêncio. */
+export const strangeNote = (n: number): string => n ? `<p class="field-error note view-warn" role="status">${n === 1 ? '1 registo guardado não aparece' : `${n} registos guardados não aparecem`}: esta versão da Velo não ${n === 1 ? 'o' : 'os'} reconhece. Não ${n === 1 ? 'foi apagado' : 'foram apagados'}.</p>` : ''
+
 /** Abre uma análise guardada nos Resultados (recalcula-se das amostras guardadas; Incluir/Excluir e "Atualizar" funcionam). */
 export function openSaved(s: Series, athleteName: string, day: string): void {
   resetFlow()

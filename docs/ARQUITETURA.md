@@ -123,7 +123,8 @@ erDiagram
 - Loja `drafts`: um só rascunho, a análise por guardar, para sobreviver a um recarregamento.
 - Loja `sprints`: criada, sem uso (sprint adiado).
 - De frente, `y` guarda-se já em milímetros (`metrosPorPixel` = 0,001) e `x` é 0.
-- **Cópia de segurança** (`backup.ts`, formato v2): JSON com tudo menos o rascunho. Junta-se pelo id; o que tem o mesmo id é substituído. É também assim que o treinador recebe os dados dos atletas.
+- **Cópia de segurança** (`backup.ts`, formato v2): JSON com tudo menos o rascunho. Junta-se pelo id, numa só transação; com o mesmo id fica a versão com `alteradaEm` mais recente (o `put` do repositório põe a data; sem ela vale `guardadaEm`; com datas iguais, a do algoritmo mais novo e depois a da cópia). É também assim que o treinador recebe os dados dos atletas.
+- **Registos estranhos** (`check.ts`): a mesma verificação recusa uma cópia e deixa de fora de `repo.all` o que os ecrãs não sabem mostrar. `repo.strange` conta-os.
 - **Preferências** (tema, últimos valores): `localStorage`, por `ui/prefs.ts`.
 
 ## Pastas

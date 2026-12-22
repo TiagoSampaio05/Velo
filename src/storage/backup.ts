@@ -1,6 +1,7 @@
 import type { openRepo } from './repo'
 import { findWeek } from '../analysis/testWeeks'
-import type { Athlete, DropRecord, Series, Session, SprintRecord, TestWeek } from './model'
+import { isObj, recordProblem } from './check'
+import type { Athlete, Dated, DropRecord, Series, Session, SprintRecord, TestWeek } from './model'
 
 type Repo = Awaited<ReturnType<typeof openRepo>>
 
@@ -12,14 +13,13 @@ export interface BackupData { athletes: Athlete[]; sessions: Session[]; series: 
 export interface Backup { formato: typeof BACKUP_FORMAT; versao: number; exportadoEm: string; appVersao: string; dados: BackupData }
 
 const KEYS = ['athletes', 'sessions', 'series', 'sprints', 'drops', 'weeks'] as const
+const NAMES: Record<(typeof KEYS)[number], string> = { athletes: 'o atleta', sessions: 'a sessão', series: 'a série', sprints: 'o sprint', drops: 'o teste de queda', weeks: 'a semana de testes' }
 
 /** Tudo o que está no dispositivo, num objeto que se guarda como JSON. Os vídeos nunca são guardados (não ficam na app). */
 export async function exportBackup(repo: Repo, appVersao: string, now = new Date()): Promise<Backup> {
   const [athletes, sessions, series, sprints, drops, weeks] = await Promise.all(KEYS.map(k => repo.all(k))) as [Athlete[], Session[], Series[], SprintRecord[], DropRecord[], TestWeek[]]
   return { formato: BACKUP_FORMAT, versao: BACKUP_VERSION, exportadoEm: now.toISOString(), appVersao, dados: { athletes, sessions, series, sprints, drops, weeks } }
 }
-
-const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
 /** Lê e valida um ficheiro de cópia. Lança um Error com uma mensagem que diz o que está mal. Nada é escrito aqui. */
 export function parseBackup(text: string): Backup {
@@ -38,17 +38,17 @@ export function parseBackup(text: string): Backup {
       if (!isObj(it) || typeof it.id !== 'string' || !it.id) throw new Error(`A cópia está danificada: “${k}” #${i + 1} não tem id.`)
       if (seen.has(it.id)) throw new Error(`A cópia está danificada: “${k}” tem o id ${it.id} repetido.`)
       seen.add(it.id)
-      if (k === 'athletes' && typeof it.nome !== 'string') throw new Error(`A cópia está danificada: o atleta #${i + 1} não tem nome.`)
-      if (k === 'series' && (!Array.isArray(it.reps) || !isObj(it.trajetoria) || typeof it.atletaId !== 'string' || typeof it.exercicio !== 'string' || !(typeof it.cargaKg === 'number')))
-        throw new Error(`A cópia está danificada: a série #${i + 1} está incompleta.`)
-      if (k === 'drops' && !isObj(it.trajetoria)) throw new Error(`A cópia está danificada: o teste de queda #${i + 1} está incompleto.`)
+      const bad = recordProblem(k, it)
+      if (bad?.startsWith('tem um exercício')) throw new Error(`Não importei nada: a análise #${i + 1} da cópia ${bad}. Atualiza a app e tenta outra vez.`)
+      if (bad) throw new Error(`A cópia está danificada: ${NAMES[k]} #${i + 1} ${bad}.`)
     })
     out[k] = list
   }
   return { formato: BACKUP_FORMAT, versao: j.versao, exportadoEm: String(j.exportadoEm ?? ''), appVersao: String(j.appVersao ?? ''), dados: out as unknown as BackupData }
 }
 
-export interface ImportCount { novos: number; substituidos: number }
+/** `mantidos`: o mesmo id já cá está com uma versão mais recente, que fica. */
+export interface ImportCount { novos: number; substituidos: number; mantidos: number }
 export type ImportReport = Record<(typeof KEYS)[number], ImportCount>
 
 /**
@@ -69,17 +69,34 @@ async function prepare(repo: Repo, b: Backup): Promise<BackupData> {
   return { ...b.dados, weeks, series }
 }
 
-/** Quantos registos a restauração acrescenta e quantos substitui (mesmo id), sem escrever nada. */
-export async function previewImport(repo: Repo, b: Backup): Promise<ImportReport> {
-  const d = await prepare(repo, b)
-  const rep = {} as ImportReport
-  for (const k of KEYS) {
-    const have = new Set((await repo.all(k)).map(x => x.id))
-    const list = d[k]
-    rep[k] = { novos: list.filter(x => !have.has(x.id)).length, substituidos: list.filter(x => have.has(x.id)).length }
-  }
-  return rep
+type Rec = Dated & { id: string; guardadaEm?: string; versaoAlgoritmo?: number }
+/** Data da última alteração; sem ela (0.6.0 ou anterior) vale a hora da análise, e sem nenhuma o registo é o mais antigo. */
+const changedAt = (r: Rec) => Date.parse(r.alteradaEm ?? r.guardadaEm ?? '') || 0
+
+/**
+ * O que acontece a um registo da cópia: com o mesmo id fica a versão alterada mais recentemente. Com a mesma data fica a da cópia, a não ser
+ * que a de cá já esteja recalculada com um algoritmo mais novo (recalcular não é uma alteração do utilizador e não muda a data).
+ */
+function fate(inc: Rec, cur: Rec | undefined): keyof ImportCount {
+  if (!cur) return 'novos'
+  const d = changedAt(inc) - changedAt(cur)
+  return d > 0 || (d === 0 && (inc.versaoAlgoritmo ?? 0) >= (cur.versaoAlgoritmo ?? 0)) ? 'substituidos' : 'mantidos'
 }
+
+/** O que a restauração vai escrever, e a contagem. Não escreve nada. */
+async function plan(repo: Repo, b: Backup): Promise<{ write: BackupData; rep: ImportReport }> {
+  const d = await prepare(repo, b)
+  const rep = {} as ImportReport, write = {} as Record<string, Rec[]>
+  for (const k of KEYS) {
+    const have = new Map((await repo.all(k) as Rec[]).map(x => [x.id, x]))
+    rep[k] = { novos: 0, substituidos: 0, mantidos: 0 }
+    write[k] = (d[k] as Rec[]).filter(x => { const f = fate(x, have.get(x.id)); rep[k][f]++; return f !== 'mantidos' })
+  }
+  return { write: write as unknown as BackupData, rep }
+}
+
+/** Quantos registos a restauração acrescenta, quantos substitui e quantos ficam como estão (mesmo id), sem escrever nada. */
+export const previewImport = async (repo: Repo, b: Backup): Promise<ImportReport> => (await plan(repo, b)).rep
 
 export interface AthleteImport {
   id: string
@@ -90,6 +107,8 @@ export interface AthleteImport {
   mesmoNomeOutroId: boolean
   novas: number
   substituidas: number
+  /** Já cá estão com uma versão mais recente: ficam como estão. */
+  mantidas: number
   /** Das análises que entram, quantas são de teste (de uma semana de testes), e as semanas. */
   testes: number
   semanas: string[]
@@ -99,27 +118,27 @@ export interface AthleteImport {
 export async function summarizeImport(repo: Repo, b: Backup): Promise<AthleteImport[]> {
   const d = await prepare(repo, b)
   const [haveA, haveS, haveW] = await Promise.all([repo.all('athletes'), repo.all('series'), repo.all('weeks')])
-  const haveIds = new Set(haveS.map(s => s.id)), weekName = new Map([...haveW, ...d.weeks].map(w => [w.id, w.nome]))
+  const have = new Map(haveS.map(s => [s.id, s])), weekName = new Map([...haveW, ...d.weeks].map(w => [w.id, w.nome]))
   const ids = [...new Set([...d.athletes.map(a => a.id), ...d.series.map(s => s.atletaId)])]
   return ids.map(id => {
     const a = d.athletes.find(x => x.id === id) ?? haveA.find(x => x.id === id)
     const mine = d.series.filter(s => s.atletaId === id)
+    const n = (f: keyof ImportCount) => mine.filter(s => fate(s, have.get(s.id)) === f).length
     const nome = a?.nome ?? 'Sem nome'
     return {
       id, nome, novo: !haveA.some(x => x.id === id),
       mesmoNomeOutroId: haveA.some(x => x.id !== id && x.nome.trim().localeCompare(nome.trim(), 'pt', { sensitivity: 'base' }) === 0),
-      novas: mine.filter(s => !haveIds.has(s.id)).length, substituidas: mine.filter(s => haveIds.has(s.id)).length,
+      novas: n('novos'), substituidas: n('substituidos'), mantidas: n('mantidos'),
       testes: mine.filter(s => s.semanaId).length,
       semanas: [...new Set(mine.filter(s => s.semanaId).map(s => weekName.get(s.semanaId!) ?? '?'))],
     }
   }).sort((x, y) => x.nome.localeCompare(y.nome, 'pt'))
 }
 
-/** Junta a cópia ao que já existe: o que não existe é acrescentado e o que tem o mesmo id é substituído. Nunca apaga nada. */
+/** Junta a cópia ao que já existe, numa só transação (ou entra tudo, ou nada): acrescenta o que falta e, com o mesmo id, fica a versão mais recente. Nunca apaga nada. */
 export async function importBackup(repo: Repo, b: Backup): Promise<ImportReport> {
-  const rep = await previewImport(repo, b)
-  const d = await prepare(repo, b)
-  for (const k of KEYS) for (const it of d[k]) await repo.put(k, it as never)
+  const { write, rep } = await plan(repo, b)
+  await repo.putAll(write)
   return rep
 }
 

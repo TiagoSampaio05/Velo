@@ -13,11 +13,11 @@ import { showFrontGuide, showGuide, showInstallGuide, showHalfSquatGuide, showTe
 import { confirmDialog, openModal } from '../overlay'
 
 const NOMES = { athletes: 'atletas', sessions: 'sessões', series: 'análises', sprints: 'sprints', drops: 'testes de queda', weeks: 'semanas de testes' } as const
-const resumo = (r: ImportReport, campo: 'novos' | 'substituidos') =>
+const resumo = (r: ImportReport, campo: 'novos' | 'substituidos' | 'mantidos') =>
   (Object.keys(NOMES) as Array<keyof typeof NOMES>).filter(k => r[k][campo] > 0).map(k => `${r[k][campo]} ${NOMES[k]}`).join(', ') || 'nada'
 
 /** Uma linha por atleta do que a cópia traz (HTML). */
-const athleteLines = (xs: AthleteImport[]) => xs.length ? `<ul class="import-athletes">${xs.map(a => `<li><b>${esc(a.nome)}</b> · ${a.novo ? 'atleta novo' : 'já existe (mesmo id)'}${a.mesmoNomeOutroId ? ' <em class="check-tag">outro atleta com o mesmo nome: fica separado</em>' : ''}<br><small>${a.novas} ${a.novas === 1 ? 'análise nova' : 'análises novas'}${a.substituidas ? `, ${a.substituidas} a substituir` : ''}${a.testes ? `, ${a.testes} de teste (${esc(a.semanas.join('; '))})` : ''}</small></li>`).join('')}</ul>` : ''
+const athleteLines = (xs: AthleteImport[]) => xs.length ? `<ul class="import-athletes">${xs.map(a => `<li><b>${esc(a.nome)}</b> · ${a.novo ? 'atleta novo' : 'já existe (mesmo id)'}${a.mesmoNomeOutroId ? ' <em class="check-tag">outro atleta com o mesmo nome: fica separado</em>' : ''}<br><small>${a.novas} ${a.novas === 1 ? 'análise nova' : 'análises novas'}${a.substituidas ? `, ${a.substituidas} a substituir` : ''}${a.mantidas ? `, ${a.mantidas} já mais ${a.mantidas === 1 ? 'recente' : 'recentes'} aqui` : ''}${a.testes ? `, ${a.testes} de teste (${esc(a.semanas.join('; '))})` : ''}</small></li>`).join('')}</ul>` : ''
 
 /** "Mais" (Definições): guia, cópia de segurança e, por fazer, as definições de medição. */
 export async function more(): Promise<Screen> {
@@ -118,13 +118,13 @@ export async function more(): Promise<Screen> {
 
   q(root, '#export').addEventListener('click', async () => {
     try {
-      const b = await exportBackup(repo, __APP_VERSION__)
+      const b = await exportBackup(repo, __APP_VERSION__), strange = await repo.strange()
       const blob = new Blob([JSON.stringify(b)], { type: 'application/json' })
       const a = document.createElement('a')
       a.href = URL.createObjectURL(blob); a.download = backupFileName()
       document.body.append(a); a.click(); a.remove()
       setTimeout(() => URL.revokeObjectURL(a.href), 10_000)
-      say(`Cópia guardada (${a.download}): ${b.dados.athletes.length} atletas, ${b.dados.series.length} análises, ${b.dados.drops.length} testes de queda.`)
+      say(`Cópia guardada (${a.download}): ${b.dados.athletes.length} atletas, ${b.dados.series.length} análises, ${b.dados.drops.length} testes de queda.${strange ? ` Ficaram de fora ${strange} ${strange === 1 ? 'registo' : 'registos'} que esta versão da Velo não reconhece.` : ''}`)
     } catch (e) { say(`Não consegui guardar a cópia: ${e instanceof Error ? e.message : e}`, true) }
   })
 
@@ -139,11 +139,11 @@ export async function more(): Promise<Screen> {
       const r = await previewImport(repo, b)
       const por = await summarizeImport(repo, b)
       const sim = await confirmDialog('Restaurar esta cópia?',
-        `<p>Cópia de ${b.exportadoEm ? b.exportadoEm.slice(0, 10) : 'data desconhecida'}.</p><p>Vai acrescentar: <b>${resumo(r, 'novos')}</b>.</p><p>Vai substituir (mesmo id): <b>${resumo(r, 'substituidos')}</b>.</p>${athleteLines(por)}<p class="muted">Os atletas juntam-se pelo id, não pelo nome. Não apaga nada do que já tens.</p>`, 'Restaurar')
+        `<p>Cópia de ${b.exportadoEm ? b.exportadoEm.slice(0, 10) : 'data desconhecida'}.</p><p>Vai acrescentar: <b>${resumo(r, 'novos')}</b>.</p><p>Vai substituir (mesmo id): <b>${resumo(r, 'substituidos')}</b>.</p>${resumo(r, 'mantidos') === 'nada' ? '' : `<p>Fica como está, por já teres uma versão mais recente: <b>${resumo(r, 'mantidos')}</b>.</p>`}${athleteLines(por)}<p class="muted">Os atletas juntam-se pelo id, não pelo nome. Não apaga nada do que já tens.</p>`, 'Restaurar')
       if (!sim) return
-      await importBackup(repo, b)
+      const feito = await importBackup(repo, b)
       await paintAthletes()
-      say(`Cópia restaurada: acrescentei ${resumo(r, 'novos')}; substituí ${resumo(r, 'substituidos')}.`)
+      say(`Cópia restaurada: acrescentei ${resumo(feito, 'novos')}; substituí ${resumo(feito, 'substituidos')}.`)
     } catch (e) { say(e instanceof Error ? e.message : String(e), true) }
   })
 

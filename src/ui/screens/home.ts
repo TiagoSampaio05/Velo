@@ -6,12 +6,12 @@ import { el, esc, q } from '../dom'
 import { fmt } from '../format'
 import { clearDraft, loadDraft, restoreDraft } from '../draft'
 import { resetFlow } from '../state'
-import { fmtMonth, fmtWhen, openSaved, sortKey } from '../saved'
+import { fmtMonth, fmtWhen, openSaved, sortKey, strangeNote } from '../saved'
 import { openNoVideoForm } from '../noVideoForm'
 
 export async function home(): Promise<Screen> {
   const repo = await db()
-  const [series, athletes, sessions, drops] = await Promise.all([repo.all('series'), repo.all('athletes'), repo.all('sessions'), repo.all('drops')])
+  const [series, athletes, sessions, drops, strange] = await Promise.all([repo.all('series'), repo.all('athletes'), repo.all('sessions'), repo.all('drops'), repo.strange()])
   const draft = await loadDraft()
   const name = new Map(athletes.map(a => [a.id, a.nome]))
   const date_ = new Map(sessions.map(s => [s.id, s.data]))
@@ -34,6 +34,7 @@ export async function home(): Promise<Screen> {
     ${draft ? `<div class="panel form-panel" id="draftBox"><b>Há uma análise por guardar</b><p class="muted">${esc(LIFTS[draft.dados.exercise as LiftKey].nome)} · ${esc(draft.dados.athleteName)} · ${fmt(draft.dados.massKg, 1)} kg · ${esc(new Date(draft.guardadoEm).toLocaleString('pt-PT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</p>
       <div class="head-actions"><button class="btn primary" id="recover">Recuperar a última análise</button><button class="btn secondary" id="discard">Descartar</button></div></div>` : ''}
     <div class="section-head"><div><p class="eyebrow">Recente</p><h2>As últimas análises</h2></div></div>
+    ${strangeNote(strange)}
     ${recent.length
       ? `<div class="panel table-panel home-recent"><div class="analysis-row table-head"><span>Exercício</span><span>Carga</span><span>VMP / pico</span><span>Data</span></div>${rows}</div>`
       : '<div class="panel form-panel"><b>Ainda não há análises.</b><p class="muted">Carrega em “Nova análise” para medir a tua primeira série.</p></div>'}

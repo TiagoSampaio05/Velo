@@ -14,7 +14,7 @@ import { showTestWeekGuide } from '../guide'
 import { openNoVideoForm } from '../noVideoForm'
 import { resetFlow } from '../state'
 import { mixedViewsNote } from '../../analysis/views'
-import { fmtMonth, fmtWhen, openSaved, sortKey } from '../saved'
+import { fmtMonth, fmtWhen, openSaved, sortKey, strangeNote } from '../saved'
 import { flushPending, hasPending, setPending } from '../pending'
 import { confirmDialog } from '../overlay'
 import { commitRemoval, emptiedWeeks, weeksOf, type Removal } from '../../storage/remove'
@@ -85,7 +85,7 @@ function testesHtml(res: WeekResult[], mine: Series[], lift: LiftKey, selecting:
 export async function history(): Promise<Screen> {
   const repo = await db()
   await flushPending()
-  const [series, athletes, sessions, drops, weeks] = await Promise.all([repo.all('series'), repo.all('athletes'), repo.all('sessions'), repo.all('drops'), repo.all('weeks')])
+  const [series, athletes, sessions, drops, weeks, strange] = await Promise.all([repo.all('series'), repo.all('athletes'), repo.all('sessions'), repo.all('drops'), repo.all('weeks'), repo.strange()])
   let selecting = false
   const openWeeks = new Set<string>() // detalhes de semana abertos: ficam abertos depois de apagar
   const sel = new Set<string>()
@@ -95,7 +95,7 @@ export async function history(): Promise<Screen> {
   const whenOf = (s: Series) => (s.semVideo ? fmtMonth(dateOf(s)) : fmtWhen(s.guardadaEm ?? dateOf(s)))
 
   if (!series.length && !drops.length) {
-    const empty = el(`<section><div class="page-head"><div><p class="eyebrow">Dados no dispositivo</p><h1>Histórico<span class="accent">.</span></h1><p class="muted">A evolução é mais importante do que um resultado isolado.</p></div></div>
+    const empty = el(`<section><div class="page-head"><div><p class="eyebrow">Dados no dispositivo</p><h1>Histórico<span class="accent">.</span></h1><p class="muted">A evolução é mais importante do que um resultado isolado.</p></div></div>${strangeNote(strange)}
       <div class="panel form-panel"><b>Ainda não há análises guardadas.</b><p class="muted">Faz uma análise e carrega em “Guardar análise” nos Resultados.</p><button class="btn primary" id="new">Nova análise</button> <button class="btn secondary" id="addNv0">Acrescentar resultado sem vídeo</button></div></section>`)
     q(empty, '#addNv0').addEventListener('click', () => void openNoVideoForm({ onDone: reopenOn }))
     q(empty, '#new').addEventListener('click', () => { resetFlow(); void navigate('new') })
@@ -118,7 +118,7 @@ export async function history(): Promise<Screen> {
 
   const root = el(`<section>
     <div class="page-head"><div><p class="eyebrow">Dados no dispositivo</p><h1>Histórico<span class="accent">.</span></h1><p class="muted">A evolução é mais importante do que um resultado isolado.</p></div><div class="head-actions"><button class="btn secondary" id="csv">Copiar CSV</button></div></div>
-    <p class="field-error hidden" id="csvErr" role="alert"></p>
+    ${strangeNote(strange)}<p class="field-error hidden" id="csvErr" role="alert"></p>
     <div class="panel sel-bar hidden" id="selBar"><span id="selCount"></span><button class="btn danger" id="selDel" disabled>Apagar</button></div>
     <div class="filters panel"><div class="filter-field"><label for="fa">Atleta</label><div class="select-wrap"><select id="fa"><option value="${ALL}">Todos os atletas</option>${athleteIds.map(id => `<option value="${esc(id)}">${esc(nome.get(id) ?? 'Sem nome')}</option>`).join('')}</select><span>⌄</span></div></div>
       <div class="filter-field"><label for="fl">Exercício</label><div class="select-wrap"><select id="fl"><option value="${ALL}">Todos</option>${lifts.map(k => `<option value="${k}">${LIFTS[k].nome}</option>`).join('')}</select><span>⌄</span></div></div></div>

@@ -2,10 +2,13 @@ import type { LiftKey } from '../analysis/exercises'
 import type { Rep } from '../analysis/lift'
 import type { SampleState } from '../tracking/manager'
 
-export interface Athlete { id: string; nome: string; massaCorporalKg?: number; alturaCm?: number; grupo?: string }
+/** Quando o registo foi alterado pela última vez neste ou noutro telemóvel (ISO; põe-no o `put` do repositório). Ausente nos registos da 0.6.0 ou anterior. Ao restaurar uma cópia ganha a alteração mais recente. */
+export interface Dated { alteradaEm?: string }
+
+export interface Athlete extends Dated { id: string; nome: string; massaCorporalKg?: number; alturaCm?: number; grupo?: string }
 /** Semana de testes (normalmente uma por mês): o conjunto das séries de teste de um mês, para comparar a repetição máxima ao longo do ciclo. */
-export interface TestWeek { id: string; nome: string; /** Mês, AAAA-MM. */ mes: string }
-export interface Session { id: string; data: string; local?: string; notas?: string }
+export interface TestWeek extends Dated { id: string; nome: string; /** Mês, AAAA-MM. */ mes: string }
+export interface Session extends Dated { id: string; data: string; local?: string; notas?: string }
 
 /** Trajetória bruta (px de vídeo, t em segundos do ficheiro) guardada para se poder recalcular. */
 export interface RawTrajectory {
@@ -16,7 +19,7 @@ export interface RawTrajectory {
   inclinacao?: number[]
 }
 
-export interface Series {
+export interface Series extends Dated {
   id: string
   atletaId: string
   sessaoId: string
@@ -48,7 +51,7 @@ export interface Series {
   falhada?: boolean
 }
 
-export interface SprintRecord {
+export interface SprintRecord extends Dated {
   id: string
   atletaId: string
   sessaoId: string
@@ -59,7 +62,7 @@ export interface SprintRecord {
 }
 
 /** Teste de queda livre guardado no histórico (validação da escala e do fator de câmara lenta). Não pertence a um atleta. */
-export interface DropRecord {
+export interface DropRecord extends Dated {
   id: string
   sessaoId: string
   /** Data e hora, ISO. */
