@@ -5,6 +5,12 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e 
 
 ## [Por lançar]
 
+### Documentação
+- `CLAUDE.md` reescrito (86 linhas): só o que serve em todas as tarefas, com regras de trabalho novas (ir até ao fim num pedido claro, causa antes da correção, subir `ALGORITHM_VERSION`, preferir simplificar).
+- `docs/PLANO.md` dividido: as decisões ficam lá, as medições e experiências passam para `docs/RESULTADOS.md`. Medições novas de 2026-12-22: a hipótese do erro de escala não se confirma e o filtro corta mais abaixo do que o nominal.
+- `docs/ARQUITETURA.md` descreve a app como está, em vez da proposta inicial.
+- Guia das métricas: o que é o deslocamento, e a regra dos 80% de amplitude (dizia metade).
+
 ## [0.6.0] - 2026-12-19
 
 Resumo: 1RM sem vídeo e importação de CSV (testes de out–dez); vista de frente nos olímpicos (experimental); robustez a vídeos comprimidos (limiar de arestas do frame inteiro); escala com perspetiva na vista de frente; disco de trás só com vários frames concordantes; restos da revisão da interface e tema escuro.
@@ -194,7 +200,9 @@ Primeira versão. **Pré-lançamento: ainda não foi validada com vídeos reais 
 - **Câmara lenta do iPhone:** o fator é escolhido à mão e ainda não foi validado com o teste de queda.
 - **Por fazer:** Sprint (adiado até o ginásio estar validado), Histórico, Definições, vista de frente e teste de queda na interface.
 
-[Por lançar]: https://github.com/TiagoSampaio05/Velo/compare/v0.4.0...HEAD
+[Por lançar]: https://github.com/TiagoSampaio05/Velo/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/TiagoSampaio05/Velo/compare/v0.5.0...v0.6.0
+[0.5.0]: https://github.com/TiagoSampaio05/Velo/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/TiagoSampaio05/Velo/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/TiagoSampaio05/Velo/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/TiagoSampaio05/Velo/compare/v0.1.1...v0.2.0

@@ -3,7 +3,7 @@
 Uma semana de testes por mês, para ver como a repetição com a carga máxima muda ao longo do ciclo.
 
 ## Antes de começar
-- Filma sempre da mesma maneira (telemóvel parado e de lado, disco inteiro no quadro, 60 fps) e com discos de 45 cm. Comparar meses só faz sentido se a filmagem for igual.
+- Filma sempre da mesma maneira (telemóvel parado, sempre a mesma vista, disco inteiro no quadro, 60 fps) e com discos de 45 cm. Comparar meses só faz sentido se a filmagem for igual.
 - Um vídeo por série.
 - O meio agachamento é um exercício à parte do agachamento: tem o seu próprio perfil, 1RM e velocidade mínima, e nunca se mistura com ele. Usa sempre a mesma profundidade (ver "Meio agachamento: que profundidade").
 

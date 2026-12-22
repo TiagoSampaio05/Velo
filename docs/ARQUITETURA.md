@@ -1,171 +1,139 @@
-# Arquitetura proposta
+# Arquitetura
 
-Proposta inicial, a confirmar com o Tiago antes de criar o projeto. Os diagramas estão em Mermaid (o GitHub, o VS Code e o WebStorm desenham-nos).
+Como a Velo está feita na 0.6.0 (atualizado a 2026-12-22). Os diagramas estão em Mermaid. As decisões e os porquês estão no [`PLANO.md`](PLANO.md).
 
 ## Princípios
 
-- **Tudo corre no telemóvel.** O vídeo nunca sai do dispositivo; só números (trajetória e métricas) são guardados ou sincronizados.
-- **Separar medir de calcular.** O seguimento produz uma trajetória bruta (tempo, x, y, confiança). A análise é um conjunto de funções puras que recebe essa trajetória e devolve métricas. Assim a análise testa-se sem vídeo e pode ser recalculada sobre trajetórias antigas.
-- **Seguimento fora da thread principal.** O processamento de frames corre num Web Worker para a interface não bloquear.
-- **Guardar a trajetória bruta e a versão do algoritmo** com cada resultado, para se poder recalcular quando o algoritmo melhorar.
-- **Testar com vídeos e trajetórias sintéticos** em que o resultado certo é conhecido (ver reference/gen_squat_video.py).
+- **Tudo corre no telemóvel.** O vídeo nunca sai do dispositivo; só se guardam números (trajetória e métricas).
+- **Medir é uma coisa, calcular é outra.** O seguimento produz uma trajetória bruta (tempo, x, y, confiança); a análise são funções puras que a transformam em métricas. A análise testa-se sem vídeo e pode voltar a correr sobre trajetórias antigas.
+- **O seguimento corre num Web Worker,** para a interface não bloquear.
+- **Guarda-se a trajetória bruta e a versão do algoritmo** (`ALGORITHM_VERSION`) com cada análise. O que é derivado (perfil, 1RM estimado, velocidade mínima pessoal, evolução) calcula-se ao mostrar e nunca se guarda.
+- **Sem framework na interface:** TypeScript, HTML e CSS diretos. Dependências de execução: só as fontes.
 
-## Visão geral
+## Do vídeo aos resultados
 
 ```mermaid
 flowchart LR
-  subgraph UI["Interface (ecrãs)"]
-    A[Nova análise] --> B[Calibração e alvo]
-    B --> C[Resultados]
-    C --> H[Histórico]
+  F[Ficheiro de vídeo] --> SRC["video/source<br/>seek frame a frame,<br/>máx. 720 px, mediaTime"]
+  SRC -->|cinzento + cor| W
+
+  subgraph W["Web Worker (tracking/)"]
+    direction TB
+    D["disc<br/>deteção do disco e escala"]
+    P["pair<br/>disco de trás, se se confirmar"]
+    DT["discTracker<br/>de lado: contorno circular"]
+    FD["frontDisc<br/>de frente: dois discos de perfil"]
+    MG["manager<br/>bola do teste de queda (NCC)"]
+    D --> DT
+    P --> DT
   end
 
-  subgraph VID["Vídeo"]
-    FS[Fonte de frames<br/>requestVideoFrameCallback<br/>ou seek frame a frame]
-    TB[Base de tempo<br/>fps do ficheiro e fator de câmara lenta]
+  W -->|"trajetória bruta<br/>t, x, y, confiança"| PC["perspective<br/>(só de frente)"]
+  PC --> TR
+
+  subgraph A["analysis/ (funções puras)"]
+    direction TB
+    TR["trajectory + signal<br/>px para m, tempo real,<br/>reamostrar, filtrar, derivar"]
+    L["lift<br/>subidas, VM, VMP, pico, F, P"]
+    V["validity + plausibility<br/>o que conta, o que é estranho"]
+    TR --> L --> V
   end
 
-  subgraph TRK["Seguimento (Web Worker)"]
-    DD[Deteção do disco<br/>contorno circular]
-    TT[Seguidor por modelo<br/>NCC, modelo original e atualizado]
-    TM[Gestor de seguimento<br/>previsão, fusão, recuperação]
-    DD --> TM
-    TT --> TM
-  end
-
-  subgraph ANA["Análise (funções puras)"]
-    CAL[Calibração px para m]
-    FIL[Reamostragem e filtro<br/>Butterworth ida e volta]
-    SEG[Segmentação de subidas]
-    MET[Métricas<br/>VM, VMP, pico, F, P]
-    SPR[Sprint<br/>parciais e velocidades]
-    PRF[Perfis<br/>carga-velocidade, força-velocidade]
-  end
-
-  subgraph DATA["Dados"]
-    REPO[(Repositório<br/>IndexedDB)]
-    SYNC[(Servidor<br/>fase 3)]
-    CSV[Exportar CSV]
-  end
-
-  B --> FS
-  FS --> TRK
-  TB --> ANA
-  TM -->|trajetória bruta t, x, y, confiança| CAL
-  DD -->|raio do disco| CAL
-  CAL --> FIL --> SEG --> MET --> C
-  B -->|marcas nos cones| SPR --> C
-  C --> REPO
-  REPO --> H
-  REPO -.-> SYNC
-  REPO --> CSV
-  REPO --> PRF --> H
+  V --> R[Resultados]
+  R -->|guardar| DB[(IndexedDB)]
+  DB --> H["history + testWeeks + profiles<br/>perfil, 1RM, evolução"]
+  H --> HI[Histórico]
 ```
 
-## Seguimento: estados
+Enquanto o worker segue um frame, a interface já lê o seguinte.
 
-O seguimento só pede ajuda ao utilizador depois de tentar recuperar sozinho.
+## Seguimento de lado: o que acontece em cada frame
+
+Constantes em `DISC_DEFAULTS` (`src/tracking/discTracker.ts`).
 
 ```mermaid
 stateDiagram-v2
-  [*] --> EscolherAlvo
-  EscolherAlvo --> ASeguir: utilizador toca no disco ou na ponta da barra
-  ASeguir --> ASeguir: confiança boa
-  ASeguir --> Duvidoso: confiança baixa
-  Duvidoso --> ASeguir: posição bate com a previsão
-  Duvidoso --> Recuperar: vários frames seguidos duvidosos
-  Recuperar --> ASeguir: disco ou modelo reencontrado numa área maior
-  Recuperar --> PedirAjuda: não reencontrado
-  PedirAjuda --> ASeguir: utilizador toca outra vez no alvo
-  ASeguir --> Terminado: fim do vídeo ou corte
-  Terminado --> [*]
+  [*] --> Bom: disco confirmado na calibração
+  Bom --> Bom: círculo perto da previsão, com contorno
+  Bom --> Duvidoso: pouco contorno ou salto pequeno
+  Duvidoso --> Bom
+  Bom --> Recuperado: disco da frente tapado, posição pelo de trás
+  Recuperado --> Bom
+  Duvidoso --> Falha: 6 duvidosos seguidos
+  Bom --> Falha: nada plausível
+  Falha --> Recuperado: reencontrado numa área 3× maior
+  Falha --> Ajuda: 12 falhas, ou 20 frames sem confiança
+  Ajuda --> Bom: o utilizador toca no disco
 ```
 
-## Modelo de dados
+De frente cada disco segue-se em separado e, se um se perder, usa-se o outro mais o desnível. Não há ajuda manual: se os dois se perderem, a análise fica com o que já tem.
+
+## Dados
+
+IndexedDB `velo`, versão 4 (`src/storage/repo.ts`, tipos em `src/storage/model.ts`).
 
 ```mermaid
 erDiagram
-  ATLETA ||--o{ SESSAO : tem
-  SESSAO ||--o{ SERIE : inclui
-  SESSAO ||--o{ SPRINT : inclui
-  SERIE ||--o{ REPETICAO : tem
-  SERIE ||--|| TRAJETORIA : guarda
-  ATLETA {
-    string id
+  ATHLETE ||--o{ SERIES : faz
+  SESSION ||--o{ SERIES : "tem (um dia)"
+  TESTWEEK |o--o{ SERIES : "agrupa (só testes)"
+  SERIES ||--o{ REP : "reps e naoContadas"
+  SERIES ||--|| TRAJETORIA : guarda
+  SESSION ||--o{ DROP : tem
+
+  ATHLETE { string id
+    string nome }
+  SESSION { string id "AAAA-MM-DD"
+    string data }
+  TESTWEEK { string id
     string nome
-    number massaCorporalKg
-    number alturaCm
-    string grupo
-  }
-  SESSAO {
-    string id
-    date data
-    string local
-    string notas
-  }
-  SERIE {
-    string id
+    string mes "AAAA-MM" }
+  SERIES { string id
     string exercicio
     number cargaKg
-    string vista
+    string vista "lado ou frente"
     number fpsFicheiro
     number fatorCamaraLenta
     number metrosPorPixel
-    string versaoAlgoritmo
-  }
-  REPETICAO {
-    number indice
-    number vm
-    number vmp
-    number pico
-    number deslocamentoM
-    number forcaMediaN
-    number forcaPicoN
-    number potenciaMediaW
-    number potenciaPicoW
-  }
-  TRAJETORIA {
-    array t
+    number versaoAlgoritmo
+    string guardadaEm
+    bool semVideo
+    bool falhada
+    array verificar }
+  REP { number mv
+    number mpv
+    number pv
+    number disp
+    number fm_fp
+    number pm_pp
+    number incl "só de frente" }
+  TRAJETORIA { array t
     array x
     array y
     array confianca
-  }
-  SPRINT {
-    string id
-    array distanciasM
-    array temposS
-    number massaCorporalKg
-    number fatorCamaraLenta
-  }
+    array inclinacao "só de frente" }
+  DROP { number gMs2
+    number erroPct
+    number fatorSugerido }
 ```
 
-## Estrutura de pastas sugerida
+- Loja `drafts`: um só rascunho, a análise por guardar, para sobreviver a um recarregamento.
+- Loja `sprints`: criada, sem uso (sprint adiado).
+- De frente, `y` guarda-se já em milímetros (`metrosPorPixel` = 0,001) e `x` é 0.
+- **Cópia de segurança** (`backup.ts`, formato v2): JSON com tudo menos o rascunho. Junta-se pelo id; o que tem o mesmo id é substituído. É também assim que o treinador recebe os dados dos atletas.
+- **Preferências** (tema, últimos valores): `localStorage`, por `ui/prefs.ts`.
 
-```
-src/
-  analysis/     funções puras: filtros, segmentação, métricas, sprint, perfis
-  tracking/     worker, deteção do disco, seguidor NCC, gestor de seguimento
-  video/        fonte de frames, deteção de fps e câmara lenta
-  storage/      repositório (IndexedDB), exportação CSV, sync (fase 3)
-  ui/           ecrãs e componentes
-tests/
-  analysis/     trajetórias sintéticas com resultado conhecido
-  tracking/     frames sintéticos (disco, desfocagem, oclusão, faixas de luz)
-reference/      demo v1 e gerador de vídeo sintético
-docs/           plano e arquitetura
-```
+## Pastas
 
-## Onde está cada coisa na demo v1
-
-A demo (reference/demo-v1.html) tem tudo num ficheiro. As funções entre `/* ===== core` e `/* ===== fim core` são a base de `src/analysis` e do seguidor NCC; já foram testadas com dados sintéticos.
-
-| Função da demo | Destino |
+| Pasta | O que tem |
 | --- | --- |
-| `filtfilt`, `lowpass`, `resample`, `deriv` | `src/analysis/signal` |
-| `analyse`, `repMetrics` | `src/analysis/lift` |
-| ramo `drop` de `analyse`, `solve3` | `src/analysis/dropTest` |
-| `sprintSplits` | `src/analysis/sprint` |
-| `linfit` | `src/analysis/profiles` |
-| `nccScore`, `nccSearch`, `patchAt`, `norm` | `src/tracking/ncc` |
-| `step`, `track`, `lost`, `seekLoop` | `src/tracking/manager` e `src/video` |
-| `detectFps` | `src/video/timebase` |
+| `src/analysis` | Funções puras. `exercises` (parâmetros de cada exercício), `signal`, `trajectory`, `lift`, `validity`, `plausibility`, `profiles`, `history`, `testWeeks`, `tilt`, `olympicFront`, `dropTest`, `autotrim`, `views`, `version`; `sprint` está pronto e sem ecrã |
+| `src/tracking` | Visão por computador e o worker. `disc`, `pair`, `ellipse`, `ring`, `discTracker` (de lado); `frontDisc`, `perspective` (de frente); `manager`, `ncc` (bola); `worker`, `client`, `protocol` |
+| `src/video` | Leitura de frames, fps e fator de câmara lenta |
+| `src/storage` | IndexedDB, cópias, CSV, apagar, resultados sem vídeo |
+| `src/ui` | Navegação (`app`), estado da análise em curso (`state`), gráficos, guias, diálogos; um ficheiro por ecrã em `screens/` |
+| `tests` | Unitários por módulo; `synthetic/` (vídeos gerados, resposta conhecida); `integration/` (vídeos reais, só no Mac); `e2e/` (Playwright) |
+
+## Instalação e publicação
+
+Site estático no GitHub Pages, com service worker (`vite-plugin-pwa`) para funcionar sem rede. CI na `develop` (typecheck, testes, build, e2e); o push na `main` publica. O fluxo está no `CLAUDE.md`, "Releases".
