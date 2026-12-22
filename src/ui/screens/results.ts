@@ -14,7 +14,7 @@ import { isStale } from '../../storage/recalc'
 import { navigate, type Screen } from '../app'
 import { pathChart, responsive, tiltChart, velocityChart } from '../charts'
 import { db } from '../db'
-import { el, esc, q } from '../dom'
+import { el, esc, fieldError, q } from '../dom'
 import { fmt } from '../format'
 import { showMetric, type MetricKey } from '../metricHelp'
 import { clearDraft, saveDraft } from '../draft'
@@ -151,7 +151,7 @@ export function results(): Screen {
       ${oly ? '' : `<div class="metric-card has-help" role="button" tabindex="0" data-metric="descida"><span>Descida</span><b>${desc(B)} <small>cm</small></b><em>Do ponto mais alto ao fundo</em></div>`}
       <div class="metric-card has-help" role="button" tabindex="0" data-metric="perda"><span>Perda de velocidade</span><b>${loss === null ? '—' : fmt(loss, 1)} <small>${loss === null ? '' : '%'}</small></b><em>${loss === null ? (oly ? 'Não se aplica aos olímpicos' : 'Precisa de 2 repetições') : 'Da melhor VMP à última repetição'}</em></div>
     </div>
-    ${olyFront ? `<div class="panel table-panel"><div class="table-title"><div><span class="eyebrow">Experimental</span><h3>Puxão e receção</h3></div><span class="chart-unit">de frente</span></div>
+    ${olyFront ? `<div class="panel table-panel"><div class="table-title"><div><span class="eyebrow">Experimental</span><h2>Puxão e receção</h2></div><span class="chart-unit">de frente</span></div>
       <div class="metric-grid">${of ? `
         <div class="metric-card"><span>Altura máxima da barra</span><b>${v(of.maxHeight * 100, 1)} <small>cm</small></b><em>Desde o início do puxão</em></div>
         <div class="metric-card"><span>Altura da receção</span><b>${v(of.catchHeight * 100, 1)} <small>cm</small></b><em>Ponto mais baixo depois do máximo</em></div>
@@ -160,12 +160,12 @@ export function results(): Screen {
         <div class="metric-card"><span>Inclinação no puxão</span><b>${v(of.tiltPull, 1)} <small>cm</small></b><em>Esquerda − direita, máxima</em></div>
         <div class="metric-card"><span>Inclinação na receção</span><b>${v(of.tiltCatch, 1)} <small>cm</small></b><em>Esquerda − direita, máxima</em></div>` : '<p class="muted">Sem puxão contado.</p>'}</div></div>` : ''}
     <div class="charts-grid">
-      <div class="panel chart-panel"><div class="chart-heading"><div><span class="eyebrow">Desempenho</span><h3>Velocidade ao longo do tempo</h3></div><span class="chart-unit">m/s</span></div><div class="chart-box" id="vel"></div><div class="rep-legend"><span><i></i> Subidas contadas (pico assinalado)</span><span class="legend-off"><i></i> Não contadas: toca numa subida para a incluir ou excluir</span></div></div>
-      <div class="panel chart-panel"><div class="chart-heading"><div><span class="eyebrow">Cinemática</span><h3>${olyFront ? 'Trajetória da barra' : isFront ? 'Inclinação da barra' : 'Trajetória da barra'}</h3></div><span class="chart-unit">cm</span></div>${olyFront ? '<p class="muted note">Sem trajetória nem desvio horizontal: de frente só se mede o movimento vertical e a inclinação (em baixo). Para ver a trajetória da barra, filma de lado.</p>' : ''}<div class="chart-box" id="path"></div><div class="chart-foot"><span>Deslocamento vertical: <b>${v(B && B.disp * 100, 1)} cm</b></span>${isFront ? `<span>Inclinação máxima: <b>${v(B && B.incl, 1)} cm</b> <small class="muted">(esquerda − direita, relativa ao início)</small></span>` : `<span>Desvio horizontal: <b>${v(B && horizontalSpread(r, B) * 100, 1)} cm</b></span>`}</div></div>
+      <div class="panel chart-panel"><div class="chart-heading"><div><span class="eyebrow">Desempenho</span><h2>Velocidade ao longo do tempo</h2></div><span class="chart-unit">m/s</span></div><div class="chart-box" id="vel"></div><div class="rep-legend"><span><i></i> Subidas contadas (pico assinalado)</span><span class="legend-off"><i></i> Não contadas: toca numa subida para a incluir ou excluir</span></div></div>
+      <div class="panel chart-panel"><div class="chart-heading"><div><span class="eyebrow">Cinemática</span><h2>${olyFront ? 'Trajetória da barra' : isFront ? 'Inclinação da barra' : 'Trajetória da barra'}</h2></div><span class="chart-unit">cm</span></div>${olyFront ? '<p class="muted note">Sem trajetória nem desvio horizontal: de frente só se mede o movimento vertical e a inclinação (em baixo). Para ver a trajetória da barra, filma de lado.</p>' : ''}<div class="chart-box" id="path"></div><div class="chart-foot"><span>Deslocamento vertical: <b>${v(B && B.disp * 100, 1)} cm</b></span>${isFront ? `<span>Inclinação máxima: <b>${v(B && B.incl, 1)} cm</b> <small class="muted">(esquerda − direita, relativa ao início)</small></span>` : `<span>Desvio horizontal: <b>${v(B && horizontalSpread(r, B) * 100, 1)} cm</b></span>`}</div></div>
     </div>
-    <div class="panel table-panel result-table"><div class="table-title"><div><span class="eyebrow">Subidas detetadas</span><h3>Quais contam como repetição</h3></div><span class="chart-unit">${reps.length} de ${ascents.length}</span></div>
+    <div class="panel table-panel result-table"><div class="table-title"><div><span class="eyebrow">Subidas detetadas</span><h2>Quais contam como repetição</h2></div><span class="chart-unit">${reps.length} de ${ascents.length}</span></div>
       <div class="asc-list">${ascents.map(ascRow).join('')}</div></div>
-    <div class="panel table-panel result-table"><div class="table-title"><div><span class="eyebrow">Detalhe</span><h3>Métricas por repetição</h3></div><span class="chart-unit">${fmt(flow.massKg, 1)} kg</span></div><div class="rep-table"><div class="rep-row rep-head"><span>Rep.</span><span class="has-help" role="button" tabindex="0" data-metric="vm">VM (m/s)</span><span class="has-help" role="button" tabindex="0" data-metric="vmp">VMP (m/s)</span><span class="has-help" role="button" tabindex="0" data-metric="pico">Pico (m/s)</span><span>Desloc. (cm)</span><span>Descida (cm)</span><span class="has-help" role="button" tabindex="0" data-metric="forca">Força média (N)</span><span class="has-help" role="button" tabindex="0" data-metric="potencia">Potência média (W)</span><span class="has-help" role="button" tabindex="0" data-metric="potencia">Potência pico (W)</span></div>${reps.map(row).join('')}</div><p class="scroll-hint">Desliza para o lado para ver a força e a potência →</p></div>
+    <div class="panel table-panel result-table"><div class="table-title"><div><span class="eyebrow">Detalhe</span><h2>Métricas por repetição</h2></div><span class="chart-unit">${fmt(flow.massKg, 1)} kg</span></div><div class="rep-table"><div class="rep-row rep-head"><span>Rep.</span><span class="has-help" role="button" tabindex="0" data-metric="vm">VM (m/s)</span><span class="has-help" role="button" tabindex="0" data-metric="vmp">VMP (m/s)</span><span class="has-help" role="button" tabindex="0" data-metric="pico">Pico (m/s)</span><span>Desloc. (cm)</span><span>Descida (cm)</span><span class="has-help" role="button" tabindex="0" data-metric="forca">Força média (N)</span><span class="has-help" role="button" tabindex="0" data-metric="potencia">Potência média (W)</span><span class="has-help" role="button" tabindex="0" data-metric="potencia">Potência pico (W)</span></div>${reps.map(row).join('')}</div><p class="scroll-hint">Desliza para o lado para ver a força e a potência →</p></div>
     <div class="muted note">Seguimento: ${flow.samples.length} frames, ${knowsState ? `${lowConf} com confiança baixa ou recuperados` : 'sem registo dos que tiveram confiança baixa (análise antiga)'}${backN ? ` (${backN} recuperados pelo disco de trás)` : ''}. Valores calculados só a partir do vídeo; sem validação com um instrumento de referência. Toca numa métrica para ver o que significa.
     ${flow.stats && flow.stats.frames > 0 ? `<details class="more-info"><summary>Detalhes técnicos</summary>Análise em ${fmt(flow.stats.totalMs / 1000, 1)} s, ${fmt(flow.stats.totalMs / 1000 / Math.max(flow.stats.videoS, 0.001), 1)} s por segundo de vídeo (${fmt(flow.stats.totalMs / flow.stats.frames, 0)} ms por frame; por frame, ler o vídeo ${fmt((flow.stats.seekMs + flow.stats.grayMs) / flow.stats.frames, 0)} ms e seguir ${fmt(flow.stats.trackMs / flow.stats.frames, 0)} ms, em paralelo).</details>` : ''}</div>`
     disposers.push(responsive(q(root, '#vel'), 190, (w, h) => velocityChart(r, ascents, w, h)))
@@ -199,7 +199,11 @@ export function results(): Screen {
     if (m) { showMetric(m.dataset.metric as MetricKey); return true }
     return false
   }
-  root.addEventListener('click', e => { act(e.target) })
+  root.addEventListener('click', e => {
+    const b = (e.target as HTMLElement).closest('.asc-row [data-asc]')?.getAttribute('data-asc')
+    act(e.target)
+    if (b) root.querySelector<HTMLElement>(`.asc-row [data-asc="${b}"]`)?.focus({ preventScroll: true }) // a lista redesenhou-se: o foco fica no mesmo botão
+  })
   root.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && (e.target as HTMLElement).closest('[data-metric], svg [data-asc]') && act(e.target)) e.preventDefault() })
   const save = q<HTMLButtonElement>(root, '#save')
   /** Sair dos Resultados com repetições por guardar: pergunta (Guardar / Sair sem guardar; Esc ou fora = ficar). */
@@ -212,9 +216,9 @@ export function results(): Screen {
     leaving = true
     return true
   }
-  if (saved) { // análise guardada: voltar ao Histórico; o resto (teste, próxima série) não se aplica
+  if (saved) { // análise guardada: voltar ao ecrã de onde se veio (Início ou Histórico); o resto (teste, próxima série) não se aplica
     q(root, '#again').textContent = 'Voltar'
-    q(root, '#again').addEventListener('click', () => { resetFlow(); void navigate('history') })
+    q(root, '#again').addEventListener('click', () => window.history.back())
     q(root, '#nextSet').classList.add('hidden'); q(root, '#testBox').classList.add('hidden')
     if (stale) q(root, '#staleNote').classList.remove('hidden') // "Atualizar" fica logo disponível
     else { save.disabled = true; save.textContent = 'Guardada ✓'; save.classList.replace('primary', 'secondary') }
@@ -229,7 +233,7 @@ export function results(): Screen {
     err.classList.add('hidden')
     const test = isTest.checked
     if (!reps.length && !(test && failedAttempt.checked) && !saved?.falhada) { err.textContent = 'Inclui pelo menos uma repetição para guardar (ou marca "Tentativa falhada" num teste).'; err.classList.remove('hidden'); return false }
-    if (test && (!weekName.value.trim() || !/^\d{4}-\d{2}$/.test(weekMonth.value))) { err.textContent = 'Escolhe o mês e o nome da semana de testes.'; err.classList.remove('hidden'); return false }
+    if (test && (!weekName.value.trim() || !/^\d{4}-\d{2}$/.test(weekMonth.value))) { fieldError(weekName.value.trim() ? weekMonth : weekName, 'Escolhe o mês e o nome da semana de testes.'); return false }
     save.disabled = true; save.textContent = 'A guardar…'
     try {
       const repo = await db()

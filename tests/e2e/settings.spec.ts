@@ -16,7 +16,7 @@ test('definições: atletas e cópia de segurança (ida e volta)', async ({ page
   await expect(page.locator('.athlete-row')).toHaveCount(1)
   await page.fill('#newName', 'ana')
   await page.click('#addAthlete')
-  await expect(page.locator('#athErr')).toContainText('Já existe')
+  await expect(page.locator('#newName-err')).toContainText('Já existe')
   await page.getByRole('button', { name: 'Renomear Ana' }).click()
   await page.fill('#rn', 'Ana Maria')
   await page.getByRole('button', { name: 'Guardar', exact: true }).click()

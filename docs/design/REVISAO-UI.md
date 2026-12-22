@@ -38,7 +38,7 @@ Feita com a app em `npm run preview`, numa moldura de 390×720 (iPhone sem a bar
 ### Bugs de funcionamento (primeiro)
 
 16. ✅ `ada0bfb` **Vista de frente dá "✓" num vídeo de lado.** Com o vídeo do agachamento de lado e "De frente", a calibração marcou dois "discos" de 28 px em máquinas ao fundo (1 px = 16 mm), com ✓ verde e "Discos detetados". Precisa de testes de plausibilidade antes de aceitar: os dois à mesma altura (±10% da altura), alturas parecidas, afastados uma distância compatível com a barra, cada um com pelo menos ~8% da altura do vídeo, e a barra/atleta entre eles. Se falhar, nada de ✓: pedir para tocar nos discos.
-17. ✅ `5164b72` **O disco de trás pode ser a camisola.** Numa cópia comprimida do agachamento (720p, CRF 27), o tracejado azul do "disco de trás" ficou na camisola vermelha da Petra, por baixo do disco da frente. O disco de trás verdadeiro estava ao lado, à direita. A seguir o seguimento perdeu o alvo aos 1,8 s e aos 3,1 s e desceu para a camisola. Com a cópia boa (1080p, CRF 20) não apareceu par e a análise correu bem (VMP 0,52, 6 frames com confiança baixa). Verificar: (a) no vídeo original, onde está o par que o teste de integração dá como "visto" (desenhar o círculo num PNG); (b) exigir que o disco de trás tenha um rebordo de disco (anel, miolo) e não só uma mancha da mesma cor; (c) acrescentar ao teste de integração uma cópia comprimida (ffmpeg CRF 27–28), porque é o que acontece quando um vídeo passa por apps de mensagens. **Feito (2026-12-18/19): o seguimento já não se perde em vídeo comprimido (limiar de arestas do frame inteiro, `5164b72`) e o disco de trás só vale com ≥3 frames concordantes (`d11a5bf`). A causa não era a camisola: ver `docs/PLANO.md`. A cópia CRF 27 está nos testes de integração.**
+17. ✅ `5164b72` **O disco de trás pode ser a camisola.** Numa cópia comprimida do agachamento (720p, CRF 27), o tracejado azul do "disco de trás" ficou na camisola vermelha da Petra, por baixo do disco da frente. O disco de trás verdadeiro estava ao lado, à direita. A seguir o seguimento perdeu o alvo aos 1,8 s e aos 3,1 s e desceu para a camisola. Com a cópia boa (1080p, CRF 20) não apareceu par e a análise correu bem (VMP 0,52, 6 frames com confiança baixa). Verificar: (a) no vídeo original, onde está o par que o teste de integração dá como "visto" (desenhar o círculo num PNG); (b) exigir que o disco de trás tenha um rebordo de disco (anel, miolo) e não só uma mancha da mesma cor; (c) acrescentar ao teste de integração uma cópia comprimida (ffmpeg CRF 27–28), porque é o que acontece quando um vídeo passa por apps de mensagens. **Feito (2026-12-18/19): o seguimento já não se perde em vídeo comprimido (limiar de arestas do frame inteiro, `5164b72`) e o disco de trás só vale com ≥3 frames concordantes (`d11a5bf`). A causa não era a camisola: ver `docs/PLANO.md`. A cópia CRF 27 está nos testes de integração.** **Corrigido a 2026-12-22: era mesmo a camisola em cópias mais comprimidas, e 3 frames não chegavam porque a barra estava parada. Ver o ponto 68.**
 18. ✅ `1a07918` **Uma análise guardada não se pode abrir.** No Histórico (Treino) cada linha mostra só a data em ISO ("2026-12-18") e "Apagar": não diz carga, repetições nem VMP, e tocar não faz nada. É preciso: linha com data em PT ("18 dez, 16:20"), carga, n.º de repetições e melhor VMP; tocar abre os Resultados dessa análise (só leitura, com Incluir/Excluir se se quiser reavaliar).
 19. ✅ `1a07918` **Velocidade mínima pessoal impossível.** Com a semana de testes de exemplo, a "velocidade mínima pessoal" ficou 0,52 m/s (a repetição máxima foi a 0,52). Uma repetição a 0,52 m/s no agachamento não é um 1RM. Não usar como MVT pessoal uma repetição máxima com VMP acima de ~0,45 m/s (agachamento e meio agachamento) ou ~0,35 m/s (supino). Mostrar "A repetição máxima desta semana foi rápida demais para ser um 1RM real (0,52 m/s): não entra na velocidade mínima pessoal".
 20. ✅ `1a07918` **Início, "As últimas análises":** a ordem não parece ser da mais recente para a mais antiga (o supino, o último guardado, aparece no meio). Não mostra data, carga nem VMP, e tocar deve abrir a análise (como no 18).
@@ -111,3 +111,47 @@ Capturas de cada ecrã nos dois temas em `tests/e2e/.tmp/shots/` (fora do git; `
 42. ✅ `4703184` **Histórico, Treino:** as linhas separadoras da lista de análises paravam antes do "Apagar" (ver 28).
 43. ✅ `4703184` **Teste de queda, calibração:** cabeçalho centrado em vez de à esquerda (ver 25), e o chip "Ponto 1 de 2" também.
 44. Nada mais a corrigir no escuro: contraste dos botões, chips, gráficos e cartões está bem. Nota para quem vir as capturas: o botão verde de "Nova análise" aparece esbatido se a imagem for tirada durante a animação de entrada do ecrã; o teste espera 450 ms antes de fotografar.
+
+## Interface e acessibilidade da 0.6.0 (2026-12-22)
+
+Problemas encontrados em Chromium a 390×844, 320 a 375 px e deitado, nos dois temas. Os 24 pontos do pedido são aqui o 45 a 68. Todos feitos; nenhum visto num iPhone nem com o VoiceOver.
+
+### Bugs
+
+45. ✅ Histórico, Treino: "Melhor velocidade" ignora séries sem repetições e "Carga máxima" não conta falhadas. *(`trainingBests`, `tests/history.test.ts`)*
+46. ✅ "Voltar" numa análise guardada volta ao ecrã de onde se veio. *(`openSaved.spec.ts`)*
+47. ✅ Largura: Definições até 360 px e Nova análise a 320 px. *(`a11y.spec.ts`, pelo `getBoundingClientRect().right`. Abaixo de 350 px os exercícios ficam em 2 colunas)*
+48. ✅ Guia deitado (844×390): botões sempre visíveis, só o texto faz scroll. *(`a11y.spec.ts`)*
+49. ✅ Cargas de referência: o mês em cada valor, a diferença numa linha própria, sem scroll lateral. *(`a11y.spec.ts`)*
+50. ✅ "a verificar" numa linha própria, longe do "Apagar"; "tirar"/"pousar" nas margens da trajetória, fora das linhas. *(`a11y.spec.ts` (o primeiro); o segundo visto em captura)*
+
+### Fluxo
+
+51. ✅ Estilo global de botão desativado. "Continuar" sempre ativo, diz o que falta. *(`nextseries.spec.ts`, `a11y.spec.ts`)*
+52. ✅ Erros junto ao campo, com scroll, foco, `aria-invalid` e `aria-describedby`. *(`fieldError`; Nova análise, resultado sem vídeo, Definições e semana de testes)*
+53. ✅ Calibração: "Analisar série" depois do corte (no teste de queda, "Analisar queda"). Se não dá para analisar, diz porquê. *(`uiReview.spec.ts`)*
+54. ✅ Ao pedir um toque no disco, o vídeo inteiro vem para o ecrã. *(`uiReview.spec.ts`, com vídeo vertical)*
+55. ✅ Calibração e A analisar: cabeçalho numa linha, sem "Dados no dispositivo". *(`a11y.spec.ts`. Também nos Resultados abaixo de 370 px)*
+56. ✅ Histórico: espaços, "Semanas de testes" numa linha, seta nos detalhes, "2 rep.". *(Visto em captura)*
+
+### Acessibilidade
+
+57. ✅ Contraste: `--accent-text` (#527318 no claro), `--danger` #b3402e no claro e #f08c7c no escuro. *(axe)*
+58. ✅ Linhas de análises com exercício, carga, velocidade e data; cada "Apagar" diz o que apaga. *(`a11y.spec.ts`)*
+59. ✅ `aria-current` na navegação, `aria-pressed` nos exercícios e botões segmentados. *(`a11y.spec.ts`)*
+60. ✅ Linha do tempo e pegas do corte com teclado e valores. *(`keySlider`, `a11y.spec.ts`)*
+61. ✅ Estado da deteção anunciado; `progressbar` na análise, de 25 em 25%. *(`a11y.spec.ts`)*
+62. ✅ Título e foco no h1 ao mudar de ecrã; foco no "Desfazer" depois de apagar. *(`a11y.spec.ts`, `delete.spec.ts`)*
+63. ✅ Áreas de toque de 44 px. *(Medido nos ecrãs; no "?" só cresce a área)*
+64. ✅ Texto mínimo de 13 px. *(Medido nos ecrãs)*
+65. ✅ `prefers-reduced-motion`: sem animações. *(`a11y.spec.ts`)*
+66. ✅ Títulos h1 → h2, `.ref-scroll` focável, SVG da velocidade como grupo. *(axe)*
+67. ✅ Tema do sistema sem preferência guardada. *(`a11y.spec.ts`)*
+
+### Disco de trás
+
+68. ✅ O tracejado na camisola: confirmava-se com a barra parada. Agora só depois de acompanhar a barra. *(`pair.test.ts`, integração, `docs/RESULTADOS.md`)*
+
+Encontrado pelo caminho e corrigido: com uma análise guardada aberta, analisar outro vídeo e guardar **escrevia por cima da que estava aberta** (`openSaved.spec.ts`).
+
+Os 6 ecrãs passam no axe com 0 violações serious ou critical nos dois temas (`tests/e2e/a11y.spec.ts`). O axe não apanha tudo: a ordem de leitura e o que o VoiceOver diz têm de se ouvir.

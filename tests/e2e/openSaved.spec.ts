@@ -33,7 +33,10 @@ test('abrir uma análise guardada (Início e Histórico), só com Incluir/Exclui
   await expect(page.locator('#save')).toHaveText('Atualizar análise guardada')
   await page.click('#save')
   await expect(page.locator('#save')).toHaveText('Guardado ✓')
-  await page.click('#again') // "Voltar"
+  await page.click('#again') // "Voltar": ao Início, de onde se veio
+  await expect(page).toHaveTitle('Início · Velo')
+  await expect(rows).toHaveCount(2)
+  await page.locator('[data-screen=history]:visible').first().click()
 
   await page.click('#tabN')
   const hrows = page.locator('.row-wrap [data-open]')
@@ -43,6 +46,7 @@ test('abrir uma análise guardada (Início e Histórico), só com Incluir/Exclui
   await expect(page.locator('#titleBox')).toContainText('90,0 kg')
   await expect(page.locator('.rep-row:not(.rep-head)')).toHaveCount(1) // a exclusão ficou guardada
   await page.click('#again')
+  await expect(page).toHaveTitle('Histórico · Velo')
 
   // "Atualizar" não apaga os avisos: nem com o estado dos frames e o achatamento guardados, nem numa análise antiga sem eles
   const LOW = '40% dos frames com confiança baixa no seguimento', FLAT = 'Disco achatado 20%: filma mais de lado, a escala pode estar errada'
@@ -105,4 +109,17 @@ test('abrir uma análise guardada (Início e Histórico), só com Incluir/Exclui
   await page.locator('.home-recent [data-open]', { hasText: '90,0 kg' }).click()
   await expect(page.locator('#staleNote')).toBeHidden()
   await expect(page.locator('.rep-row:not(.rep-head)')).toHaveCount(1)
+
+  // com uma guardada aberta, analisar outro vídeo cria uma análise nova: não escreve por cima da que estava aberta
+  await page.locator('[data-screen=new]:visible').first().click()
+  await page.setInputFiles('#file', process.env.VELO_E2E_VIDEO!)
+  await page.fill('#load', '100')
+  await page.click('#next')
+  await expect(page.locator('#ok')).toBeEnabled({ timeout: 90_000 })
+  await page.click('#ok')
+  await expect(page.locator('#titleBox')).toContainText('Análise concluída', { timeout: 200_000 })
+  await page.click('#save')
+  await expect(page.locator('#save')).toHaveText('Guardado ✓')
+  await page.locator('[data-screen=home]:visible').first().click()
+  await expect(rows).toHaveCount(3)
 })

@@ -24,7 +24,9 @@ test('próxima série e carga inicial', async ({ page }) => {
   await expect(page.locator('#repeatNote')).toContainText('Agachamento')
   await expect(page.locator('#fAthlete')).toBeHidden()
   await expect(page.locator('#fEx')).toBeHidden()
-  await expect(page.locator('#next')).toBeDisabled() // o vídeo da série anterior não fica
+  await page.click('#next') // o vídeo da série anterior não fica: diz o que falta, junto ao campo
+  await expect(page.locator('#upload-err')).toHaveText('Escolhe o vídeo da série.')
+  await expect(page.locator('#upload')).toBeFocused()
   await expect(page.locator('#load')).toHaveValue('105') // a última carga
   await page.click('[data-step="5"]')
   await page.setInputFiles('#file', process.env.VELO_E2E_VIDEO!)

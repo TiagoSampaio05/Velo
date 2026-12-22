@@ -6,13 +6,23 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e 
 ## [Por lançar]
 
 ### Alterado
+- **Calibração:** o botão que arranca a análise fica depois do corte e chama-se "Analisar série". Ao pedir para tocar no disco, o vídeo inteiro vem para o ecrã.
+- **Nova análise:** "Continuar" está sempre ativo e diz o que falta. Os erros aparecem junto ao campo, que recebe o foco.
+- **Tema:** sem escolha guardada, segue o do sistema.
+- **Disco de trás:** só aparece depois de acompanhar a barra em movimento. No supino real deixa de aparecer (o que lá aparecia era um disco arrumado no suporte). As medidas não mudam.
 - **Filtro (`ALGORITHM_VERSION` 2): o corte real passa a ser o nominal** (6, 8 e 10 Hz; era ~20% mais baixo). Nos vídeos reais a VM e a VMP ficam quase iguais, o pico sobe até 1,7% e a potência de pico até 3,6%. Nos sintéticos de lado o viés negativo da VM desaparece em média (supino −1,4% → +0,4%); de frente a VM sai um pouco mais alta e um caso passa o critério de 5% (falha conhecida, em `docs/RESULTADOS.md`).
 
 ### Adicionado
+- **Acessibilidade:** contraste do verde e do vermelho, nomes completos nas linhas e em cada "Apagar", corte e linha do tempo com o teclado, estado e progresso anunciados, foco e título em cada ecrã, alvos de 44 px, texto mínimo de 13 px, "reduzir movimento". Testes automáticos com axe nos seis ecrãs e dois temas. Falta ouvir com o VoiceOver.
 - **Descida nos Resultados**, ao lado do deslocamento (cartão e tabela), e no CSV (coluna nova `descida_m`, logo depois de `deslocamento_m`: as colunas seguintes avançam uma). Vai do ponto mais alto antes da repetição até ao fundo, e é o valor a comparar com a fita métrica. Não há nos olímpicos. As análises antigas ganham-na ao recalcular. Tocar em "Deslocamento" ou "Descida" explica a diferença.
 - **Recalcular análises antigas** (Definições): refaz as análises e os testes de queda guardados com uma versão anterior do cálculo, a partir das trajetórias. As repetições incluídas ou excluídas à mão mantêm-se. Diz quantas mudaram de número de repetições e quantas não deram. Uma análise antiga aberta mostra já os valores novos e deixa guardá-los.
 
 ### Corrigido
+- **Guardar uma análise nova já não escreve por cima de uma guardada** que se tinha aberto antes.
+- **Disco de trás em cima da camisola:** a confirmação fazia-se com a barra parada, e aí qualquer círculo do fundo concorda.
+- **Histórico, Treino:** uma série falhada sem repetições deixava "Melhor velocidade" em "—", e a carga máxima contava tentativas falhadas.
+- "Voltar" numa análise guardada volta ao ecrã de onde se veio, e não sempre ao Histórico.
+- **Ecrãs estreitos e deitados:** Definições e Nova análise cabem a 320 px; os botões do guia ficam sempre à vista; as cargas de referência mostram o mês e a diferença sem scroll lateral; "a verificar" já não tapa "Apagar", nem "tirar"/"pousar" a trajetória.
 - **Atualização da app:** a primeira análise depois de uma release podia dar 404, porque a versão nova entrava com a app aberta e apagava os ficheiros da versão em uso. Agora fica à espera: entra ao tocar em **"Nova versão disponível · Atualizar"** (Início, Histórico e Definições, nunca a meio de uma análise) ou ao reabrir a app.
 - **"Atualizar análise guardada" já não apaga os avisos "a verificar":** o estado de cada frame, o achatamento do disco e, de frente, a diferença entre os dois discos guardam-se com a análise. Nas análises antigas, que não têm esses dados, ficam os avisos que já tinham, e os Resultados dizem que não há registo dos frames incertos em vez de mostrar 0.
 - **Restaurar uma cópia:**

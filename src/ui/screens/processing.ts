@@ -21,14 +21,14 @@ export function processing(): Screen {
 
   const root = el(`<section class="processing-wrap">
     <div class="processing-video">
-      <div class="video-top"><span>Análise em curso</span><span class="tag success" id="tag">A seguir o alvo</span></div>
+      <div class="video-top"><span>Análise em curso</span><span class="tag success" id="tag" role="status">A seguir o alvo</span></div>
       <div class="video-view" id="view"></div>
       <div class="video-controls"><span class="timeline"><i id="bar"></i></span><span class="mono" id="now">00:00.00</span></div>
     </div>
     <div class="processing-info"><div class="velo-spinner" id="spin"><span>V.</span></div>
       <p class="eyebrow">A processar no dispositivo</p><h1>A medir<br>o movimento<span class="accent">.</span></h1>
       <p class="muted">A acompanhar a barra frame a frame. Mantém a aplicação aberta.</p>
-      <div class="progress-label"><b>${drop ? 'Trajetória da bola' : 'Trajetória da barra'}</b><span id="pct">0%</span></div><div class="progress"><i id="prog" style="width:0%"></i></div>
+      <div class="progress-label"><b>${drop ? 'Trajetória da bola' : 'Trajetória da barra'}</b><span id="pct">0%</span></div><div class="progress" id="progBar" role="progressbar" aria-label="Análise do vídeo" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="prog" style="width:0%"></i></div><p class="sr-only" id="progLive" role="status"></p>
       <div class="process-steps"><span class="done">✓ Vídeo preparado</span><span class="done">✓ Alvo calibrado</span><span class="current" id="stTrack">● A detetar trajetória</span><span id="stCalc">○ A calcular métricas</span></div>
       <div class="privacy"><span>▣</span> O vídeo permanece neste dispositivo.</div>
       <div class="side-actions" style="margin-top:18px"><button class="btn secondary" id="cancel">Cancelar</button></div>
@@ -54,11 +54,14 @@ export function processing(): Screen {
     if (s.px) fc.ref = [{ x: s.px.lx, y: s.px.ly }, { x: s.px.rx, y: s.px.ry }] // de frente: uma linha entre os dois discos (mostra a inclinação)
     else { fc.path.push({ x: s.x, y: s.y }); fc.target = { x: s.x, y: s.y } }
   }
+  let said = 0
   const paint = (k: number) => {
     const p = Math.round((k / n) * 100)
     q(root, '#pct').textContent = `${p}%`
     q(root, '#prog').style.width = `${p}%`
     q(root, '#bar').style.width = `${p}%`
+    q(root, '#progBar').setAttribute('aria-valuenow', String(p))
+    if (Math.floor(p / 25) > said) { said = Math.floor(p / 25); q(root, '#progLive').textContent = `Análise a ${said * 25}%` } // de 25 em 25%, para não falar sem parar
     q(root, '#now').textContent = fmtTime(k * dt)
     fc.render()
   }
@@ -68,6 +71,7 @@ export function processing(): Screen {
     stats.videoS = stats.frames * dt
     flow.stats = { ...stats }
     flow.samples = front ? perspectiveCorrect(samples) : samples // de frente: escala que varia com a aproximação à câmara
+    flow.saved = null // uma guardada aberta antes: sem isto, guardar esta análise escrevia por cima dela
     flow.decisions = []; flow.analysedAt = '' // análise nova: as decisões e a hora da anterior já não valem
     q(root, '#stTrack').textContent = '✓ Trajetória detetada'; q(root, '#stTrack').className = 'done'
     q(root, '#stCalc').textContent = '● A calcular métricas'; q(root, '#stCalc').className = 'current'
@@ -85,7 +89,7 @@ export function processing(): Screen {
     tag.textContent = 'Alvo perdido'; tag.classList.remove('success')
     q(root, '#lostTitle').textContent = `Perdi o alvo aos ${fmtSec(t - t0)}`
     q(root, '#lost').classList.remove('hidden')
-    fc.el.scrollIntoView({ block: 'center', behavior: 'smooth' }) // o vídeo onde é preciso tocar fica à vista
+    fc.el.scrollIntoView({ block: 'center' }) // o vídeo onde é preciso tocar fica à vista
     q(root, '#spin').style.animationPlayState = 'paused'
     return new Promise(res => {
       waiting = p => res(p)

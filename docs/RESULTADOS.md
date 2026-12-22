@@ -2,6 +2,26 @@
 
 O caderno de laboratório da Velo: o que se mediu, em que condições, o que falhou e porquê. As decisões que saíram daqui estão no [`PLANO.md`](PLANO.md). Entradas novas no topo, com data; as antigas não se reescrevem: se uma conclusão mudar, acrescenta-se uma entrada nova e anota-se a antiga.
 
+## Disco de trás: confirmava-se com a barra parada (2026-12-22)
+
+**Causa.** A calibração confirmava o par nos primeiros 0,5 s, em 5 frames, e a barra está quase sempre parada nesse intervalo. Parado, qualquer círculo do fundo mantém o vetor e a razão dos raios: concordar em 3 frames não prova nada. O seguimento já exigia que a frente se movesse 0,3 raios; a calibração não.
+
+**Medido** nas 21 variantes do agachamento, da cópia CRF 27 e do supino (JPEG de qualidade 8 a 40, 360 a 1280 px de lado):
+
+| O que ficava confirmado | Vetor (px) | Razão dos raios | O que é na imagem |
+| --- | --- | --- | --- |
+| Cerca de 5 cópias do agachamento | (−9 a −12, +69 a +72) | 0,48 a 0,51 | A camisola vermelha |
+| Agachamento original | (+55, +68) | 0,49 | Um disco arrumado no suporte |
+| Supino original | (+32, +91) | 0,39 | Um disco vermelho arrumado no suporte: não mexe quando a barra mexe |
+
+Os dois testes de integração exigiam, no original, que o par fosse visto: estavam a exigir um falso positivo. Passam a exigir que não haja par. Corrige também a entrada de 2026-12-18, que lia estes pares como o disco do outro lado.
+
+**Correção.** A mesma exigência nos dois sítios (`movedPair`): ≥3 observações concordantes **e** a frente movida ≥0,3 raios entre elas. A calibração procura até 1,2 s depois do início do corte e nada aparece a tracejado antes de confirmado.
+
+**Depois:** nenhum par falso nos vídeos reais nem nas cópias. A medida do disco da frente não muda (r 56,4 px no agachamento e 78,1 no supino). Deslocamento de 63,7 cm no agachamento, 51,2 e 49,8 no supino, com 0 recuperações pelo disco de trás. `ALGORITHM_VERSION` não sobe: o cálculo a partir da trajetória é o mesmo.
+
+**Limite.** O disco de trás verdadeiro do supino (−49, +69; 0,55) também não se confirma: está mais longe da câmara, anda na imagem cerca de 0,55 vezes o que anda o da frente, e o vetor entre os dois muda. O modelo de vetor constante só serve com pouca perspetiva. Nos vídeos reais a recuperação pelo disco de trás nunca foi usada: é candidata a sair.
+
 ## Descida nos Resultados (2026-12-22)
 
 A app mostra a descida: do ponto mais alto antes da repetição (desde o fim da subida anterior, ou o início do vídeo) até ao fundo. É a mesma conta que a regra "descida antes" já fazia.

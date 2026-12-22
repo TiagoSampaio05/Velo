@@ -7,7 +7,7 @@ import { importResultsCsv } from '../importCsv'
 import { backupFileName, exportBackup, importBackup, parseBackup, previewImport, summarizeImport, type AthleteImport, type ImportReport } from '../../storage/backup'
 import type { Screen } from '../app'
 import { db } from '../db'
-import { el, esc, q } from '../dom'
+import { el, esc, fieldError, q } from '../dom'
 import { getPref, setPref } from '../prefs'
 import { flow } from '../state'
 import { showFrontGuide, showGuide, showInstallGuide, showHalfSquatGuide, showTestWeekGuide } from '../guide'
@@ -24,7 +24,7 @@ const athleteLines = (xs: AthleteImport[]) => xs.length ? `<ul class="import-ath
 export async function more(): Promise<Screen> {
   const root = el(`<section>
     <div class="page-head"><div><p class="eyebrow">Preferências</p><h1>Definições<span class="accent">.</span></h1><p class="muted">Atletas, medição, ajuda e dados guardados neste dispositivo.</p></div></div>
-    <div class="panel form-panel"><div class="chart-heading"><div><span class="eyebrow">Guia</span><h3>Como filmar</h3></div></div>
+    <div class="panel form-panel"><div class="chart-heading"><div><span class="eyebrow">Guia</span><h2>Como filmar</h2></div></div>
       <p class="muted">Telemóvel parado, de lado ou de frente, disco inteiro no quadro, 60 fps e um vídeo por série.</p>
       <div class="guide-list">
         <button class="list-row" id="guide"><span>Ver o guia</span><span aria-hidden="true">›</span></button>
@@ -33,26 +33,25 @@ export async function more(): Promise<Screen> {
         <button class="list-row" id="installGuideBtn"><span>Instalar no ecrã principal</span><span aria-hidden="true">›</span></button>
         <button class="list-row" id="weekGuide"><span>Como fazer uma semana de testes</span><span aria-hidden="true">›</span></button>
       </div></div>
-    <div class="panel form-panel"><div class="chart-heading"><div><span class="eyebrow">Equipa</span><h3>Atletas</h3></div></div>
+    <div class="panel form-panel"><div class="chart-heading"><div><span class="eyebrow">Equipa</span><h2>Atletas</h2></div></div>
       <div id="athletes"></div>
       <div class="inline-add"><input id="newName" class="text-input" type="text" placeholder="Nome do novo atleta" autocomplete="off" maxlength="60" aria-label="Nome do novo atleta"><button class="btn secondary" id="addAthlete">Acrescentar</button></div>
       <p class="field-error hidden" id="athErr" role="alert"></p></div>
-    <div class="panel form-panel"><div class="chart-heading"><div><span class="eyebrow">Medição</span><h3>Valores por defeito</h3></div></div>
+    <div class="panel form-panel"><div class="chart-heading"><div><span class="eyebrow">Medição</span><h2>Valores por defeito</h2></div></div>
       <div class="field"><label for="defEx">Exercício por defeito</label><div class="select-wrap"><select id="defEx">${(Object.keys(LIFTS) as LiftKey[]).map(k => `<option value="${k}">${LIFTS[k].nome}</option>`).join('')}</select><span>⌄</span></div></div>
-      <div class="field"><label for="defDiam">Diâmetro do disco</label><div class="input-unit"><input id="defDiam" type="number" inputmode="decimal" min="10" max="80" step="0.5"><span>cm</span></div><small class="hint">45 cm nos discos olímpicos. Mede e altera se usares discos mais pequenos.</small></div>
-      <p class="field-error hidden" id="defErr" role="alert"></p></div>
-    <div class="panel form-panel"><div class="chart-heading"><div><span class="eyebrow">Medição</span><h3>Recalcular análises antigas</h3></div></div>
+      <div class="field"><label for="defDiam">Diâmetro do disco</label><div class="input-unit"><input id="defDiam" type="number" inputmode="decimal" min="10" max="80" step="0.5"><span>cm</span></div><small class="hint">45 cm nos discos olímpicos. Mede e altera se usares discos mais pequenos.</small></div></div>
+    <div class="panel form-panel"><div class="chart-heading"><div><span class="eyebrow">Medição</span><h2>Recalcular análises antigas</h2></div></div>
       <p class="muted" id="recalcInfo"></p>
       <div class="side-actions"><button class="btn secondary" id="recalc">Recalcular análises antigas</button></div>
       <p class="muted small-copy hidden" id="recalcOk" role="status"></p><p class="field-error hidden" id="recalcErr" role="alert"></p></div>
-    <div class="panel form-panel"><div class="chart-heading"><div><span class="eyebrow">Dados</span><h3>Cópia de segurança</h3></div></div>
+    <div class="panel form-panel"><div class="chart-heading"><div><span class="eyebrow">Dados</span><h2>Cópia de segurança</h2></div></div>
       <div class="muted">Os dados só existem neste telemóvel: guarda uma cópia de vez em quando. <details class="more-info"><summary>Saber mais</summary>Se o Safari os apagar ou perderes o telemóvel, perdem-se. A cópia é um ficheiro JSON com atletas, análises e testes de queda (os vídeos não entram). Para restaurar noutro telemóvel, escolhe o ficheiro aqui.</details></div>
       <div class="side-actions"><button class="btn primary" id="export">Guardar cópia</button><button class="btn secondary" id="import">Restaurar cópia…</button></div>
       <input id="importFile" type="file" accept="application/json,.json" class="hidden">
       <p class="muted small-copy" id="persist"></p>
       <p class="muted small-copy hidden" id="bkOk" role="status"></p><p class="field-error hidden" id="bkErr" role="alert"></p></div>
-    <div class="panel form-panel"><div class="chart-heading"><div><span class="eyebrow">Dados</span><h3>Resultados sem vídeo</h3></div></div>
-      <div class="muted">Para semanas de testes que não foram filmadas: importa um CSV com as colunas <b>atleta;exercicio;semana;mes;carga_kg;falhada</b> (separador “;”, vírgula ou ponto nos decimais). O mês é AAAA-MM.</div>
+    <div class="panel form-panel"><div class="chart-heading"><div><span class="eyebrow">Dados</span><h2>Resultados sem vídeo</h2></div></div>
+      <div class="muted">Para semanas de testes que não foram filmadas: importa um CSV com as colunas <b class="csv-cols">atleta;exercicio;semana;mes;carga_kg;falhada</b> (separador “;”, vírgula ou ponto nos decimais). O mês é AAAA-MM.</div>
       <div class="side-actions"><button class="btn secondary" id="csvImport">Importar CSV…</button></div>
       <input id="csvFile" type="file" accept=".csv,text/csv,text/plain" class="hidden">
       <div class="muted small-copy hidden" id="csvOk" role="status"></div><div class="field-error hidden" id="csvErr" role="alert"></div></div>
@@ -93,19 +92,18 @@ export async function more(): Promise<Screen> {
   })
   q(root, '#addAthlete').addEventListener('click', async () => {
     const inp = q<HTMLInputElement>(root, '#newName')
-    try { await addAthlete(repo, newId(), inp.value); inp.value = ''; await paintAthletes() } catch (err) { athFail(err) }
+    try { await addAthlete(repo, newId(), inp.value); inp.value = ''; await paintAthletes() } catch (err) { fieldError(inp, err instanceof Error ? err.message : String(err)) }
   })
   await paintAthletes()
 
   // --- valores por defeito ---
-  const defEx = q<HTMLSelectElement>(root, '#defEx'), defDiam = q<HTMLInputElement>(root, '#defDiam'), defErr = q(root, '#defErr')
+  const defEx = q<HTMLSelectElement>(root, '#defEx'), defDiam = q<HTMLInputElement>(root, '#defDiam')
   defEx.value = getPref('velo.exercise') && (getPref('velo.exercise') as string) in LIFTS ? getPref('velo.exercise')! : flow.exercise in LIFTS ? flow.exercise : 'supino'
   defDiam.value = String(flow.diameterCm)
   defEx.addEventListener('change', () => { setPref('velo.exercise', defEx.value); flow.exercise = defEx.value as LiftKey })
   defDiam.addEventListener('change', () => {
     const v = Number(defDiam.value)
-    if (!(v >= 10 && v <= 80)) { defErr.textContent = 'O diâmetro tem de estar entre 10 e 80 cm.'; defErr.classList.remove('hidden'); return }
-    defErr.classList.add('hidden')
+    if (!(v >= 10 && v <= 80)) { fieldError(defDiam, 'O diâmetro tem de estar entre 10 e 80 cm.'); return }
     setPref('velo.diameter', String(v)); flow.diameterCm = v
   })
 

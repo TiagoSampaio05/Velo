@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { GrayFrame } from '../../src/tracking/manager'
+import { CONFIRM_DTS } from '../../src/tracking/pair'
 
 /** Vídeos de teste reais (`test-videos/`, git-ignored) e descodificação via Python/OpenCV: o Node não lê HEVC. */
 export const videoPath = (name: string) => join(__dirname, '../../test-videos', name)
@@ -32,8 +33,8 @@ export function decode(name: string, t0: number, t1: number): Decoded {
   }
 }
 
-/** Os frames dos instantes `dts` (s) depois do primeiro: o que a calibração olha para confirmar o par de discos (~0,5 s). */
-export function framesAfter(v: Decoded, dts = [0.1, 0.2, 0.3, 0.4, 0.5]): GrayFrame[] {
+/** Os frames dos instantes `dts` (s) depois do primeiro: o que a calibração olha para confirmar o par de discos. */
+export function framesAfter(v: Decoded, dts = CONFIRM_DTS): GrayFrame[] {
   return dts.map(dt => v.times.findIndex(t => t >= v.times[0]! + dt)).filter(i => i > 0).map(i => v.frame(i))
 }
 

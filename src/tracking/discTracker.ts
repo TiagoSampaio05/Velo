@@ -1,5 +1,5 @@
 import { edgeField, trackDisc, trackPair, type Disc, type PairHint } from './disc'
-import { backNear, stablePair, type PairObs } from './pair'
+import { backNear, movedPair, type PairObs } from './pair'
 import type { GrayFrame } from './frame'
 import type { SampleState, StepResult, TrackSample } from './manager'
 import { ringAt, ringSearch, type Ring } from './ring'
@@ -152,7 +152,7 @@ export class DiscTracker {
     this.learnTries++
     const b = backNear(f, { x, y, r: this.r }, this.thrRef, true)
     if (b) this.seen.push({ dx: b.x - x, dy: b.y - y, ratio: b.r / this.r, fx: x, fy: y })
-    this.pair = stablePair(this.seen, { minSpread: 0.3 * this.r })
+    this.pair = movedPair(this.seen, this.r)
     if (this.pair) this.seen = []
   }
 
