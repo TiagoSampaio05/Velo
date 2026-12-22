@@ -29,8 +29,14 @@ describe('filtfilt', () => {
   test('40 Hz é praticamente eliminado', () => {
     expect(amp(filtfilt(sine(40, fs, n), 6, fs), 200, 800)).toBeLessThan(0.005)
   })
-  test('no corte o ganho ida e volta é 0,5 (−6 dB)', () => {
-    expect(amp(filtfilt(sine(6, fs, n), 6, fs), 200, 800)).toBeCloseTo(0.5, 2)
+  test('o corte real das duas passagens é o nominal: ganho 0,707 (−3 dB), a 6, 8 e 10 Hz e também a 30 fps', () => {
+    for (const [fc, hz] of [[6, 200], [8, 200], [10, 200], [6, 60], [8, 60], [6, 30], [8, 30], [9, 30]] as const) {
+      // amplitude por projeção em seno e cosseno: a 30 fps o máximo das amostras não apanha o pico do seno
+      const m = hz * 20, y = filtfilt(sine(fc, hz, m), fc, hz)
+      let a = 0, b = 0
+      for (let i = hz * 5; i < hz * 15; i++) { const w = (2 * Math.PI * fc * i) / hz; a += y[i]! * Math.sin(w); b += y[i]! * Math.cos(w) }
+      expect(Math.hypot(a, b) / (hz * 5), `${fc} Hz a ${hz} fps`).toBeCloseTo(Math.SQRT1_2, 2)
+    }
   })
   test('fase zero: o pico não se desloca', () => {
     const x = sine(1, fs, n)

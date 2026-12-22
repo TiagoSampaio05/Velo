@@ -73,4 +73,36 @@ test('abrir uma análise guardada (Início e Histórico), só com Incluir/Exclui
     await expect(page.locator('#body')).toContainText(antiga ? 'sem registo dos que tiveram confiança baixa' : /\d+ com confiança baixa ou recuperados/)
     await page.click('#again')
   }
+
+  // recalcular: as duas passam por análises da 0.6.0 (versão 1, outros valores, fronteiras noutros índices); a exclusão mantém-se
+  await page.evaluate(async () => {
+    const db: IDBDatabase = await new Promise(ok => { const r = indexedDB.open('velo'); r.onsuccess = () => ok(r.result) })
+    const st = db.transaction('series', 'readwrite').objectStore('series')
+    const all: any[] = await new Promise(ok => { const r = st.getAll(); r.onsuccess = () => ok(r.result) })
+    for (const s of all) {
+      s.versaoAlgoritmo = 1
+      for (const r of [...s.reps, ...s.naoContadas]) { r.s -= 2; r.e += 2; r.mpv = 9 }
+      await new Promise(ok => { st.put(s).onsuccess = ok })
+    }
+    db.close()
+  })
+  await page.locator('[data-screen=home]:visible').first().click()
+  await expect(page.locator('.home-recent')).toContainText('9,00 m/s')
+  await page.locator('.home-recent [data-open]', { hasText: '90,0 kg' }).click()
+  await expect(page.locator('#staleNote')).toBeVisible()
+  await expect(page.locator('#save')).toHaveText('Atualizar análise guardada')
+  await expect(page.locator('#save')).toBeEnabled()
+  await expect(page.locator('.rep-row:not(.rep-head)')).toHaveCount(1)
+  await page.click('#again')
+  await page.locator('[data-screen=settings]:visible').first().click()
+  await expect(page.locator('#recalcInfo')).toContainText('2 análises foram feitas com uma versão anterior')
+  await page.click('#recalc')
+  await page.getByRole('dialog').getByRole('button', { name: 'Recalcular', exact: true }).click()
+  await expect(page.locator('#recalcOk')).toHaveText('Recalculadas: 2.')
+  await expect(page.locator('#recalc')).toBeDisabled()
+  await page.locator('[data-screen=home]:visible').first().click()
+  await expect(page.locator('.home-recent')).not.toContainText('9,00 m/s')
+  await page.locator('.home-recent [data-open]', { hasText: '90,0 kg' }).click()
+  await expect(page.locator('#staleNote')).toBeHidden()
+  await expect(page.locator('.rep-row:not(.rep-head)')).toHaveCount(1)
 })

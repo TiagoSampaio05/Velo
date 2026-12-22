@@ -33,7 +33,14 @@ export function lowpass(x: number[], fc: number, fs: number): number[] {
   return y
 }
 
-/** Passa-baixo ida e volta (fase zero), com extremos refletidos para reduzir o efeito de borda. */
+/** Duas passagens de um Butterworth de 2.ª ordem baixam o corte (−3 dB) para esta fração do desenhado: (√2 − 1)^(1/4). */
+const TWO_PASS = 0.802
+
+/**
+ * Passa-baixo ida e volta (fase zero), com extremos refletidos para reduzir o efeito de borda. `fc` é o corte real (−3 dB) das duas
+ * passagens: cada uma desenha-se com fc ÷ 0,802. A divisão faz-se na frequência já corrigida da transformação bilinear (a tangente), para o
+ * corte ficar certo também a 30 fps, onde dividir os Hz diretamente o punha até ~15% acima.
+ */
 export function filtfilt(x: number[], fc: number, fs: number): number[] {
   const n = x.length
   if (n < 4) return x.slice()
@@ -42,8 +49,9 @@ export function filtfilt(x: number[], fc: number, fs: number): number[] {
   for (let i = p; i > 0; i--) e.push(2 * x[0]! - x[i]!)
   for (let i = 0; i < n; i++) e.push(x[i]!)
   for (let i = n - 2; i >= n - 1 - p; i--) e.push(2 * x[n - 1]! - x[i]!)
-  let y = lowpass(e, fc, fs).reverse()
-  y = lowpass(y, fc, fs).reverse()
+  const fd = (Math.atan(Math.tan((Math.PI * fc) / fs) / TWO_PASS) * fs) / Math.PI
+  let y = lowpass(e, fd, fs).reverse()
+  y = lowpass(y, fd, fs).reverse()
   return y.slice(p, p + n)
 }
 

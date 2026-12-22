@@ -1,5 +1,6 @@
 import { addAthlete, deleteAthlete, renameAthlete, summarize } from '../../storage/athletes'
 import { newId } from '../../storage/id'
+import { countStale, recalcAll } from '../../storage/recalc'
 import { requestPersistence } from '../../storage/repo'
 import { LIFTS, type LiftKey } from '../../analysis/exercises'
 import { importResultsCsv } from '../importCsv'
@@ -40,6 +41,10 @@ export async function more(): Promise<Screen> {
       <div class="field"><label for="defEx">Exercício por defeito</label><div class="select-wrap"><select id="defEx">${(Object.keys(LIFTS) as LiftKey[]).map(k => `<option value="${k}">${LIFTS[k].nome}</option>`).join('')}</select><span>⌄</span></div></div>
       <div class="field"><label for="defDiam">Diâmetro do disco</label><div class="input-unit"><input id="defDiam" type="number" inputmode="decimal" min="10" max="80" step="0.5"><span>cm</span></div><small class="hint">45 cm nos discos olímpicos. Mede e altera se usares discos mais pequenos.</small></div>
       <p class="field-error hidden" id="defErr" role="alert"></p></div>
+    <div class="panel form-panel"><div class="chart-heading"><div><span class="eyebrow">Medição</span><h3>Recalcular análises antigas</h3></div></div>
+      <p class="muted" id="recalcInfo"></p>
+      <div class="side-actions"><button class="btn secondary" id="recalc">Recalcular análises antigas</button></div>
+      <p class="muted small-copy hidden" id="recalcOk" role="status"></p><p class="field-error hidden" id="recalcErr" role="alert"></p></div>
     <div class="panel form-panel"><div class="chart-heading"><div><span class="eyebrow">Dados</span><h3>Cópia de segurança</h3></div></div>
       <div class="muted">Os dados só existem neste telemóvel: guarda uma cópia de vez em quando. <details class="more-info"><summary>Saber mais</summary>Se o Safari os apagar ou perderes o telemóvel, perdem-se. A cópia é um ficheiro JSON com atletas, análises e testes de queda (os vídeos não entram). Para restaurar noutro telemóvel, escolhe o ficheiro aqui.</details></div>
       <div class="side-actions"><button class="btn primary" id="export">Guardar cópia</button><button class="btn secondary" id="import">Restaurar cópia…</button></div>
@@ -104,6 +109,27 @@ export async function more(): Promise<Screen> {
     setPref('velo.diameter', String(v)); flow.diameterCm = v
   })
 
+  // --- recalcular ---
+  const recalc = q<HTMLButtonElement>(root, '#recalc')
+  const paintRecalc = async () => {
+    const n = await countStale(repo)
+    q(root, '#recalcInfo').textContent = n ? `${n} ${n === 1 ? 'análise foi feita' : 'análises foram feitas'} com uma versão anterior do cálculo: até recalcular, não ${n === 1 ? 'se compara' : 'se comparam'} bem com as novas.` : 'Todas as análises estão com a versão atual do cálculo.'
+    recalc.disabled = n === 0
+  }
+  recalc.addEventListener('click', async () => {
+    const ok_ = q(root, '#recalcOk'), err_ = q(root, '#recalcErr')
+    ok_.classList.add('hidden'); err_.classList.add('hidden')
+    if (!(await confirmDialog('Recalcular as análises antigas?', '<p>As velocidades, forças e potências guardadas são substituídas pelas da versão atual do cálculo, a partir das trajetórias guardadas. As repetições que incluíste ou excluíste ficam como as deixaste.</p>', 'Recalcular'))) return
+    recalc.disabled = true
+    try {
+      const r = await recalcAll(repo)
+      ok_.textContent = `Recalculadas: ${r.feitas}.${r.comOutrasReps ? ` Em ${r.comOutrasReps} mudou o número de repetições: confirma-as no Histórico.` : ''}${r.falhadas ? ` ${r.falhadas} ${r.falhadas === 1 ? 'ficou como estava, por não dar' : 'ficaram como estavam, por não darem'} resultado com a trajetória guardada.` : ''}`
+      ok_.classList.remove('hidden')
+    } catch (e) { err_.textContent = `Não consegui recalcular: ${e instanceof Error ? e.message : e}. Ficou tudo como estava.`; err_.classList.remove('hidden') }
+    await paintRecalc()
+  })
+  await paintRecalc()
+
   // --- armazenamento persistente ---
   const persist = q(root, '#persist')
   void (async () => {
@@ -142,7 +168,7 @@ export async function more(): Promise<Screen> {
         `<p>Cópia de ${b.exportadoEm ? b.exportadoEm.slice(0, 10) : 'data desconhecida'}.</p><p>Vai acrescentar: <b>${resumo(r, 'novos')}</b>.</p><p>Vai substituir (mesmo id): <b>${resumo(r, 'substituidos')}</b>.</p>${resumo(r, 'mantidos') === 'nada' ? '' : `<p>Fica como está, por já teres uma versão mais recente: <b>${resumo(r, 'mantidos')}</b>.</p>`}${athleteLines(por)}<p class="muted">Os atletas juntam-se pelo id, não pelo nome. Não apaga nada do que já tens.</p>`, 'Restaurar')
       if (!sim) return
       const feito = await importBackup(repo, b)
-      await paintAthletes()
+      await paintAthletes(); await paintRecalc()
       say(`Cópia restaurada: acrescentei ${resumo(feito, 'novos')}; substituí ${resumo(feito, 'substituidos')}.`)
     } catch (e) { say(e instanceof Error ? e.message : String(e), true) }
   })

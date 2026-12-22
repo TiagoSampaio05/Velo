@@ -39,7 +39,7 @@ Lê o que a tarefa pedir, não tudo:
 
 - SI; g = 9,81 m/s²; y positivo para cima. Massa = barra + discos, em kg.
 - Tempo real = tempo do ficheiro ÷ fator de câmara lenta (fps de gravação ÷ fps do ficheiro). O fator pergunta-se: os metadados do .mov não o dizem.
-- Filtro: Butterworth de 2.ª ordem, ida e volta, depois de reamostrar. Corte nominal de 6 Hz (agachamento, meio agachamento, supino), 8 Hz (olímpicos), 10 Hz (queda), sempre abaixo de 0,3 × fs. O corte real das duas passagens é ~20% mais baixo (ver `RESULTADOS.md`).
+- Filtro: Butterworth de 2.ª ordem, ida e volta, depois de reamostrar. Corte de 6 Hz (agachamento, meio agachamento, supino), 8 Hz (olímpicos), 10 Hz (queda), sempre abaixo de 0,3 × fs. É o corte real (−3 dB) das duas passagens: cada uma desenha-se com fc ÷ 0,802 (`filtfilt`).
 - Velocidade e aceleração por diferenças centrais.
 - Subida: velocidade vertical positiva, com deslocamento mínimo de 12 cm (agachamento), 10 (meio agachamento), 8 (supino), 25 (arranque), 20 (metida), 10 (arremesso).
 - **Deslocamento** = do ponto mais baixo ao mais alto da subida. **Descida** = de pé (ou braços esticados) ao fundo.

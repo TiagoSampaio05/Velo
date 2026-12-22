@@ -1,14 +1,16 @@
 import { analyseLift, isCounted, velocityLoss, type LiftResult, type Rep } from '../../analysis/lift'
+import { decidedAscents, decisionsOf, savedDecisions } from '../../analysis/decisions'
 import { plausibilityIssues, savedIssues } from '../../analysis/plausibility'
 import { findWeek, monthOf, weekNameFor } from '../../analysis/testWeeks'
 import { RULES } from '../../analysis/validity'
 import { DROP, LIFTS } from '../../analysis/exercises'
 import { ALGORITHM_VERSION } from '../../analysis/version'
-import { maxTilt, tiltSeries } from '../../analysis/tilt'
+import { tiltSeries } from '../../analysis/tilt'
 import { olympicFrontMetrics } from '../../analysis/olympicFront'
 import { requestPersistence } from '../../storage/repo'
 import type { Series } from '../../storage/model'
 import { newId } from '../../storage/id'
+import { isStale } from '../../storage/recalc'
 import { navigate, type Screen } from '../app'
 import { pathChart, responsive, tiltChart, velocityChart } from '../charts'
 import { db } from '../db'
@@ -61,14 +63,14 @@ export function results(): Screen {
   const tiltCm = isFront ? tiltSeries(flow.samples, r.t, flow.slow) : [] // com o tempo do ficheiro posto na escala da trajetória (corte do início e câmara lenta)
   const olyFront = isFront && oly // experimental
   const frontDiff = isFront && flow.front ? Math.abs(flow.front.l.h - flow.front.r.h) / ((flow.front.l.h + flow.front.r.h) / 2) : null
-  /** Todas as subidas detetadas, por ordem; o utilizador pode incluir ou excluir cada uma (as métricas recalculam). */
-  const ascents: Rep[] = r.ascents.map(a => ({ ...a, ...(isFront ? { incl: maxTilt(tiltCm, a) } : {}) }))
-  // as decisões do utilizador (também as recuperadas do rascunho): a subida fica como ele a deixou
-  for (const d of flow.decisions) {
-    const a = ascents.find(x => x.s === d.s)
-    if (a) { a.contada = d.contada; a.manual = true; a.rotulo = d.rotulo; a.motivo = d.motivo }
-  }
   const saved = flow.saved
+  // decisões do utilizador: as desta análise (também as do rascunho) ou, numa guardada acabada de abrir, as que ficaram com ela.
+  // Um rascunho da 0.6.0 ainda as tem pelo índice do início da subida: 0,1 s depois já se está dentro dela com qualquer filtro
+  const decisions = flow.decisions.length || !saved ? flow.decisions.map(d => ('t' in d ? d : { ...(d as { contada: boolean }), t: r.t[(d as { s: number }).s]! + 0.1 })) : savedDecisions(saved, r.fs)
+  /** Todas as subidas detetadas, por ordem; o utilizador pode incluir ou excluir cada uma (as métricas recalculam). */
+  const ascents = decidedAscents(r, isFront ? tiltCm : null, decisions)
+  /** Guardada com uma versão anterior do cálculo: aqui já se vê com a atual. */
+  const stale = !!saved && isStale(saved)
   const when = fmtWhen(flow.analysedAt)
   const lowConf = flow.samples.filter(s => s.state !== 'good').length
   /** Uma análise guardada antiga não diz que frames foram incertos. */
@@ -94,6 +96,7 @@ export function results(): Screen {
     </div>
     <div class="save-row"><button class="btn primary" id="save">Guardar análise</button></div>
     <p class="field-error hidden" id="saveErr" role="alert"></p>
+    <p class="muted small-copy hidden" id="staleNote">Esta análise foi guardada com uma versão anterior do cálculo. Os valores em baixo já são os da versão atual: “Atualizar” guarda-os. Para todas de uma vez: Definições › Recalcular análises antigas.</p>
     <div id="body"></div>
   </section>`)
 
@@ -176,7 +179,7 @@ export function results(): Screen {
     a.contada = !isCounted(a)
     a.manual = true
     if (!a.contada && !a.rotulo) { a.rotulo = 'excluída'; a.motivo = 'Excluída por ti' }
-    flow.decisions = ascents.filter(x => x.manual).map(x => ({ s: x.s, contada: isCounted(x), rotulo: x.rotulo, motivo: x.motivo }))
+    flow.decisions = decisionsOf(ascents, r.fs)
     if (!savedId) void saveDraft()
     q(root, '#saveErr').classList.add('hidden')
     const sv = q<HTMLButtonElement>(root, '#save')
@@ -211,7 +214,8 @@ export function results(): Screen {
     q(root, '#again').textContent = 'Voltar'
     q(root, '#again').addEventListener('click', () => { resetFlow(); void navigate('history') })
     q(root, '#nextSet').classList.add('hidden'); q(root, '#testBox').classList.add('hidden')
-    save.disabled = true; save.textContent = 'Guardada ✓'; save.classList.replace('primary', 'secondary')
+    if (stale) q(root, '#staleNote').classList.remove('hidden') // "Atualizar" fica logo disponível
+    else { save.disabled = true; save.textContent = 'Guardada ✓'; save.classList.replace('primary', 'secondary') }
   } else {
     q(root, '#again').addEventListener('click', async () => { if (await confirmLeave()) { void clearDraft(); resetFlow(); void navigate('new') } })
     q(root, '#nextSet').addEventListener('click', async () => { if (await confirmLeave()) { void clearDraft(); nextSeries(); void navigate('new') } })
@@ -249,7 +253,7 @@ export function results(): Screen {
       savedId = s.id
       if (!saved) await clearDraft()
       void requestPersistence()
-      save.textContent = 'Guardado ✓'; save.classList.replace('primary', 'secondary')
+      save.textContent = 'Guardado ✓'; save.classList.replace('primary', 'secondary'); q(root, '#staleNote').classList.add('hidden')
       return true
     } catch (e) {
       save.disabled = false; save.textContent = savedId ? 'Atualizar análise guardada' : 'Guardar análise'

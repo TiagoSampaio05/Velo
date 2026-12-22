@@ -1,4 +1,5 @@
 import type { Series } from '../storage/model'
+import { samplesOf } from '../storage/recalc'
 import { navigate } from './app'
 import { flow, resetFlow } from './state'
 
@@ -22,13 +23,10 @@ export const strangeNote = (n: number): string => n ? `<p class="field-error not
 /** Abre uma análise guardada nos Resultados (recalcula-se das amostras guardadas; Incluir/Excluir e "Atualizar" funcionam). */
 export function openSaved(s: Series, athleteName: string, day: string): void {
   resetFlow()
-  const inc = s.trajetoria.inclinacao
   Object.assign(flow, {
     saved: s, athleteId: s.atletaId, athleteName, exercise: s.exercicio, massKg: s.cargaKg, slow: s.fatorCamaraLenta, fileFps: s.fpsFicheiro,
     mPerPx: s.metrosPorPixel, view: s.vista, analysedAt: s.guardadaEm ?? day,
-    samples: s.trajetoria.t.map((t, i) => ({ t, x: s.trajetoria.x[i]!, y: s.trajetoria.y[i]!, conf: s.trajetoria.confianca[i] ?? 1, state: s.trajetoria.estado?.[i] ?? 'good' as const, ...(inc ? { tilt: inc[i] ?? 0 } : {}) })),
-    // o que o utilizador (ou as regras) deixou de fora, e o que ele incluiu à mão, para as subidas ficarem como estavam
-    decisions: [...(s.naoContadas ?? []).map(a => ({ s: a.s, contada: false, rotulo: a.rotulo, motivo: a.motivo })), ...s.reps.filter(r => r.manual).map(r => ({ s: r.s, contada: true }))],
+    samples: samplesOf(s.trajetoria), // as decisões do utilizador vêm de `saved` (results.ts)
   })
   void navigate('results')
 }

@@ -120,6 +120,7 @@ erDiagram
     number fatorSugerido }
 ```
 
+- **Recalcular** (`storage/recalc.ts`): refaz as análises com `versaoAlgoritmo` anterior a partir da trajetória guardada. As decisões do utilizador (`analysis/decisions.ts`) encontram a subida pelo instante do pico.
 - Loja `drafts`: um só rascunho, a análise por guardar, para sobreviver a um recarregamento.
 - Loja `sprints`: criada, sem uso (sprint adiado).
 - De frente, `y` guarda-se já em milímetros (`metrosPorPixel` = 0,001) e `x` é 0.
@@ -131,10 +132,10 @@ erDiagram
 
 | Pasta | O que tem |
 | --- | --- |
-| `src/analysis` | Funções puras. `exercises` (parâmetros de cada exercício), `signal`, `trajectory`, `lift`, `validity`, `plausibility`, `profiles`, `history`, `testWeeks`, `tilt`, `olympicFront`, `dropTest`, `autotrim`, `views`, `version`; `sprint` está pronto e sem ecrã |
+| `src/analysis` | Funções puras. `exercises` (parâmetros de cada exercício), `signal`, `trajectory`, `lift`, `validity`, `plausibility`, `profiles`, `history`, `testWeeks`, `tilt`, `olympicFront`, `dropTest`, `autotrim`, `views`, `decisions` (o que o utilizador incluiu ou excluiu), `version`; `sprint` está pronto e sem ecrã |
 | `src/tracking` | Visão por computador e o worker. `disc`, `pair`, `ellipse`, `ring`, `discTracker` (de lado); `frontDisc`, `perspective` (de frente); `manager`, `ncc` (bola); `worker`, `client`, `protocol` |
 | `src/video` | Leitura de frames, fps e fator de câmara lenta |
-| `src/storage` | IndexedDB, cópias, CSV, apagar, resultados sem vídeo |
+| `src/storage` | IndexedDB, verificação dos registos, cópias, CSV, apagar, recalcular, resultados sem vídeo |
 | `src/ui` | Navegação (`app`), estado da análise em curso (`state`), gráficos, guias, diálogos; um ficheiro por ecrã em `screens/` |
 | `tests` | Unitários por módulo; `synthetic/` (vídeos gerados, resposta conhecida); `integration/` (vídeos reais, só no Mac); `e2e/` (Playwright) |
 

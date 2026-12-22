@@ -5,6 +5,12 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e 
 
 ## [Por lançar]
 
+### Alterado
+- **Filtro (`ALGORITHM_VERSION` 2): o corte real passa a ser o nominal** (6, 8 e 10 Hz; era ~20% mais baixo). Nos vídeos reais a VM e a VMP ficam quase iguais, o pico sobe até 1,7% e a potência de pico até 3,6%. Nos sintéticos de lado o viés negativo da VM desaparece em média (supino −1,4% → +0,4%); de frente a VM sai um pouco mais alta e um caso passa o critério de 5% (falha conhecida, em `docs/RESULTADOS.md`).
+
+### Adicionado
+- **Recalcular análises antigas** (Definições): refaz as análises e os testes de queda guardados com uma versão anterior do cálculo, a partir das trajetórias. As repetições incluídas ou excluídas à mão mantêm-se. Diz quantas mudaram de número de repetições e quantas não deram. Uma análise antiga aberta mostra já os valores novos e deixa guardá-los.
+
 ### Corrigido
 - **Atualização da app:** a primeira análise depois de uma release podia dar 404, porque a versão nova entrava com a app aberta e apagava os ficheiros da versão em uso. Agora fica à espera: entra ao tocar em **"Nova versão disponível · Atualizar"** (Início, Histórico e Definições, nunca a meio de uma análise) ou ao reabrir a app.
 - **"Atualizar análise guardada" já não apaga os avisos "a verificar":** o estado de cada frame, o achatamento do disco e, de frente, a diferença entre os dois discos guardam-se com a análise. Nas análises antigas, que não têm esses dados, ficam os avisos que já tinham, e os Resultados dizem que não há registo dos frames incertos em vez de mostrar 0.

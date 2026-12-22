@@ -2,6 +2,44 @@
 
 O caderno de laboratório da Velo: o que se mediu, em que condições, o que falhou e porquê. As decisões que saíram daqui estão no [`PLANO.md`](PLANO.md). Entradas novas no topo, com data; as antigas não se reescrevem: se uma conclusão mudar, acrescenta-se uma entrada nova e anota-se a antiga.
 
+## Filtro corrigido na app: antes e depois (2026-12-22, `ALGORITHM_VERSION` 2)
+
+O corte real das duas passagens passa a ser o nominal (6, 8 e 10 Hz). Cada passagem desenha-se com `fc ÷ 0,802`, dividindo a frequência já corrigida da transformação bilinear, `tan(π·fc/fs)`, e não os Hz: a 60 fps é quase igual, mas a 30 fps dividir os Hz dava 9,0 Hz em vez de 8 e 10,4 em vez de 9, acima do limite de 0,3 × fs. Entre as duas formas, nos vídeos reais VM, VMP e pico mudam menos de 0,2%; nos sintéticos a VM chega a mudar 2% (0,429 contra 0,437 m/s), por a fronteira da subida saltar um frame. Testado com senos em `signal.test.ts` (−3 dB no nominal a 30, 60 e 200 fps).
+
+Medido sobre os mesmos trajetos, guardados uma vez e analisados com o filtro antigo e o novo.
+
+**Vídeos reais** (sem referência de velocidade: mostra quanto muda, não quem tem razão):
+
+| Vídeo | VM (m/s) | VMP (m/s) | Pico (m/s) | Potência de pico (W) |
+| --- | --- | --- | --- | --- |
+| Agachamento 70 kg | 0,510 → 0,510 | 0,514 → 0,514 | 1,207 → 1,227 | 1057 → 1095 |
+| Agachamento, cópia 2 Mb/s | 0,496 → 0,497 | 0,500 → 0,500 | 1,175 → 1,185 | 988 → 1001 |
+| Agachamento, cópia CRF 27 | 0,514 → 0,515 | 0,516 → 0,516 | 1,203 → 1,222 | 1048 → 1079 |
+| Supino 55 kg, rep. 1 | 0,697 → 0,698 | 0,715 → 0,716 | 1,120 → 1,124 | 688 → 694 |
+| Supino 55 kg, rep. 2 | 0,523 → 0,524 | 0,523 → 0,524 | 0,774 → 0,775 | 427 → 428 |
+| Supino, cópia 2 Mb/s, rep. 1 | 0,695 → 0,696 | 0,706 → 0,707 | 1,097 → 1,098 | 672 → 675 |
+| Supino, cópia 2 Mb/s, rep. 2 | 0,522 → 0,523 | 0,522 → 0,523 | 0,762 → 0,764 | 421 → 425 |
+| Barra falsa, subida 1 | 0,730 → 0,718 | 0,730 → 0,718 | 1,192 → 1,194 | 263 → 270 |
+| Barra falsa, subida 2 | 0,862 → 0,862 | 0,862 → 0,862 | 1,469 → 1,470 | 312 → 312 |
+
+Deslocamento: muda 0,1 cm ou menos. Queda real: g 10,065 → 10,067 m/s² (o ajuste usa a posição por filtrar; só muda a janela).
+
+**Sintéticos, erro face ao valor certo** (mínimo a máximo, e média; todas as variantes):
+
+| | VM antes | VM depois | Pico antes | Pico depois | Mudança da VMP (média) |
+| --- | --- | --- | --- | --- | --- |
+| Agachamento, de lado (34 subidas) | −1,8 a +0,3 (−1,0) | −1,7 a +2,8 (+0,8) | −0,3 a +1,8 (+0,4) | −0,3 a +1,8 (+0,4) | +1,8% |
+| Meio agachamento, de lado (34) | −3,8 a +0,1 (−1,3) | −2,0 a +1,7 (+0,5) | −0,2 a +2,3 (+0,4) | −0,2 a +2,6 (+0,4) | +1,8% |
+| Supino, de lado (34) | −3,9 a +1,7 (−1,4) | −2,0 a +1,7 (+0,4) | −0,3 a +1,9 (+0,4) | −0,3 a +1,9 (+0,4) | +1,9% |
+| Agachamento, de frente (10) | −0,1 a +3,5 (+1,0) | +0,1 a **+5,0** (+1,7) | +1,0 a +3,2 (+1,8) | +1,3 a +3,2 (+1,9) | +0,7% |
+| Meio agachamento, de frente (10) | −0,3 a +3,3 (+0,8) | −0,3 a +5,0 (+1,2) | +0,7 a +3,3 (+1,8) | +0,8 a +3,5 (+1,8) | +0,4% |
+| Supino, de frente (10) | −2,3 a +1,8 (+0,4) | −0,4 a +3,4 (+1,2) | +1,2 a +2,4 (+1,7) | +1,1 a +2,3 (+1,7) | +0,8% |
+| Olímpicos, de frente (4 por exercício, o mesmo movimento) | −0,7 a +3,3 (+0,6) | −0,7 a +4,4 (+1,1) | −0,6 a +3,3 (+1,6) | −0,4 a +3,5 (+1,7) | +0,5% |
+
+A VMP não tem valor certo calculado nos sintéticos, por isso só se mostra quanto mudou. De lado o viés negativo da VM desaparece em média e o erro máximo baixa de 3,9% para 2,8%. De frente, onde a VM já saía a mais, **piora** um pouco. Em nenhum caso mudaram as subidas detetadas nem as que contam.
+
+**Falha conhecida:** agachamento de frente com aproximação de ±2%, 2.ª repetição: VM +5,03% (era +3,5%), fora do critério de 5%. São dois erros que já existiam e se somam: o deslocamento sai 2% acima (a escala muda com a aproximação e a correção de perspetiva não a apanha toda) e a subida dura 3% menos do que devia (o limiar de 0,01 m/s no início e no fim). O filtro antigo alongava a subida e tapava parte disto. O critério não se afrouxou: só essa verificação está em `KNOWN_FAILING` (`front.test.ts`), e o teste avisa quando deixar de falhar.
+
 ## Comparação com medições à parte: a hipótese do erro de escala não se confirma (2026-12-22)
 
 Desde 2026-12-18 assumia-se que o deslocamento saía ~4–6% acima do real por a escala estar errada (o círculo do disco um pouco por dentro do rebordo). Verificado nos dois vídeos reais, com o código da 0.6.0:
@@ -21,6 +59,8 @@ Desde 2026-12-18 assumia-se que o deslocamento saía ~4–6% acima do real por a
 **Conclusão:** não mexer na escala. A fita decide, comparada com a **descida**, repetição a repetição.
 
 ## Filtro: o corte real é mais baixo do que o nominal (2026-12-22)
+
+> **Corrigido no mesmo dia:** já está na app, ver "Filtro corrigido na app", em cima.
 
 O Butterworth passa duas vezes (ida e volta) e cada passagem atenua: com 6 Hz nominais o corte real (−3 dB) é **4,9 Hz**; com 8 Hz, 6,5; com 10 Hz, 8,3 (medido com senos em `filtfilt`). A correção habitual é desenhar o filtro com `fc ÷ 0,802`. Experiência, sem mexer na app:
 
