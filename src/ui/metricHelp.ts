@@ -3,10 +3,10 @@ import { el } from './dom'
 import { mdSections, mdToHtml } from './md'
 import { openModal } from './overlay'
 
-export type MetricKey = 'vm' | 'vmp' | 'pico' | 'perda' | 'forca' | 'potencia'
+export type MetricKey = 'vm' | 'vmp' | 'pico' | 'perda' | 'forca' | 'potencia' | 'deslocamento' | 'descida'
 
 /** Título de cada métrica em docs/guia/metricas.md (a explicação vive lá, partilhada com o README). */
-const HEADING: Record<MetricKey, string> = { vm: 'VM', vmp: 'VMP', pico: 'Pico', perda: 'Perda de velocidade', forca: 'Força', potencia: 'Potência' }
+const HEADING: Record<MetricKey, string> = { vm: 'VM', vmp: 'VMP', pico: 'Pico', perda: 'Perda de velocidade', forca: 'Força', potencia: 'Potência', deslocamento: 'Deslocamento', descida: 'Descida' }
 
 const { sections } = mdSections(metricsMd)
 const caveat = mdSections(metricsMd).intro

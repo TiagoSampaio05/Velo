@@ -122,7 +122,7 @@ body{font-size:16px;line-height:1.5}
 .big-metric{font-family:"DM Sans",system-ui,-apple-system,sans-serif}
 .metric-card{min-height:112px}
 .rep-table{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin}
-.rep-row{min-width:1040px;grid-template-columns:70px 105px 115px 110px 125px 145px 155px 145px;gap:12px;font-size:14px}
+.rep-row{min-width:1165px;grid-template-columns:70px 105px 115px 110px 125px 125px 145px 155px 145px;gap:12px;font-size:14px}
 .rep-head{font-size:13px}
 .rep-row.best{background:color-mix(in srgb,var(--accent) 12%,var(--panel))}
 .velocity-chart svg{overflow:visible}
@@ -159,7 +159,7 @@ body{font-size:16px;line-height:1.5}
   .metric-card>span,.record-card>span{font-size:13px}
   .metric-card em,.record-card em{font-size:14px}
   .rep-table{margin-right:-15px;padding-right:15px}
-  .rep-row{min-width:1040px;display:grid;grid-template-columns:70px 105px 115px 110px 125px 145px 155px 145px}
+  .rep-row{min-width:1165px;display:grid;grid-template-columns:70px 105px 115px 110px 125px 125px 145px 155px 145px}
   .rep-head{font-size:13px}
   .mobile-nav button{font-size:12px}
   .picker{font-size:13px;min-height:44px}
@@ -425,3 +425,6 @@ button:active,.btn:active,.list-row:active,.open-row:active,[role=button]:active
 .update-bar{display:none}
 body:is([data-at=home],[data-at=history],[data-at=settings]) .update-bar:not(.hidden){display:flex;align-items:center;justify-content:space-between;gap:14px;margin:14px 14px 0;padding:4px 16px;border-radius:14px;background:var(--dark);color:#fff}
 .update-bar button{min-height:44px;padding:0 8px;color:var(--accent)}
+/* cinco métricas nos Resultados (com a descida): numa linha só, ou aos pares com a última a toda a largura */
+.metric-grid:has(>:nth-child(5):last-child){grid-template-columns:repeat(5,1fr)}
+@media(max-width:1100px){.metric-grid:has(>:nth-child(5):last-child){grid-template-columns:repeat(2,1fr)}.metric-grid>:nth-child(5):last-child{grid-column:1/-1}}

@@ -9,6 +9,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e 
 - **Filtro (`ALGORITHM_VERSION` 2): o corte real passa a ser o nominal** (6, 8 e 10 Hz; era ~20% mais baixo). Nos vídeos reais a VM e a VMP ficam quase iguais, o pico sobe até 1,7% e a potência de pico até 3,6%. Nos sintéticos de lado o viés negativo da VM desaparece em média (supino −1,4% → +0,4%); de frente a VM sai um pouco mais alta e um caso passa o critério de 5% (falha conhecida, em `docs/RESULTADOS.md`).
 
 ### Adicionado
+- **Descida nos Resultados**, ao lado do deslocamento (cartão e tabela), e no CSV (coluna nova `descida_m`, logo depois de `deslocamento_m`: as colunas seguintes avançam uma). Vai do ponto mais alto antes da repetição até ao fundo, e é o valor a comparar com a fita métrica. Não há nos olímpicos. As análises antigas ganham-na ao recalcular. Tocar em "Deslocamento" ou "Descida" explica a diferença.
 - **Recalcular análises antigas** (Definições): refaz as análises e os testes de queda guardados com uma versão anterior do cálculo, a partir das trajetórias. As repetições incluídas ou excluídas à mão mantêm-se. Diz quantas mudaram de número de repetições e quantas não deram. Uma análise antiga aberta mostra já os valores novos e deixa guardá-los.
 
 ### Corrigido

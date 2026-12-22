@@ -15,7 +15,10 @@ A velocidade vertical mais alta da subida. É a métrica principal nos olímpico
 A queda da VMP ao longo da série: (melhor VMP − VMP da última repetição) ÷ melhor VMP, em %. Quanto maior, mais fadiga. Só aparece com 2 ou mais repetições e não se aplica aos olímpicos.
 
 ## Deslocamento
-Do ponto mais baixo ao ponto mais alto da subida. No agachamento pode passar uns centímetros da altura de pé, se a barra ainda subir no fim da repetição. Por isso não é a profundidade: para comparar com uma fita métrica, mede a descida (de pé ao fundo).
+Do ponto mais baixo ao ponto mais alto da subida. No agachamento pode passar uns centímetros da altura de pé, se a barra ainda subir no fim da repetição. Por isso não é a profundidade: essa é a descida.
+
+## Descida
+Do ponto mais alto antes da repetição até ao fundo. É a profundidade, e é com ela que se compara uma fita métrica: mede a altura da barra de pé (no supino, com os braços esticados) e no fundo. A partir da segunda repetição conta desde o ponto mais alto do fim da anterior, que pode ficar uns centímetros acima da altura de pé. Não aparece nos olímpicos.
 
 ## Força
 Força média na fase propulsiva e força de pico, em newtons: massa total × (g + aceleração). É a força aplicada na barra, não a força no chão.

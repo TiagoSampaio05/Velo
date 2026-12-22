@@ -11,6 +11,8 @@ export interface Rep {
   tpv: number; dur: number
   /** Deslocamento da subida, em m. */
   disp: number
+  /** Descida: do ponto mais alto antes da subida (desde o fim da subida anterior, ou o início do vídeo) até ao fundo, em m. É com ela que se compara uma fita métrica. Ausente nos olímpicos e nas análises por recalcular. */
+  desc?: number
   /** Força média (fase propulsiva) e de pico, em N; potência média e de pico, em W. */
   fm: number; fp: number; pm: number; pp: number
   /** false = subida detetada mas não contada (ver `classifyAscents`). Ausente = contada. */

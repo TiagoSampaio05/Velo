@@ -16,7 +16,7 @@ test('o guia tem 3 ou 4 passos curtos, lidos de docs/guia, cada um com título e
 })
 
 test('cada métrica dos Resultados tem explicação em docs/guia/metricas.md', () => {
-  for (const k of ['vm', 'vmp', 'pico', 'perda', 'forca', 'potencia'] as MetricKey[]) {
+  for (const k of ['vm', 'vmp', 'pico', 'perda', 'forca', 'potencia', 'deslocamento', 'descida'] as MetricKey[]) {
     const t = metricText(k)
     expect(t, k).not.toBeNull()
     expect(t!.html.length).toBeGreaterThan(40)

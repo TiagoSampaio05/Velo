@@ -24,7 +24,7 @@ A app mede a velocidade, a força e a potência da barra, e a velocidade no spri
 | Seguimento em frame reduzido | Não entra (2026-12-17): mudou o pico em 1% a 8% no vídeo real, ver "Seguimento em frame reduzido" em `RESULTADOS.md` |
 | Meio agachamento (2026-12-18) | Exercício à parte do agachamento (`meioAgach`): fc 6 Hz, subida mínima 10 cm, duração mínima 0,3 s (palpites), velocidade mínima do 1RM 0,33 m/s (Conceição et al. 2016: 1RM com VMP 0,33 ± 0,05 no meio agachamento, 0,29 no completo; aproximado, a afinar por atleta), limite de plausibilidade 55 cm. Mesmas regras de tirar/pousar e passos de saída. Nunca se mistura com o agachamento. Só validado com sintéticos (subidas de 35 cm), nenhum vídeo real |
 | Rebordo do disco (2026-12-18) | As arestas usam também a cor (R−G e B−(R+G)/2), com o canal mais forte por pixel; o disco é o círculo com mais contorno visível (cobertura² × raio) sem um círculo concêntrico maior e forte à volta; no seguimento fica o círculo mais perto da previsão (o disco da frente). Ver "Primeiro vídeo de ginásio" em `RESULTADOS.md` |
-| Deslocamento da subida (esclarecido a 2026-12-22) | Vai do ponto mais baixo ao **mais alto**, incluindo o que a barra passa acima da altura de pé no fim da subida. Não é a profundidade: essa é a **descida** (de pé ao fundo) e é com ela que se compara a fita métrica |
+| Deslocamento da subida (esclarecido a 2026-12-22) | Vai do ponto mais baixo ao **mais alto**, incluindo o que a barra passa acima da altura de pé no fim da subida. Não é a profundidade: essa é a **descida** (de pé ao fundo) e é com ela que se compara a fita métrica. Desde 2026-12-22 os Resultados e o CSV (`descida_m`) mostram as duas: a descida vai do ponto mais alto antes da repetição (desde o fim da subida anterior) até ao fundo. Não se mostra nos olímpicos, onde a barra sai do chão |
 
 ## Utilizadores e plataforma
 
@@ -207,7 +207,7 @@ As velocidades validam-se com cinco testes, do mais barato ao mais exigente. Os 
 | Teste | Como se faz | Critério proposto |
 | --- | --- | --- |
 | Queda livre | Deixar cair uma bola de uma altura conhecida, no plano onde estaria a barra; o resultado certo é 9,81 m/s² | Aceleração medida a menos de 5% de 9,81 m/s² |
-| Deslocamento | Fita na altura da barra **de pé e no fundo** (supino: braços esticados e no peito), comparada com a **descida** medida pela app na mesma repetição, não com o "Deslocamento" dos Resultados (que vai até ao ponto mais alto da subida) | Diferença menor que 2 cm |
+| Deslocamento | Fita na altura da barra **de pé e no fundo** (supino: braços esticados e no peito), comparada com a **"Descida"** dos Resultados na mesma repetição (de preferência a primeira), não com o "Deslocamento" (que vai até ao ponto mais alto da subida) | Diferença menor que 2 cm |
 | Repetibilidade | Analisar o mesmo vídeo duas vezes, por pessoas diferentes | VM a diferir menos de 0,03 m/s |
 | Coerência | Perfil com 4 a 5 cargas: a velocidade tem de descer de forma regular à medida que a carga sobe | Pontos quase em linha reta, sem saltos |
 | Referência | Comparar com um encoder linear ou uma app de VBT já validada; no sprint, com células fotoelétricas | Erro médio menor que 0,05 m/s |

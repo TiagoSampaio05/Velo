@@ -58,6 +58,8 @@ export function defineVariantTests(ex: ExerciseName) {
           expect(Math.abs(r.mv - exp[i]!.vm) / exp[i]!.vm, `VM rep ${i + 1}`).toBeLessThan(0.05)
           expect(Math.abs(r.pv - exp[i]!.peak) / exp[i]!.peak, `pico rep ${i + 1}`).toBeLessThan(0.05)
           expect(Math.abs(r.disp - exp[i]!.disp), `deslocamento rep ${i + 1}`).toBeLessThan(0.02)
+          // desce o mesmo que sobe; depois dos passos de saída o ponto mais alto é o do último passo, 4 cm acima
+          expect(Math.abs(r.desc! - exp[i]!.disp - (v.steps && i === 0 ? 0.04 : 0)), `descida rep ${i + 1}`).toBeLessThan(0.02)
         })
       }, 180_000)
     }

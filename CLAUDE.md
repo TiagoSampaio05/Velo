@@ -42,7 +42,7 @@ Lê o que a tarefa pedir, não tudo:
 - Filtro: Butterworth de 2.ª ordem, ida e volta, depois de reamostrar. Corte de 6 Hz (agachamento, meio agachamento, supino), 8 Hz (olímpicos), 10 Hz (queda), sempre abaixo de 0,3 × fs. É o corte real (−3 dB) das duas passagens: cada uma desenha-se com fc ÷ 0,802 (`filtfilt`).
 - Velocidade e aceleração por diferenças centrais.
 - Subida: velocidade vertical positiva, com deslocamento mínimo de 12 cm (agachamento), 10 (meio agachamento), 8 (supino), 25 (arranque), 20 (metida), 10 (arremesso).
-- **Deslocamento** = do ponto mais baixo ao mais alto da subida. **Descida** = de pé (ou braços esticados) ao fundo.
+- **Deslocamento** = do ponto mais baixo ao mais alto da subida. **Descida** = do ponto mais alto antes da repetição (de pé, ou braços esticados) ao fundo; não há nos olímpicos.
 - VM = deslocamento entre as fronteiras da subida ÷ tempo. VMP = o mesmo, até ao primeiro instante depois do pico com a < −g.
 - F = m · (g + a), P = F · v: na barra, não no chão.
 - Perda de velocidade = (melhor VMP − VMP da última repetição) ÷ melhor VMP.

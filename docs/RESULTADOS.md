@@ -2,6 +2,21 @@
 
 O caderno de laboratório da Velo: o que se mediu, em que condições, o que falhou e porquê. As decisões que saíram daqui estão no [`PLANO.md`](PLANO.md). Entradas novas no topo, com data; as antigas não se reescrevem: se uma conclusão mudar, acrescenta-se uma entrada nova e anota-se a antiga.
 
+## Descida nos Resultados (2026-12-22)
+
+A app mostra a descida: do ponto mais alto antes da repetição (desde o fim da subida anterior, ou o início do vídeo) até ao fundo. É a mesma conta que a regra "descida antes" já fazia.
+
+| | Deslocamento (cm) | Descida (cm) |
+| --- | --- | --- |
+| Agachamento 70 kg (e a cópia 2 Mb/s) | 63,8 | 58,2 |
+| Agachamento, cópia CRF 27 | 63,5 | 58,2 |
+| Supino 55 kg, rep. 1 / 2 | 51,2 / 49,8 | 48,7 / 51,6 |
+| Supino, cópia 2 Mb/s, rep. 1 / 2 | 51,0 / 49,7 | 48,5 / 51,5 |
+
+- **Agachamento: 58,2 e não os 56,9 da secção de baixo.** Esses eram de pé, já parado, até ao fundo; o ponto mais alto antes da descida fica 1,3 cm acima. Conta para a fita, com critério de 2 cm: medir a barra com o atleta de pé e direito, e ver o gráfico se a diferença passar 1 cm.
+- **A partir da 2.ª repetição** parte do ponto mais alto da subida anterior, por isso inclui o que a barra passou acima da altura de pé. A 1.ª é a melhor para comparar com a fita. Mas se os passos de saída levantarem a barra, conta desde o topo do último: no sintético com passos de 4 cm dá 54 em vez de 50.
+- **Sintéticos de lado:** nos outros casos a menos de 1 cm do valor certo (0 a 0,9; os 0,9 são os da escala com dois discos, iguais no deslocamento). A suite exige menos de 2 cm. Real: sem fita, só estes dois vídeos.
+
 ## Filtro corrigido na app: antes e depois (2026-12-22, `ALGORITHM_VERSION` 2)
 
 O corte real das duas passagens passa a ser o nominal (6, 8 e 10 Hz). Cada passagem desenha-se com `fc ÷ 0,802`, dividindo a frequência já corrigida da transformação bilinear, `tan(π·fc/fs)`, e não os Hz: a 60 fps é quase igual, mas a 30 fps dividir os Hz dava 9,0 Hz em vez de 8 e 10,4 em vez de 9, acima do limite de 0,3 × fs. Entre as duas formas, nos vídeos reais VM, VMP e pico mudam menos de 0,2%; nos sintéticos a VM chega a mudar 2% (0,429 contra 0,437 m/s), por a fronteira da subida saltar um frame. Testado com senos em `signal.test.ts` (−3 dB no nominal a 30, 60 e 200 fps).

@@ -106,6 +106,7 @@ erDiagram
     number mpv
     number pv
     number disp
+    number desc "descida; não há nos olímpicos"
     number fm_fp
     number pm_pp
     number incl "só de frente" }
