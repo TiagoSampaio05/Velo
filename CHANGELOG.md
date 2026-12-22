@@ -18,6 +18,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e 
 - **Recalcular análises antigas** (Definições): refaz as análises e os testes de queda guardados com uma versão anterior do cálculo, a partir das trajetórias. As repetições incluídas ou excluídas à mão mantêm-se. Diz quantas mudaram de número de repetições e quantas não deram. Uma análise antiga aberta mostra já os valores novos e deixa guardá-los.
 
 ### Corrigido
+- **Retoques visuais:** cartões seguidos sempre com 14 px entre eles (Definições, Resultados, Histórico) e o aviso de análise antiga afastado da VMP; "Tentativa falhada" alinhada com "É um teste"; "Treino" já não toca na borda do separador a 320 px; o aviso para deslizar a tabela fala também do deslocamento e da descida, e a seta não fica sozinha.
 - **Guardar uma análise nova já não escreve por cima de uma guardada** que se tinha aberto antes.
 - **Disco de trás em cima da camisola:** a confirmação fazia-se com a barra parada, e aí qualquer círculo do fundo concorda.
 - **Histórico, Treino:** uma série falhada sem repetições deixava "Melhor velocidade" em "—", e a carga máxima contava tentativas falhadas.

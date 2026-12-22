@@ -481,3 +481,12 @@ body:is([data-at=calibration],[data-at=processing]) .sync{display:none}
   .guide h2{font-size:20px;margin:2px 0 6px}.guide-dots{display:none}
   .guide .btn{margin-top:8px}.guide .text-btn{margin-top:4px}
 }
+
+/* ===== Retoques (2026-12-22) ===== */
+/* cartões seguidos: 14 px, como os outros; dentro da grelha dos gráficos o espaço é o gap */
+.panel+:is(.form-panel,.chart-panel,.table-panel):not(.charts-grid>*){margin-top:14px}
+@media(max-width:760px){.charts-grid{gap:14px}}
+#staleNote{margin:0 0 14px}
+label.check{margin-left:0} /* o margin-left:auto do .check é para o visto da calibração */
+.check input{flex:none} /* encolhia com o texto comprido e desalinhava-o */
+@media(max-width:350px){.tabs-row{gap:4px}.tabs .seg{flex:auto;padding:0 5px}}

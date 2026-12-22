@@ -12,12 +12,16 @@ const beyond = (page: Page, w: number) => page.evaluate(w => [...document.queryS
   return true
 }).map(e => `${e.tagName}#${e.id}.${e.className} ${Math.round(e.getBoundingClientRect().right)}`), w)
 
+/** Cartões seguidos (um por baixo do outro) com menos de 14 px entre eles. */
+const glued = (page: Page) => page.evaluate(() => [...document.querySelectorAll('.panel + .panel')].filter(e => e.getClientRects().length && e.previousElementSibling!.getClientRects().length).map(e => ({ gap: e.getBoundingClientRect().top - e.previousElementSibling!.getBoundingClientRect().bottom, t: e.querySelector('h2')?.textContent })).filter(g => g.gap < 13.5))
+
 async function check(page: Page, name: string) {
   await page.waitForTimeout(350) // a animação de entrada baixa o contraste
   for (const w of [320, 360, 390]) {
     await page.setViewportSize({ width: w, height: 844 })
     await page.waitForTimeout(100)
     expect(await beyond(page, w), `${name} a ${w} px`).toEqual([])
+    expect(await glued(page), `${name} a ${w} px: cartões colados`).toEqual([])
   }
   const { violations } = await new AxeBuilder({ page }).analyze()
   expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(', ')}`), `${name}: axe`).toEqual([])
@@ -67,8 +71,10 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(page.getByRole('progressbar')).toBeVisible()
       await expect(page.locator('#progLive')).toHaveText(/^Análise a (25|50|75)%$/, { timeout: 60_000 })
       await expect(page.locator('.metric-grid')).toBeVisible({ timeout: 200_000 })
-      await check(page, 'Resultados')
       await page.check('#isTest')
+      const x = (id: string) => page.locator(`label.check:has(${id}) b`).evaluate(e => e.getBoundingClientRect().left)
+      expect(await x('#failedAttempt'), '"Tentativa falhada" alinhada com "É um teste"').toBeCloseTo(await x('#isTest'), 0)
+      await check(page, 'Resultados')
       await page.click('#save')
       await expect(page.locator('#save')).toHaveText('Guardado ✓')
 
