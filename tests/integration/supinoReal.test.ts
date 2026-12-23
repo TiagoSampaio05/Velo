@@ -42,7 +42,7 @@ function run(name: string) {
   return { frames, low, helpAt, reps: res.reps, ascents: res.ascents, flat, single, pair, final: tr.pair }
 }
 
-// o original e uma cópia comprimida (720p, ~2 Mb/s), com os mesmos critérios (menos o par, que só se exige no original)
+// o original e uma cópia comprimida (720p, ~2 Mb/s), com os mesmos critérios
 for (const [name, comp] of [[NAME, false], [compressedCopy(NAME), true]] as const) describe.skipIf(!name || !canDecode(name))(`supino real, 55 kg, 60 fps, discos amarelos${comp ? ' (cópia comprimida)' : ''}`, () => {
   let m: ReturnType<typeof run>
   beforeAll(() => { m = run(name) }, 300_000)
@@ -50,6 +50,12 @@ for (const [name, comp] of [[NAME, false], [compressedCopy(NAME), true]] as cons
   test('segue o disco até ao fim sem pedir ajuda e com menos de 10% de frames sem confiança', () => {
     expect(m.helpAt).toBeNull()
     expect(m.low / m.frames).toBeLessThan(0.1)
+  })
+
+  test('o disco arrumado no suporte não passa por disco de trás', () => {
+    // o verdadeiro disco de trás também não se confirma: está mais longe da câmara, e o vetor entre os dois muda com o movimento
+    expect(m.pair).toBeNull()
+    expect(m.final).toBeNull()
   })
 
   test('2 repetições contadas; tirar e pousar a barra não contam', () => {

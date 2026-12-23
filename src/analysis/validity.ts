@@ -33,13 +33,13 @@ const median = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b); cons
  * as contadas, é "pousar"; as outras são "ajuste".
  */
 export function classifyAscents(tr: Pick<Trajectory, 'x' | 'y'>, reps: Rep[], minD: number): Rep[] {
-  const fails: string[][] = reps.map(() => [])
+  const fails: string[][] = reps.map(() => []), descents: number[] = []
   const ok1: boolean[] = []
   reps.forEach((r, i) => {
     const lo = i > 0 ? reps[i - 1]!.e : 0
     let top = -Infinity
     for (let k = lo; k <= r.s; k++) top = Math.max(top, tr.y[k]!)
-    const descent = Math.max(0, top - tr.y[r.s]!)
+    const descent = descents[i] = Math.max(0, top - tr.y[r.s]!)
     let xmin = Infinity, xmax = -Infinity
     for (let k = r.s; k <= r.e; k++) { xmin = Math.min(xmin, tr.x[k]!); xmax = Math.max(xmax, tr.x[k]!) }
     const f = fails[i]!
@@ -56,8 +56,9 @@ export function classifyAscents(tr: Pick<Trajectory, 'x' | 'y'>, reps: Rep[], mi
   })
   const counted = reps.map((_, i) => fails[i]!.length === 0)
   const first = counted.indexOf(true), last = counted.lastIndexOf(true)
-  return reps.map((r, i) => {
-    if (counted[i]) return { ...r }
+  return reps.map((rep, i) => {
+    const r = { ...rep, desc: descents[i]! }
+    if (counted[i]) return r
     const rotulo: Label = failed[i] ? 'falhada' : first < 0 ? 'ajuste' : i < first ? (i === 0 ? 'tirar da barra' : 'ajuste') : i > last ? (i === reps.length - 1 ? 'pousar' : 'ajuste') : 'ajuste'
     const m = fails[i]!.join(', ')
     return { ...r, contada: false, rotulo, motivo: m[0]!.toUpperCase() + m.slice(1) }

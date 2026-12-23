@@ -5,7 +5,7 @@ import { openRepo } from '../src/storage/repo'
 import type { DropRecord, Series } from '../src/storage/model'
 import type { Rep } from '../src/analysis/lift'
 
-const rep: Rep = { s: 0, e: 10, pk: 5, pe: 8, mv: 0.5, mpv: 0.6, pv: 0.8, tpv: 0.3, dur: 1, disp: 0.5, fm: 1200.4, fp: 1500, pm: 700, pp: 900 }
+const rep: Rep = { s: 0, e: 10, pk: 5, pe: 8, mv: 0.5, mpv: 0.6, pv: 0.8, tpv: 0.3, dur: 1, disp: 0.5, desc: 0.48, fm: 1200.4, fp: 1500, pm: 700, pp: 900 }
 const serie: Series = {
   id: 's1', atletaId: 'a1', sessaoId: 'x1', exercicio: 'agach', cargaKg: 100, vista: 'lado', fpsFicheiro: 60, fatorCamaraLenta: 1,
   metrosPorPixel: 0.003, versaoAlgoritmo: 1, trajetoria: { t: [0], x: [0], y: [0], confianca: [1] }, reps: [rep, rep],
@@ -16,7 +16,7 @@ test('CSV: cabeçalho, BOM, vírgula decimal, aspas e uma linha por repetição'
   const lines = csv.replace('﻿', '').trim().split('\r\n')
   expect(csv.startsWith('﻿')).toBe(true)
   expect(lines).toHaveLength(3)
-  expect(lines[1]).toBe('"Silva; ""Zé""";2026-12-17;agach;100,0;1;0,500;0,600;0,800;0,500;1200;1500;700;900;1;lado;;nao')
+  expect(lines[1]).toBe('"Silva; ""Zé""";2026-12-17;agach;100,0;1;0,500;0,600;0,800;0,500;0,480;1200;1500;700;900;1;lado;;nao')
 })
 
 test('repositório: guarda, lê, lista e apaga', async () => {

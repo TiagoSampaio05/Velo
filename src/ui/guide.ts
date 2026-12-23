@@ -21,7 +21,7 @@ export function showGuide(): void {
   if (!steps.length) return
   let i = 0
   const c = el(`<div class="modal-body guide">
-    <p class="eyebrow" id="gStep"></p><h2 id="gTitle"></h2><div id="gBody" class="guide-text"></div>
+    <p class="eyebrow" id="gStep"></p><h2 id="gTitle"></h2><div id="gBody" class="guide-text" tabindex="0"></div>
     <div class="guide-dots" id="gDots" aria-hidden="true">${steps.map(() => '<i></i>').join('')}</div>
     <div class="guide-actions"><button class="btn secondary" id="gPrev">Anterior</button><button class="btn primary" id="gNext" data-autofocus>Seguinte</button></div>
     <button class="text-btn" id="gSkip">Saltar</button>
@@ -32,7 +32,7 @@ export function showGuide(): void {
     const s = steps[i]!
     q('#gStep').textContent = `Como filmar · ${i + 1} de ${steps.length}`
     q('#gTitle').textContent = s.title
-    q('#gBody').innerHTML = s.html
+    q('#gBody').innerHTML = s.html; q('#gBody').scrollTop = 0
     q<HTMLButtonElement>('#gPrev').disabled = i === 0
     q('#gNext').textContent = i === steps.length - 1 ? 'Percebi' : 'Seguinte'
     q('#gSkip').classList.toggle('hidden', i === steps.length - 1)
@@ -69,7 +69,7 @@ export const installGuide = (): GuideStep => {
   return { title, html: mdToHtml([intro, ...[...sections].map(([h, b]) => `## ${h}\n${b}`)].join('\n\n')) }
 }
 const showOne = (g: GuideStep) => {
-  const c = el(`<div class="modal-body guide"><p class="eyebrow">Guia</p><h2></h2><div class="guide-text"></div><div class="guide-actions"><button class="btn primary" data-autofocus>Percebi</button></div></div>`)
+  const c = el(`<div class="modal-body guide"><p class="eyebrow">Guia</p><h2></h2><div class="guide-text" tabindex="0"></div><div class="guide-actions"><button class="btn primary" data-autofocus>Percebi</button></div></div>`)
   c.querySelector('h2')!.textContent = g.title
   c.querySelector('.guide-text')!.innerHTML = g.html
   const close = openModal(c, g.title)

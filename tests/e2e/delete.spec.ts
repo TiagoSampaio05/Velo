@@ -37,6 +37,7 @@ test('apagar análises: confirmação, desfazer, só sai depois do tempo, vária
   await expect(page.getByRole('dialog')).not.toContainText('semana de testes')
   await confirm(page, 'Apagar')
   await expect(page.locator('.undo-toast')).toContainText('Análise apagada')
+  await expect(page.locator('.undo-toast [data-undo]')).toBeFocused()
   await expect(rows).toHaveCount(2)
   await page.locator('.undo-toast [data-undo]').click()
   await expect(rows).toHaveCount(3)

@@ -1,5 +1,6 @@
 import type { LiftKey } from './exercises'
 import type { Rep } from './lift'
+import type { Series } from '../storage/model'
 import { FLAT_WARN } from '../tracking/ellipse'
 
 /** Limites do que é normal por exercício: acima disto é quase de certeza uma escala ou um seguimento errados. Palpites, a afinar com vídeos reais. */
@@ -25,4 +26,14 @@ export function plausibilityIssues(key: LiftKey, reps: Rep[], lowConfFrac: numbe
   if (flat !== null && flat > FLAT_WARN) out.push(`Disco achatado ${Math.round(flat * 100)}%: filma mais de lado, a escala pode estar errada`)
   if (frontDiff !== null && frontDiff > 0.1) out.push(`Os dois discos têm alturas diferentes (${Math.round(frontDiff * 100)}%): o atleta não está de frente para a câmara, a escala pode estar errada`)
   return out
+}
+
+/**
+ * Os mesmos motivos para uma análise guardada, a partir do que ficou com ela. As análises antigas não têm o estado dos frames nem o
+ * achatamento: os avisos que dependem disso não se conseguem recalcular, por isso ficam os que já tinham (só os das repetições se refazem).
+ */
+export function savedIssues(s: Pick<Series, 'exercicio' | 'trajetoria' | 'achatamento' | 'difDiscos' | 'verificar'>, reps: Rep[]): string[] {
+  const st = s.trajetoria.estado
+  if (!st) return [...plausibilityIssues(s.exercicio, reps, 0, null), ...(s.verificar ?? []).filter(i => !/^(Deslocamento|Pico) de /.test(i))]
+  return plausibilityIssues(s.exercicio, reps, st.length ? st.filter(x => x !== 'good').length / st.length : 0, s.achatamento ?? null, s.difDiscos ?? null)
 }

@@ -47,7 +47,6 @@ function run(name: string) {
 }
 
 // o original, uma cópia comprimida (720p, ~2 Mb/s) e a cópia a ~0,4 Mb/s (crf 27, 720p) da revisão do Tiago, com os mesmos critérios
-// (menos o par, que só se exige no original)
 const CRF27 = 'agachamento-real-70kg-crf27-720p.mp4'
 for (const [name, comp] of [[NAME, false], [compressedCopy(NAME), true], [CRF27, true]] as const) describe.skipIf(!name || !canDecode(name))(`agachamento real, 70 kg, 60 fps, disco vermelho${comp ? ' (cópia comprimida)' : ''}`, () => {
   let m: ReturnType<typeof run>
@@ -61,8 +60,10 @@ for (const [name, comp] of [[NAME, false], [compressedCopy(NAME), true], [CRF27,
     expect(Math.hypot(m.disc.x - 328, m.disc.y - 99)).toBeLessThan(8)
   })
 
-  test.skipIf(comp)('o disco do outro lado da barra foi visto na calibração (par)', () => {
-    expect(m.pair).not.toBeNull()
+  // Até 2026-12-22 este teste exigia um par: era um disco arrumado no suporte ao fundo, confirmado por a barra estar parada (RESULTADOS.md)
+  test('nem a camisola nem o disco arrumado no suporte passam por disco de trás', () => {
+    expect(m.pair).toBeNull()
+    expect(m.final).toBeNull()
   })
 
   test('segue o disco até ao fim sem pedir ajuda', () => { expect(m.helpAt).toBeNull() })

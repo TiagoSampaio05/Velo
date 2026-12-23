@@ -71,12 +71,13 @@ for (const t of targets) {
     expect(note).toContain('Análise em')
     const exp = motionFor('agach').expected
     for (let i = 0; i < 2; i++) {
-      const c = await rows.nth(i).locator('span').allTextContents() // VM, VMP, pico, desloc. (cm), força, potência média, potência pico
-      const [vm, , pico, desl] = c.map(num) as [number, number, number, number]
+      const c = await rows.nth(i).locator('span').allTextContents() // VM, VMP, pico, desloc. (cm), descida (cm), força, potência média, potência pico
+      const [vm, , pico, desl, desc] = c.map(num) as [number, number, number, number, number]
       console.log(`[e2e ${t.secure ? 'seguro' : 'http'}] rep ${i + 1}: VM ${vm} pico ${pico} desloc. ${desl} cm`)
       expect(Math.abs(vm - exp[i]!.vm) / exp[i]!.vm, `VM rep ${i + 1}`).toBeLessThan(0.05)
       expect(Math.abs(pico - exp[i]!.peak) / exp[i]!.peak, `pico rep ${i + 1}`).toBeLessThan(0.05)
       expect(Math.abs(desl - exp[i]!.disp * 100), `deslocamento rep ${i + 1}`).toBeLessThan(2)
+      expect(Math.abs(desc - exp[i]!.disp * 100), `descida rep ${i + 1}`).toBeLessThan(2) // o sintético desce o mesmo que sobe
     }
 
     // Tocar numa métrica explica-a

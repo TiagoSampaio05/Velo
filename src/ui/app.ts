@@ -41,23 +41,32 @@ export async function navigate(name: ScreenName, opts: { pop?: boolean } = {}): 
   const build = builders[name]
   if (!build) return true
   await flushPending() // um apagamento com "Desfazer" em curso conclui-se antes de outro ecrã ler os dados
-  const my = ++navSeq
+  const my = ++navSeq, first = curName === null
   const s = await build()
   if (my !== navSeq) { s.destroy?.(); return true } // o ecrã redirecionou para outro (ex.: sem vídeo, volta à Nova análise)
   // histórico do browser: sem a barra do Safari o gesto de voltar do iOS leva ao ecrã anterior da app
   if (opts.pop || curName === null || curName === name) history.replaceState({ screen: name }, '')
   else history.pushState({ screen: name }, '')
   curName = name
+  document.body.dataset.at = name // para o aviso de atualização (update.ts)
   document.body.classList.toggle('has-back', !TABS.includes(name))
   current = s
   s.el.classList.add('screen', 'active')
   content.replaceChildren(s.el)
   q(document.body, '#crumb-title').textContent = TITLES[name]
+  document.title = `${TITLES[name]} · Velo`
   // uma análise guardada aberta mantém realçado o separador de onde se veio (Início ou Histórico), não "Analisar"
   if (TABS.includes(name)) lastTab = NAV[name]
   const tab = name === 'results' && flow.saved ? lastTab : NAV[name]
-  document.querySelectorAll<HTMLElement>('[data-screen]').forEach(b => b.classList.toggle('active', b.dataset.screen === tab))
+  document.querySelectorAll<HTMLElement>('[data-screen]').forEach(b => {
+    const on = b.dataset.screen === tab
+    b.classList.toggle('active', on)
+    if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current')
+  })
   window.scrollTo({ top: 0 })
+  // o leitor de ecrã anuncia o ecrã novo; ao abrir a app não, para não tirar o foco ao guia
+  const h1 = s.el.querySelector<HTMLElement>('h1')
+  if (h1 && !first) { h1.tabIndex = -1; h1.focus({ preventScroll: true }) }
   return true
 }
 
@@ -99,7 +108,11 @@ export function mountShell(root: HTMLElement) {
     setPref(THEME_KEY, dark ? 'dark' : 'light')
     applyTheme(dark)
   })
-  applyTheme(getPref(THEME_KEY) === 'dark')
+  // sem escolha guardada segue o tema do sistema, também se ele mudar com a app aberta
+  const system = matchMedia('(prefers-color-scheme: dark)')
+  const pick = () => { const t = getPref(THEME_KEY); applyTheme(t ? t === 'dark' : system.matches) }
+  pick()
+  system.addEventListener('change', pick)
   q(shell, '#backBtn').addEventListener('click', () => history.back())
   // gesto de voltar do iOS e botão do Android: o ecrã anterior da app, nunca para fora; se o ecrã não deixar sair (análise por
   // guardar, análise em curso), fica onde está

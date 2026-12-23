@@ -1,7 +1,7 @@
 import { analyseLift, type Rep } from '../../src/analysis/lift'
 import type { LiftKey } from '../../src/analysis/exercises'
 import { findDisc, scaleFromDisc } from '../../src/tracking/disc'
-import { confirmPair } from '../../src/tracking/pair'
+import { confirmPair, CONFIRM_DTS } from '../../src/tracking/pair'
 import { DiscTracker } from '../../src/tracking/discTracker'
 import type { GrayFrame, TrackSample } from '../../src/tracking/manager'
 import { ScaledDiscTracker } from './scaledTracker'
@@ -37,9 +37,9 @@ export function measure(clip: Clip, ex: LiftKey, load = 100, scale = 1): Measure
     autoCalibrated = false
     disc = { ...clip.disc0, coverage: 1 }
   }
-  // como na calibração: o par só se aceita se se confirmar em vários frames dos primeiros ~0,5 s
+  // como na calibração: o par só se aceita se se confirmar em vários frames, com a barra já a mexer-se
   const calFrames: GrayFrame[] = []
-  for (const dt of [0.1, 0.2, 0.3, 0.4, 0.5]) { const k = clip.times.findIndex(t => t >= clip.times[0]! + dt); if (k > 0) calFrames.push(clip.frame(k)) }
+  for (const dt of CONFIRM_DTS) { const k = clip.times.findIndex(t => t >= clip.times[0]! + dt); if (k > 0) calFrames.push(clip.frame(k)) }
   const pair = autoCalibrated ? confirmPair(disc, calFrames) : clip.twin
   const mPerPx = scaleFromDisc(disc.r, 0.45)
   const tr = scale < 1 ? ScaledDiscTracker.start(f0, disc.x, disc.y, clip.times[0]!, disc.r, scale) : DiscTracker.start(f0, disc.x, disc.y, clip.times[0]!, disc.r, {}, pair)

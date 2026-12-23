@@ -47,7 +47,7 @@ export function dropResults(): Screen {
       <div class="metric-card"><span>Velocidade no impacto</span><b>${fmt(d.vImpact)} <small>m/s</small></b><em>Pico da velocidade descendente</em></div>
       <div class="metric-card"><span>Queda analisada</span><b>${fmt(d.fall, 2)} <small>m</small></b><em>Só a janela usada no ajuste</em></div>
     </div>
-    <div class="panel chart-panel"><div class="chart-heading"><div><span class="eyebrow">Desempenho</span><h3>Velocidade vertical da bola</h3></div><span class="chart-unit">m/s</span></div><div class="chart-box" id="vel"></div><div class="rep-legend"><span><i></i> Janela usada no ajuste de g</span></div></div>
+    <div class="panel chart-panel"><div class="chart-heading"><div><span class="eyebrow">Desempenho</span><h2>Velocidade vertical da bola</h2></div><span class="chart-unit">m/s</span></div><div class="chart-box" id="vel"></div><div class="rep-legend"><span><i></i> Janela usada no ajuste de g</span></div></div>
     <div class="panel form-panel advice ${good ? 'ok' : 'warn'}"><b>${good ? 'A medição de tempo está certa' : 'O fator de câmara lenta ou a escala parecem errados'}</b><p class="muted">${esc(advice)}</p>
       ${!good && sug !== flow.slow ? `<button class="btn secondary" id="redo">Analisar de novo com ${sug}×</button>` : ''}</div>
     <p class="muted note">Um só teste não prova a precisão da app: serve para apanhar uma escala ou um fator de câmara lenta errados. Seguimento: ${flow.samples.length} frames.</p>

@@ -29,7 +29,7 @@ export function responsive(box: HTMLElement, h: number, draw: (w: number, h: num
 /** Rótulo curto de uma subida não contada, para caber no gráfico. */
 const shortLabel = (r?: string) => esc(r === 'tirar da barra' ? 'tirar' : r ?? 'excluída')
 
-const AX = 'fill="var(--muted)" font-family="DM Sans,system-ui,sans-serif" font-size="12"'
+const AX = 'fill="var(--muted)" font-family="DM Sans,system-ui,sans-serif" font-size="13"'
 
 /**
  * Velocidade vertical ao longo do tempo; subidas contadas sombreadas a verde com o pico assinalado, as não contadas a cinzento
@@ -44,7 +44,7 @@ export function velocityChart(r: LiftResult, asc: Rep[], w: number, h: number): 
   const top = Math.ceil(vAbs / step) * step
   const X = (t: number) => L + (t / tMax) * pw
   const Y = (v: number) => T + ((top - v) / (2 * top)) * ph
-  let s = `<svg width="${w}" height="${h}" role="img" aria-label="Velocidade vertical da barra ao longo do tempo, com as subidas assinaladas">`
+  let s = `<svg width="${w}" height="${h}" role="group" aria-label="Velocidade vertical da barra ao longo do tempo, com as subidas assinaladas">`
   for (let v = -top; v <= top + 1e-9; v += step)
     s += `<line x1="${L}" x2="${w - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end" ${AX}>${fmt(v, tickDecimals(step))}</text>`
   asc.forEach(p => {
@@ -63,7 +63,7 @@ export function velocityChart(r: LiftResult, asc: Rep[], w: number, h: number): 
     s += `<circle cx="${X(r.t[p.pk]!)}" cy="${Y(r.v[p.pk]!)}" r="5" fill="${on ? 'var(--accent-strong)' : 'var(--muted)'}" stroke="var(--panel)" stroke-width="2"/>`
     // o rótulo fica dentro do gráfico (nunca por cima do eixo) e os das não contadas descem um nível para não tocar nos números
     const txt = on ? String(++n) : shortLabel(p.rotulo)
-    s += `<text x="${Math.min(w - R - 14, Math.max(L + 14, mid))}" y="${T + (on ? 13 : 26)}" text-anchor="middle" ${AX} font-size="11">${txt}</text>`
+    s += `<text x="${Math.min(w - R - 14, Math.max(L + 14, mid))}" y="${T + (on ? 13 : 26)}" text-anchor="middle" ${AX}>${txt}</text>`
     // zona tocável, com pelo menos 32 px de largura (um dedo)
     const hw = Math.max(32, x1 - x0)
     s += `<rect data-asc="${i}" role="button" tabindex="0" aria-label="${on ? 'Excluir' : 'Incluir'} a subida ${i + 1}" x="${mid - hw / 2}" y="${T}" width="${hw}" height="${ph}" fill="transparent" style="cursor:pointer"/>`
@@ -76,6 +76,8 @@ export function velocityChart(r: LiftResult, asc: Rep[], w: number, h: number): 
 /** Trajetória da barra em cm, com a mesma escala nos dois eixos. A melhor repetição a cheio, as outras contadas ao fundo e as não contadas a cinzento tracejado com o rótulo. `best` é o índice em `asc` (−1 se não há). */
 export function pathChart(r: LiftResult, asc: Rep[], best: number, w: number, h: number): string {
   const L = 46, B = 8, T = 8, R = 10
+  /** Margem de cada lado para os rótulos das não contadas, que ficam por fora de todas as linhas. */
+  const pad = asc.some(p => !isCounted(p)) ? 60 : 0
   const pw = w - L - R, ph = h - T - B
   const cm = (a: number) => a * 100
   const paths = asc.map(p => {
@@ -88,7 +90,7 @@ export function pathChart(r: LiftResult, asc: Rep[], best: number, w: number, h:
   const xmin = Math.min(...all.map(p => p[0])), xmax = Math.max(...all.map(p => p[0]))
   const ymax = Math.max(...all.map(p => p[1])), ymin = Math.min(0, ...all.map(p => p[1]))
   const spanY = Math.max(10, ymax - ymin), spanX = Math.max(10, xmax - xmin)
-  const k = Math.min(pw / spanX, ph / spanY)
+  const k = Math.min((pw - 2 * pad) / spanX, ph / spanY)
   const x0 = L + pw / 2 - ((xmin + xmax) / 2) * k
   const X = (x: number) => x0 + x * k
   const Y = (y: number) => T + ph - (y - ymin) * k
@@ -98,12 +100,20 @@ export function pathChart(r: LiftResult, asc: Rep[], best: number, w: number, h:
     s += `<line x1="${L}" x2="${w - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end" ${AX}>${fmt(v, 0)}</text>`
   const line = (pts: Array<[number, number]>, sw: number, o: number) =>
     `<path d="${pts.map((p, i) => `${i ? 'L' : 'M'}${X(p[0]).toFixed(1)} ${Y(p[1]).toFixed(1)}`).join('')}" fill="none" stroke="var(--chart-line)" stroke-width="${sw}" stroke-opacity="${o}" stroke-linecap="round" stroke-linejoin="round"/>`
+  const labels: Array<{ y: number; left: boolean; text: string }> = []
   paths.forEach((p, i) => {
     if (isCounted(asc[i]!)) { if (i !== best) s += line(p, 2, 0.35); return }
     const end = p[p.length - 1]!
     s += `<path d="${p.map((q, k) => `${k ? 'L' : 'M'}${X(q[0]).toFixed(1)} ${Y(q[1]).toFixed(1)}`).join('')}" fill="none" stroke="var(--muted)" stroke-width="2.5" stroke-dasharray="5 4" stroke-linecap="round"/>`
-    s += `<text x="${X(end[0]) + 6}" y="${Y(end[1]) + 4}" ${AX} font-size="11">${shortLabel(asc[i]!.rotulo)}</text>`
+    labels.push({ y: Y(end[1]) + 4, left: end[0] < 0, text: shortLabel(asc[i]!.rotulo) })
   })
+  for (const left of [true, false]) { // cada rótulo do lado da sua linha, um por linha de texto
+    let above = 0
+    for (const l of labels.filter(q => q.left === left).sort((p, q) => p.y - q.y)) {
+      above = Math.max(l.y, above + 16, 14)
+      s += `<text x="${left ? X(xmin) - 6 : X(xmax) + 6}" y="${above}" text-anchor="${left ? 'end' : 'start'}" ${AX}>${l.text}</text>`
+    }
+  }
   const b = best >= 0 ? paths[best]! : null
   if (b) {
     s += line(b, 3.5, 1)
@@ -208,14 +218,14 @@ export function weeksChart(points: WeekPoint[], w: number, h: number): string {
   s += `<text x="${L - 6}" y="10" text-anchor="end" ${AX}>kg</text><text x="${w - R + 6}" y="10" ${AX}>m/s</text>`
   points.forEach((p, i) => {
     s += `<text x="${cx(i)}" y="${h - 8}" text-anchor="middle" ${AX}>${esc(p.label)}</text>`
-    if (p.load !== null && p.semVideo) s += `<rect x="${cx(i) - bw / 2}" y="${YL(p.load)}" width="${bw}" height="${T + ph - YL(p.load)}" fill="none" stroke="var(--accent-strong)" stroke-width="2" stroke-dasharray="5 4"><title>${fmt(p.load, 1)} kg (sem vídeo)</title></rect><path d="M${cx(i)} ${YL(p.load) - 7}l7 7l-7 7l-7 -7z" fill="var(--panel)" stroke="var(--accent-strong)" stroke-width="2"/><text x="${cx(i)}" y="${T + ph - 6}" text-anchor="middle" ${AX} font-size="11">${fmt(p.load, 1)}</text>`
-    else if (p.load !== null) s += `<rect x="${cx(i) - bw / 2}" y="${YL(p.load)}" width="${bw}" height="${T + ph - YL(p.load)}" fill="var(--accent)" opacity=".28"><title>${fmt(p.load, 1)} kg</title></rect><text x="${cx(i)}" y="${T + ph - 6}" text-anchor="middle" ${AX} font-size="11">${fmt(p.load, 1)}</text>`
+    if (p.load !== null && p.semVideo) s += `<rect x="${cx(i) - bw / 2}" y="${YL(p.load)}" width="${bw}" height="${T + ph - YL(p.load)}" fill="none" stroke="var(--accent-strong)" stroke-width="2" stroke-dasharray="5 4"><title>${fmt(p.load, 1)} kg (sem vídeo)</title></rect><path d="M${cx(i)} ${YL(p.load) - 7}l7 7l-7 7l-7 -7z" fill="var(--panel)" stroke="var(--accent-strong)" stroke-width="2"/><text x="${cx(i)}" y="${T + ph - 6}" text-anchor="middle" ${AX}>${fmt(p.load, 1)}</text>`
+    else if (p.load !== null) s += `<rect x="${cx(i) - bw / 2}" y="${YL(p.load)}" width="${bw}" height="${T + ph - YL(p.load)}" fill="var(--accent)" opacity=".28"><title>${fmt(p.load, 1)} kg</title></rect><text x="${cx(i)}" y="${T + ph - 6}" text-anchor="middle" ${AX}>${fmt(p.load, 1)}</text>`
   })
   const pts = points.map((p, i) => (p.v === null ? null : [cx(i), YV(p.v)] as const))
   let d = ''
   pts.forEach(p => { if (p) d += `${d ? 'L' : 'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}` })
   if (d) s += `<path d="${d}" fill="none" stroke="var(--chart-line)" stroke-width="2.5" stroke-linejoin="round"/>`
-  points.forEach((p, i) => { if (p.v !== null) s += `<circle cx="${cx(i)}" cy="${YV(p.v)}" r="6" fill="var(--accent-strong)" stroke="var(--panel)" stroke-width="2"><title>${fmt(p.v)} m/s</title></circle><text x="${cx(i)}" y="${Math.max(T - 2, YV(p.v) - 10)}" text-anchor="middle" ${AX} font-size="11">${fmt(p.v)}</text>` })
-  if (points.some(p => p.semVideo)) s += `<text x="${w / 2}" y="10" text-anchor="middle" ${AX} font-size="11">◇ sem vídeo (só carga)</text>`
+  points.forEach((p, i) => { if (p.v !== null) s += `<circle cx="${cx(i)}" cy="${YV(p.v)}" r="6" fill="var(--accent-strong)" stroke="var(--panel)" stroke-width="2"><title>${fmt(p.v)} m/s</title></circle><text x="${cx(i)}" y="${Math.max(T - 2, YV(p.v) - 10)}" text-anchor="middle" ${AX}>${fmt(p.v)}</text>` })
+  if (points.some(p => p.semVideo)) s += `<text x="${w / 2}" y="10" text-anchor="middle" ${AX}>◇ sem vídeo (só carga)</text>`
   return s + '</svg>'
 }

@@ -26,3 +26,9 @@ export function loadVelocityFit(points: LoadPoint[]): Fit | null {
 
 /** Quantas vezes uma carga maior deu uma velocidade maior do que a carga imediatamente abaixo (0 = desce sempre, como esperado). */
 export const inversions = (points: LoadPoint[]): number => points.reduce((n, p, i) => n + (i > 0 && p.v > points[i - 1]!.v ? 1 : 0), 0)
+
+/** Resumo do Treino: melhor velocidade (só valores medidos) e carga máxima (sem as tentativas falhadas); null se não há nenhuma. */
+export function trainingBests(series: Array<Pick<Series, 'cargaKg' | 'exercicio' | 'reps' | 'falhada'>>): { velocity: number | null; load: number | null } {
+  const v = series.map(bestVelocity).filter(Number.isFinite), l = series.filter(s => !s.falhada).map(s => s.cargaKg)
+  return { velocity: v.length ? Math.max(...v) : null, load: l.length ? Math.max(...l) : null }
+}

@@ -58,8 +58,18 @@ test('vídeo na vertical (1080×1920, como o supino filmado ao alto): o leitor n
   const cv = (await page.locator('.video-view canvas').boundingBox())!
   expect(cv.height, 'altura do leitor (px)').toBeLessThanOrEqual(0.55 * 720 + 1)
   expect(cv.height, 'o vídeo é mesmo vertical').toBeGreaterThan(cv.width)
-  const ok = (await page.locator('#ok').boundingBox())!
-  expect(ok.y + (await page.evaluate(() => window.scrollY)), 'posição do Confirmar na página (px)').toBeLessThan(1300)
+  const y = async (s: string) => (await page.locator(s).boundingBox())!.y + (await page.evaluate(() => window.scrollY))
+  expect(await y('#notDisc'), 'posição da confirmação na página (px)').toBeLessThan(1300)
+  // o botão que arranca a análise vem depois do corte
+  expect(await y('#ok')).toBeGreaterThan(await y('#useAll'))
+  await expect(page.locator('#ok')).toContainText('Analisar série')
+  // "Não é este" traz o vídeo inteiro para o ecrã, entre a barra do topo e a de baixo
+  await page.locator('#ok').scrollIntoViewIfNeeded()
+  await expect(page.locator('#pairHelp')).toBeVisible({ timeout: 60_000 })
+  await page.locator('#notDisc').click()
+  await expect.poll(async () => { const b = (await page.locator('.video-view').boundingBox())!, n = (await page.locator('.mobile-nav').boundingBox())!, t = (await page.locator('.topbar').boundingBox())!; return b.y >= t.y + t.height - 1 && b.y + b.height <= n.y + 1 }).toBe(true)
+  await page.locator('#reset').click()
+  await expect(page.locator('#ok')).toBeEnabled({ timeout: 60_000 }) // o disco voltou a ser detetado
   expect((await page.locator('#help').innerText()).length, 'texto de confirmação curto').toBeLessThan(90)
   // o par confirma-se em ~0,5 s de vídeo: o (?) aparece e explica o tracejado
   await expect(page.locator('#pairHelp')).toBeVisible({ timeout: 60_000 })

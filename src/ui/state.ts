@@ -1,3 +1,4 @@
+import type { Decision } from '../analysis/decisions'
 import type { ExerciseKey } from '../analysis/exercises'
 import type { TrackSample } from '../tracking/manager'
 import type { PairHint } from '../tracking/disc'
@@ -7,9 +8,6 @@ import { TrackingClient } from '../tracking/client'
 import type { VideoSource } from '../video/source'
 import { LIFTS } from '../analysis/exercises'
 import { getPref } from './prefs'
-
-/** Decisão do utilizador sobre uma subida (identificada pelo índice `s` onde começa): incluída ou excluída. */
-export interface Decision { s: number; contada: boolean; rotulo?: string; motivo?: string }
 
 /** Estado da análise em curso (Nova análise → Calibração → A analisar → Resultados). */
 export interface Flow {

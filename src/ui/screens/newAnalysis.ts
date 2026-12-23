@@ -5,17 +5,18 @@ import { athleteLabels } from '../../storage/athletes'
 import { newId } from '../../storage/id'
 import { navigate, type Screen } from '../app'
 import { db } from '../db'
-import { el, esc, q } from '../dom'
+import { el, esc, fieldError, q } from '../dom'
 import { fmtTime } from '../format'
 import { showFrontGuide, showHalfSquatGuide } from '../guide'
 import { lastLoad, saveLoad, setPref, stepLoad } from '../prefs'
-import { flow } from '../state'
+import { flow, tracking } from '../state'
 import { confirmDialog } from '../overlay'
 
 const ICONS: Record<LiftKey, string> = { agach: '▥', meioAgach: '▤', supino: '↗', arranque: '⇡', metida: '⇧', arremesso: '↟' }
 const NEW = '__new__'
 
 export async function newAnalysis(): Promise<Screen> {
+  tracking() // o worker carrega já: se outro separador atualizar a app a meio, esta análise acaba com o seu
   const athletes = (await (await db()).all('athletes')).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'))
   if (!athletes.some(a => a.id === flow.athleteId)) flow.athleteId = athletes[0]?.id ?? NEW
   /** fps a que a câmara gravou (120 ou 240) ou 0 se não foi câmara lenta. */
@@ -29,34 +30,33 @@ export async function newAnalysis(): Promise<Screen> {
         <p class="repeat-note hidden" id="repeatNote"></p>
         <div class="field" id="fAthlete"><label for="athlete">Atleta</label><div class="select-wrap"><select id="athlete">
           ${athletes.map(a => `<option value="${esc(a.id)}">${esc(labels.get(a.id)!)}</option>`).join('')}<option value="${NEW}">＋ Novo atleta…</option></select><span>⌄</span></div>
-          <input id="aname" class="text-input" type="text" placeholder="Nome do atleta" autocomplete="off" maxlength="60"></div>
-        <div class="field" id="fEx"><label>Exercício</label><div class="exercise-grid">
+          <input id="aname" class="text-input" type="text" placeholder="Nome do atleta" aria-label="Nome do atleta" autocomplete="off" maxlength="60"></div>
+        <div class="field" id="fEx"><label id="exLabel">Exercício</label><div class="exercise-grid" role="group" aria-labelledby="exLabel">
           ${(Object.keys(LIFTS) as LiftKey[]).map(k => `<button class="exercise" data-ex="${k}"><span aria-hidden="true">${ICONS[k]}</span><b>${LIFTS[k].nome}</b></button>`).join('')}
           <button class="exercise exercise-validate" data-ex="${DROP}"><span aria-hidden="true">⤓</span><b>Teste de queda (validação)</b></button>
         </div>
           <p class="drop-note hidden" id="halfNote">Meio agachamento: desce até ~90° de joelho, sempre à mesma profundidade. <button type="button" class="text-btn" id="halfGuide">O que conta como meio agachamento</button></p>
           <p class="drop-note hidden" id="dropNote">Larga uma bola de uma altura conhecida, em frente a dois pontos de distância medida com fita (por exemplo 1,00 m), e filma com o telemóvel parado. O resultado diz se a escala e o fator de câmara lenta estão certos: a gravidade tem de dar perto de 9,81 m/s².</p></div>
-        <div class="field" id="fView"><label id="viewLabel">Vista</label><div class="segmented" role="radiogroup" aria-labelledby="viewLabel"><button class="seg" role="radio" data-view="lado">De lado</button><button class="seg" role="radio" data-view="frente">De frente<i class="exp-tag hidden" id="expTag">Experimental</i></button></div>
+        <div class="field" id="fView"><label id="viewLabel">Vista</label><div class="segmented" role="group" aria-labelledby="viewLabel"><button class="seg" data-view="lado">De lado</button><button class="seg" data-view="frente">De frente<i class="exp-tag hidden" id="expTag">Experimental</i></button></div>
           <small class="hint hidden" id="viewHint">Os dois discos têm de se ver inteiros durante toda a série. Só mede o movimento vertical. <span id="olyFrontNote" class="hidden"><b>Experimental:</b> de frente não há trajetória da barra; de lado é a vista recomendada nos olímpicos. Tem de ser em câmara lenta (120 ou 240 fps).</span> <button type="button" class="text-btn" id="frontGuide">Filmar de frente</button></small></div>
         <div class="field" id="fLoad"><label for="load">Carga utilizada</label><div class="input-unit"><input id="load" type="number" inputmode="decimal" min="0" step="0.5"><span>kg</span></div>
           <div class="load-steps" role="group" aria-label="Ajustar a carga">${[-5, -2.5, 2.5, 5].map(d => `<button type="button" class="btn secondary" data-step="${d}">${d > 0 ? '+' : '−'}${String(Math.abs(d)).replace('.', ',')} kg</button>`).join('')}</div><small class="hint">Inclui o peso total da barra e dos discos.</small></div>
-        <div class="field" id="fSlow"><label id="slowLabel">Gravado em câmara lenta?</label><div class="segmented" role="radiogroup" aria-labelledby="slowLabel"><button class="seg" role="radio" data-rec="0">Não</button><button class="seg" role="radio" data-rec="120">120 fps</button><button class="seg" role="radio" data-rec="240">240 fps</button></div>
+        <div class="field" id="fSlow"><label id="slowLabel">Gravado em câmara lenta?</label><div class="segmented" role="group" aria-labelledby="slowLabel"><button class="seg" data-rec="0">Não</button><button class="seg" data-rec="120">120 fps</button><button class="seg" data-rec="240">240 fps</button></div>
           <small class="hint" id="slowhint"></small></div>
         <div class="field"><label>Vídeo da série</label>
-          <input id="file" type="file" accept="video/*" class="hidden">
+          <input id="file" type="file" aria-label="Ficheiro de vídeo" accept="video/*" class="hidden">
           <button class="upload-zone" id="upload"><span class="upload-icon" aria-hidden="true">↑</span><b id="uptitle">Escolher vídeo</b><small id="upsub">MP4 ou MOV · O vídeo não sai do telemóvel</small></button>
-          <p class="field-error hidden" id="vError" role="alert"></p>
           <p class="hint hidden" id="uhdWarn" role="status">Vídeo em 4K. Grava em 1080p a 60 fps: 4K torna a análise lenta e não melhora a medição.</p></div>
         <p class="field-error hidden" id="formError" role="alert"></p>
-        <div class="form-bottom"><span class="privacy"><span>▣</span> Processamento 100% local</span><button class="btn primary" id="next" disabled>Continuar <span>→</span></button></div>
+        <div class="form-bottom"><span class="privacy"><span>▣</span> Processamento 100% local</span><button class="btn primary" id="next">Continuar <span>→</span></button></div>
       </div>
-      <aside class="side-tip"><div class="tip-icon" aria-hidden="true">✳</div><h3>Uma boa medição começa aqui.</h3><p>Telemóvel estável e a barra visível durante toda a repetição: de lado, ou de frente com os dois discos inteiros.</p><div class="tip-divider"></div><span class="eyebrow">Dica Velo</span><b>60 fps</b><small>Recomendado para supino e agachamento. Usa câmara lenta nos olímpicos.</small></aside>
+      <aside class="side-tip"><div class="tip-icon" aria-hidden="true">✳</div><h2>Uma boa medição começa aqui.</h2><p>Telemóvel estável e a barra visível durante toda a repetição: de lado, ou de frente com os dois discos inteiros.</p><div class="tip-divider"></div><span class="eyebrow">Dica Velo</span><b>60 fps</b><small>Recomendado para supino e agachamento. Usa câmara lenta nos olímpicos.</small></aside>
     </div>
   </section>`)
 
   const athlete = q<HTMLSelectElement>(root, '#athlete'), aname = q<HTMLInputElement>(root, '#aname')
   const load = q<HTMLInputElement>(root, '#load'), next = q<HTMLButtonElement>(root, '#next')
-  const file = q<HTMLInputElement>(root, '#file'), vError = q(root, '#vError'), formError = q(root, '#formError')
+  const file = q<HTMLInputElement>(root, '#file'), formError = q(root, '#formError')
 
   q(root, '#halfGuide').addEventListener('click', showHalfSquatGuide)
   q(root, '#frontGuide').addEventListener('click', showFrontGuide)
@@ -64,7 +64,7 @@ export async function newAnalysis(): Promise<Screen> {
   const sync = () => {
     aname.classList.toggle('hidden', athlete.value !== NEW)
     const drop = flow.exercise === DROP
-    root.querySelectorAll<HTMLElement>('.exercise').forEach(b => b.classList.toggle('selected', b.dataset.ex === flow.exercise))
+    root.querySelectorAll<HTMLElement>('.exercise').forEach(b => { const on = b.dataset.ex === flow.exercise; b.classList.toggle('selected', on); b.setAttribute('aria-pressed', String(on)) })
     const rep = flow.repeat && !drop
     q(root, '#fAthlete').classList.toggle('hidden', drop || rep)
     q(root, '#fEx').classList.toggle('hidden', rep)
@@ -78,19 +78,18 @@ export async function newAnalysis(): Promise<Screen> {
     q(root, '#expTag').classList.toggle('hidden', !olyLift)
     q(root, '#olyFrontNote').classList.toggle('hidden', !(olyLift && flow.view === 'frente'))
     q(root, '#fView').classList.toggle('hidden', !canFront || rep)
-    root.querySelectorAll<HTMLElement>('.seg[data-view]').forEach(b => { const on = b.dataset.view === flow.view; b.classList.toggle('active', on); b.setAttribute('aria-checked', String(on)) })
+    root.querySelectorAll<HTMLElement>('.seg[data-view]').forEach(b => { const on = b.dataset.view === flow.view; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)) })
     q(root, '#viewHint').classList.toggle('hidden', flow.view !== 'frente')
     q(root, '#fLoad').classList.toggle('hidden', drop)
     q(root, '#dropNote').classList.toggle('hidden', !drop)
     q(root, '#halfNote').classList.toggle('hidden', flow.exercise !== 'meioAgach')
-    root.querySelectorAll<HTMLElement>('.seg[data-rec]').forEach(b => { const on = Number(b.dataset.rec) === recFps; b.classList.toggle('active', on); b.setAttribute('aria-checked', String(on)) })
+    root.querySelectorAll<HTMLElement>('.seg[data-rec]').forEach(b => { const on = Number(b.dataset.rec) === recFps; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)) })
     const fps = flow.src?.fps
     const factor = fps ? (flow.src ? slowFactor(recFps, flow.src.fps) : 1) : 0
     q(root, '#slowhint').textContent = (
       recFps === 0
         ? 'Escolhe 120 ou 240 fps se usaste a câmara lenta. No iPhone a câmara lenta chega ao ficheiro a ~30 fps com o tempo esticado (fator 4 ou 8): sem o fator certo as velocidades saem demasiado baixas.'
         : fps ? (factor > 1 ? `O ficheiro tem ~${fps} fps → fator ${factor}×. Confirma com o teste de queda antes de confiar nos números.` : `O ficheiro já tem ~${fps} fps, perto dos ${recFps}: o fator fica 1×. Se o vídeo parece em câmara lenta, escolhe outra opção.`) : 'O fator é os fps da gravação a dividir pelos fps do ficheiro. Escolhe primeiro o vídeo.')
-    next.disabled = !flow.src
   }
 
   athlete.value = flow.athleteId
@@ -98,21 +97,22 @@ export async function newAnalysis(): Promise<Screen> {
   const applyLastLoad = () => { const l = athlete.value === NEW ? null : lastLoad(athlete.value, flow.exercise); if (l) load.value = String(l) }
   load.value = String(flow.massKg)
   if (!flow.repeat) applyLastLoad()
-  root.querySelectorAll<HTMLElement>('[data-step]').forEach(b => b.addEventListener('click', () => { load.value = String(stepLoad(load.value, Number(b.dataset.step))) }))
+  root.querySelectorAll<HTMLElement>('[data-step]').forEach(b => b.addEventListener('click', () => { load.value = String(stepLoad(load.value, Number(b.dataset.step))); fieldError(load, null) }))
   q(root, '#repeatNote').addEventListener('click', e => { if ((e.target as HTMLElement).id === 'changeCfg') { flow.repeat = false; sync() } })
   root.querySelectorAll<HTMLElement>('.exercise').forEach(b => b.addEventListener('click', () => { flow.exercise = b.dataset.ex as ExerciseKey; applyLastLoad(); sync() }))
   root.querySelectorAll<HTMLElement>('.seg[data-rec]').forEach(b => b.addEventListener('click', () => { recFps = Number(b.dataset.rec); sync() }))
   athlete.addEventListener('change', () => { applyLastLoad(); sync() })
-  q(root, '#upload').addEventListener('click', () => file.click())
+  const upload = q(root, '#upload')
+  upload.addEventListener('click', () => file.click())
 
-  file.addEventListener('change', async () => {
-    const f = file.files?.[0]
-    if (!f) return
-    vError.classList.add('hidden')
+  /** Importação em curso: "Continuar" espera por ela em vez de dizer que falta o vídeo. */
+  let importing: Promise<void> | null = null
+  file.addEventListener('change', () => { const f = file.files?.[0]; if (f) importing = importVideo(f) })
+  const importVideo = async (f: File) => {
+    fieldError(upload, null)
     q(root, '#uhdWarn').classList.add('hidden')
     q(root, '#uptitle').textContent = 'A importar…'
     q(root, '#upsub').textContent = f.name
-    next.disabled = true
     flow.src?.dispose()
     flow.src = null
     const src = new VideoSource()
@@ -132,22 +132,24 @@ export async function newAnalysis(): Promise<Screen> {
       src.dispose()
       q(root, '#uptitle').textContent = 'Escolher vídeo'
       q(root, '#upsub').textContent = 'MP4 ou MOV · O vídeo não sai do telemóvel'
-      vError.textContent = e instanceof Error ? e.message : String(e)
-      vError.classList.remove('hidden')
+      fieldError(upload, e instanceof Error ? e.message : String(e))
     }
     sync()
-  })
+  }
 
+  let busy = false // um segundo toque enquanto espera criava o atleta duas vezes
   next.addEventListener('click', async () => {
+    if (busy) return
+    busy = true
     try {
       formError.classList.add('hidden')
       const mass = Number(load.value)
       const name = aname.value.trim()
-      const fail = (m: string) => { formError.textContent = m; formError.classList.remove('hidden') }
       const drop = flow.exercise === DROP
-      if (!drop && athlete.value === NEW && !name) return fail('Escreve o nome do atleta.')
-      if (!drop && !(mass > 0)) return fail('Indica a carga total, em kg.')
-      if (!flow.src) return fail('Escolhe o vídeo da série.')
+      if (!drop && athlete.value === NEW && !name) return fieldError(aname, 'Escreve o nome do atleta.')
+      if (!drop && !(mass > 0)) return fieldError(load, 'Indica a carga total, em kg.')
+      await importing
+      if (!flow.src) { if (!upload.hasAttribute('aria-invalid')) fieldError(upload, 'Escolhe o vídeo da série.'); return } // se a importação falhou, a razão já lá está
       if (drop) {
         flow.athleteName = ''
       } else if (athlete.value === NEW) {
@@ -170,7 +172,7 @@ export async function newAnalysis(): Promise<Screen> {
     } catch (e) {
       // qualquer falha (por exemplo ao guardar o atleta) aparece no ecrã em vez de o botão não fazer nada
       formError.textContent = `Não consegui continuar: ${e instanceof Error ? e.message : e}`; formError.classList.remove('hidden')
-    }
+    } finally { busy = false }
   })
 
   sync()

@@ -5,6 +5,50 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e 
 
 ## [Por lançar]
 
+## [0.7.0] - 2026-12-23
+
+Resumo: filtro corrigido, descida ao lado do deslocamento, atualizações e cópias de segurança mais seguras, e a interface revista (ecrãs estreitos, acessibilidade, retoques). Continua em pré-lançamento: só foi validada com poucos vídeos reais, sem encoder nem fita métrica.
+
+**O que muda para quem usa:**
+- **Os valores mudam um pouco**, porque o filtro foi corrigido. Guarda primeiro uma cópia de segurança (Definições › Guardar cópia) e depois usa Definições › Recalcular análises antigas. As repetições incluídas ou excluídas à mão mantêm-se.
+- **O CSV tem uma coluna nova, `descida_m`**, logo a seguir a `deslocamento_m`: as colunas seguintes avançam uma. Folhas de cálculo que leem por posição têm de ser ajustadas.
+- **Guardar uma análise nova já não escreve por cima de uma antiga** que se tinha aberto antes.
+
+**Para passar da 0.6.0:** a 0.6.0 não tem o botão "Atualizar". Abre a app com internet, espera uns segundos, fecha-a por completo e abre-a outra vez. As Definições têm de mostrar v0.7.0.
+
+### Alterado
+- **Calibração:** o botão que arranca a análise fica depois do corte e chama-se "Analisar série". Ao pedir para tocar no disco, o vídeo inteiro vem para o ecrã.
+- **Nova análise:** "Continuar" está sempre ativo e diz o que falta. Os erros aparecem junto ao campo, que recebe o foco.
+- **Tema:** sem escolha guardada, segue o do sistema.
+- **Disco de trás:** só aparece depois de acompanhar a barra em movimento. No supino real deixa de aparecer (o que lá aparecia era um disco arrumado no suporte). As medidas não mudam.
+- **Filtro (`ALGORITHM_VERSION` 2): o corte real passa a ser o nominal** (6, 8 e 10 Hz; era ~20% mais baixo). Nos vídeos reais a VM e a VMP ficam quase iguais, o pico sobe até 1,7% e a potência de pico até 3,6%. Nos sintéticos de lado o viés negativo da VM desaparece em média (supino −1,4% → +0,4%); de frente a VM sai um pouco mais alta e um caso passa o critério de 5% (falha conhecida, em `docs/RESULTADOS.md`).
+
+### Adicionado
+- **Acessibilidade:** contraste do verde e do vermelho, nomes completos nas linhas e em cada "Apagar", corte e linha do tempo com o teclado, estado e progresso anunciados, foco e título em cada ecrã, alvos de 44 px, texto mínimo de 13 px, "reduzir movimento". Testes automáticos com axe nos seis ecrãs e dois temas. Falta ouvir com o VoiceOver.
+- **Descida nos Resultados**, ao lado do deslocamento (cartão e tabela), e no CSV (coluna nova `descida_m`, logo depois de `deslocamento_m`: as colunas seguintes avançam uma). Vai do ponto mais alto antes da repetição até ao fundo, e é o valor a comparar com a fita métrica. Não há nos olímpicos. As análises antigas ganham-na ao recalcular. Tocar em "Deslocamento" ou "Descida" explica a diferença.
+- **Recalcular análises antigas** (Definições): refaz as análises e os testes de queda guardados com uma versão anterior do cálculo, a partir das trajetórias. As repetições incluídas ou excluídas à mão mantêm-se. Diz quantas mudaram de número de repetições e quantas não deram. Uma análise antiga aberta mostra já os valores novos e deixa guardá-los.
+
+### Corrigido
+- **Retoques visuais:** cartões seguidos sempre com 14 px entre eles (Definições, Resultados, Histórico) e o aviso de análise antiga afastado da VMP; "Tentativa falhada" alinhada com "É um teste"; "Treino" já não toca na borda do separador a 320 px; o aviso para deslizar a tabela fala também do deslocamento e da descida, e a seta não fica sozinha.
+- **Guardar uma análise nova já não escreve por cima de uma guardada** que se tinha aberto antes.
+- **Disco de trás em cima da camisola:** a confirmação fazia-se com a barra parada, e aí qualquer círculo do fundo concorda.
+- **Histórico, Treino:** uma série falhada sem repetições deixava "Melhor velocidade" em "—", e a carga máxima contava tentativas falhadas.
+- "Voltar" numa análise guardada volta ao ecrã de onde se veio, e não sempre ao Histórico.
+- **Ecrãs estreitos e deitados:** Definições e Nova análise cabem a 320 px; os botões do guia ficam sempre à vista; as cargas de referência mostram o mês e a diferença sem scroll lateral; "a verificar" já não tapa "Apagar", nem "tirar"/"pousar" a trajetória.
+- **Atualização da app:** a primeira análise depois de uma release podia dar 404, porque a versão nova entrava com a app aberta e apagava os ficheiros da versão em uso. Agora fica à espera: entra ao tocar em **"Nova versão disponível · Atualizar"** (Início, Histórico e Definições, nunca a meio de uma análise) ou ao reabrir a app.
+- **"Atualizar análise guardada" já não apaga os avisos "a verificar":** o estado de cada frame, o achatamento do disco e, de frente, a diferença entre os dois discos guardam-se com a análise. Nas análises antigas, que não têm esses dados, ficam os avisos que já tinham, e os Resultados dizem que não há registo dos frames incertos em vez de mostrar 0.
+- **Restaurar uma cópia:**
+  - Uma cópia com um exercício que a app não conhece é recusada com uma mensagem que diz qual é e o que fazer (antes entrava e rebentava o Início e o Histórico).
+  - Entra tudo ou não entra nada (uma só transação).
+  - Com o mesmo id fica a versão alterada mais recentemente (antes ganhava sempre a da cópia). A confirmação diz quantas ficam como estão. Os registos passam a ter data de alteração (`alteradaEm`).
+- O Início e o Histórico já não rebentam com um registo estranho: não o mostram, dizem quantos são e não os apagam. A cópia de segurança também diz se deixou algum de fora.
+
+### Documentação
+- `CLAUDE.md` reescrito (86 linhas): só o que serve em todas as tarefas, com regras de trabalho novas (ir até ao fim num pedido claro, causa antes da correção, subir `ALGORITHM_VERSION`, preferir simplificar).
+- `docs/PLANO.md` dividido: as decisões ficam lá, as medições e experiências passam para `docs/RESULTADOS.md`. Medições novas de 2026-12-22: a hipótese do erro de escala não se confirma e o filtro corta mais abaixo do que o nominal.
+- `docs/ARQUITETURA.md` descreve a app como está, em vez da proposta inicial.
+- Guia das métricas: o que é o deslocamento, e a regra dos 80% de amplitude (dizia metade).
+
 ## [0.6.0] - 2026-12-19
 
 Resumo: 1RM sem vídeo e importação de CSV (testes de out–dez); vista de frente nos olímpicos (experimental); robustez a vídeos comprimidos (limiar de arestas do frame inteiro); escala com perspetiva na vista de frente; disco de trás só com vários frames concordantes; restos da revisão da interface e tema escuro.
@@ -194,7 +238,10 @@ Primeira versão. **Pré-lançamento: ainda não foi validada com vídeos reais 
 - **Câmara lenta do iPhone:** o fator é escolhido à mão e ainda não foi validado com o teste de queda.
 - **Por fazer:** Sprint (adiado até o ginásio estar validado), Histórico, Definições, vista de frente e teste de queda na interface.
 
-[Por lançar]: https://github.com/TiagoSampaio05/Velo/compare/v0.4.0...HEAD
+[Por lançar]: https://github.com/TiagoSampaio05/Velo/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/TiagoSampaio05/Velo/compare/v0.6.0...v0.7.0
+[0.6.0]: https://github.com/TiagoSampaio05/Velo/compare/v0.5.0...v0.6.0
+[0.5.0]: https://github.com/TiagoSampaio05/Velo/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/TiagoSampaio05/Velo/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/TiagoSampaio05/Velo/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/TiagoSampaio05/Velo/compare/v0.1.1...v0.2.0

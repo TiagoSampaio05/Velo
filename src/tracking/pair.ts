@@ -60,20 +60,30 @@ export function pairObservation(f: GrayFrame, guess: { x: number; y: number; r: 
   return { front, obs: p && { ...p, fx: front.x, fy: front.y } }
 }
 
+/** Instantes (s) depois do frame da calibração em que se procura confirmar o par: até a barra se mexer (o corte automático começa 0,5 s antes do movimento). */
+export const CONFIRM_DTS = Array.from({ length: 12 }, (_, i) => (i + 1) / 10)
 /**
- * Par confirmado ao longo de vários frames (calibração, primeiros ~0,5 s): `first` é o disco do 1.º frame (com o seu `back`, se se viu)
- * e `frames` os seguintes. Exige o vetor e a razão estáveis (<10%) em pelo menos 3 frames; senão não há par.
+ * O par com a frente já movida pelo menos 0,3 raios entre as observações que concordam. Com a barra parada qualquer círculo
+ * parado concorda sempre: nos vídeos reais ficavam "confirmados" a camisola do atleta e um disco arrumado no suporte.
+ */
+export const movedPair = (obs: PairObs[], r: number): PairHint | null => stablePair(obs, { minSpread: 0.3 * r })
+
+/**
+ * Par confirmado na calibração: `first` é o disco do 1.º frame (sem `back` não se procura nos outros) e `frames` os seguintes
+ * (`CONFIRM_DTS`). Pára assim que há par. A Calibração faz o mesmo com o worker (`confirmPairOverTime`).
  */
 export function confirmPair(first: Disc, frames: Iterable<GrayFrame>, thrRef = 0): PairHint | null {
-  const obs: PairObs[] = []
   const p0 = pairOf(first)
-  if (p0) obs.push({ ...p0, fx: first.x, fy: first.y })
+  if (!p0) return null
+  const obs: PairObs[] = [{ ...p0, fx: first.x, fy: first.y }]
   let at: { x: number; y: number; r: number } = first
   for (const f of frames) {
     const o = pairObservation(f, at, thrRef)
     if (!o) continue
     at = o.front
     if (o.obs) obs.push(o.obs)
+    const p = movedPair(obs, first.r)
+    if (p) return p
   }
-  return stablePair(obs)
+  return null
 }

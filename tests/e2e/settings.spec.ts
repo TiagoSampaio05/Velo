@@ -16,7 +16,7 @@ test('definições: atletas e cópia de segurança (ida e volta)', async ({ page
   await expect(page.locator('.athlete-row')).toHaveCount(1)
   await page.fill('#newName', 'ana')
   await page.click('#addAthlete')
-  await expect(page.locator('#athErr')).toContainText('Já existe')
+  await expect(page.locator('#newName-err')).toContainText('Já existe')
   await page.getByRole('button', { name: 'Renomear Ana' }).click()
   await page.fill('#rn', 'Ana Maria')
   await page.getByRole('button', { name: 'Guardar', exact: true }).click()
@@ -61,6 +61,31 @@ test('definições: atletas e cópia de segurança (ida e volta)', async ({ page
   await expect(page.locator('#bkOk')).toContainText('Cópia restaurada')
   await expect(page.locator('.athlete-row')).toContainText('Ana Maria')
   await expect(page.locator('.athlete-row')).toContainText('1 análise')
+
+  // um exercício desconhecido: mensagem clara e nada entra
+  const alien = JSON.parse(readFileSync(path, 'utf8'))
+  alien.dados.athletes.push({ id: 'novo', nome: 'Não entra' })
+  alien.dados.series[0].exercicio = 'pesoMorto'
+  await page.setInputFiles('#importFile', { name: 'y.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(alien)) })
+  await expect(page.locator('#bkErr')).toContainText('não conhece (“pesoMorto”)')
+  await expect(page.locator('.athlete-row')).toHaveCount(1)
+
+  // registos estranhos que já estejam guardados: o Início e o Histórico abrem e dizem-no
+  await page.evaluate(async s => {
+    const db: IDBDatabase = await new Promise(ok => { const r = indexedDB.open('velo'); r.onsuccess = () => ok(r.result) })
+    const tx = db.transaction(['series', 'drops'], 'readwrite')
+    tx.objectStore('series').put({ ...s, id: 'estranho' })
+    tx.objectStore('drops').put({ id: 'estranho' })
+    await new Promise(ok => { tx.oncomplete = ok })
+    db.close()
+  }, alien.dados.series[0])
+  await page.locator('[data-screen=home]:visible').first().click()
+  await expect(page.locator('.home-recent [data-open]')).toHaveCount(1)
+  await expect(page.locator('.view-warn')).toContainText('2 registos guardados não aparecem')
+  await page.locator('[data-screen=history]:visible').first().click()
+  await expect(page.locator('h1')).toContainText('Histórico')
+  await expect(page.locator('.view-warn')).toContainText('2 registos guardados não aparecem')
+  await page.locator('[data-screen=settings]:visible').first().click()
 
   // valores por defeito
   await page.selectOption('#defEx', 'agach')

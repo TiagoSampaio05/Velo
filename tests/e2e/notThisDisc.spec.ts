@@ -40,7 +40,8 @@ test('"Não é este" muda para o rebordo tocado e o botão só aparece com um di
 
   // um toque onde não há rebordo: não inventa um círculo, volta ao modo manual
   await page.locator('#notDisc').click()
-  await page.mouse.move(b.x + 0.95 * b.width, b.y + 0.95 * b.height)
+  const b2 = (await canvas.boundingBox())! // "Não é este" faz scroll até ao vídeo: a posição mudou
+  await page.mouse.move(b2.x + 0.95 * b2.width, b2.y + 0.95 * b2.height)
   await page.mouse.down()
   await page.mouse.up()
   await expect(page.locator('#h3')).toHaveText('Toca no centro do disco', { timeout: 60_000 })

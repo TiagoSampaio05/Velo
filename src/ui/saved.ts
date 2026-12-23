@@ -1,4 +1,8 @@
+import { LIFTS } from '../analysis/exercises'
+import { bestVelocity } from '../analysis/history'
 import type { Series } from '../storage/model'
+import { fmt } from './format'
+import { samplesOf } from '../storage/recalc'
 import { navigate } from './app'
 import { flow, resetFlow } from './state'
 
@@ -16,16 +20,22 @@ export const fmtMonth = (d: string): string => { const [y, m] = d.split('-').map
 /** Chave de ordenação (mais recente = maior): a hora guardada, ou o dia. */
 export const sortKey = (s: Series, day: string): string => s.guardadaEm ?? `${day}T00:00:00`
 
+/** Nome de uma linha de análise para o leitor de ecrã (e para o "Apagar" dela): "Agachamento, 100,0 kg, VMP 0,52 m/s, 22 dez, 15:40". */
+export const rowName = (s: Series, day: string): string => {
+  const v = bestVelocity(s)
+  return `${LIFTS[s.exercicio].nome}, ${fmt(s.cargaKg, 1)} kg, ${s.semVideo ? 'sem vídeo' : Number.isFinite(v) ? `${LIFTS[s.exercicio].kind === 'oly' ? 'pico' : 'VMP'} ${fmt(v)} m/s` : 'sem repetições'}${s.falhada ? ', falhada' : ''}, ${s.semVideo ? fmtMonth(day) : fmtWhen(s.guardadaEm ?? day)}`
+}
+
+/** Aviso (HTML) dos registos guardados que esta versão não sabe mostrar, ou vazio: não rebentam o ecrã, mas também não desaparecem em silêncio. */
+export const strangeNote = (n: number): string => n ? `<p class="field-error note view-warn" role="status">${n === 1 ? '1 registo guardado não aparece' : `${n} registos guardados não aparecem`}: esta versão da Velo não ${n === 1 ? 'o' : 'os'} reconhece. Não ${n === 1 ? 'foi apagado' : 'foram apagados'}.</p>` : ''
+
 /** Abre uma análise guardada nos Resultados (recalcula-se das amostras guardadas; Incluir/Excluir e "Atualizar" funcionam). */
 export function openSaved(s: Series, athleteName: string, day: string): void {
   resetFlow()
-  const inc = s.trajetoria.inclinacao
   Object.assign(flow, {
     saved: s, athleteId: s.atletaId, athleteName, exercise: s.exercicio, massKg: s.cargaKg, slow: s.fatorCamaraLenta, fileFps: s.fpsFicheiro,
     mPerPx: s.metrosPorPixel, view: s.vista, analysedAt: s.guardadaEm ?? day,
-    samples: s.trajetoria.t.map((t, i) => ({ t, x: s.trajetoria.x[i]!, y: s.trajetoria.y[i]!, conf: s.trajetoria.confianca[i] ?? 1, state: 'good' as const, ...(inc ? { tilt: inc[i] ?? 0 } : {}) })),
-    // o que o utilizador (ou as regras) deixou de fora, e o que ele incluiu à mão, para as subidas ficarem como estavam
-    decisions: [...(s.naoContadas ?? []).map(a => ({ s: a.s, contada: false, rotulo: a.rotulo, motivo: a.motivo })), ...s.reps.filter(r => r.manual).map(r => ({ s: r.s, contada: true }))],
+    samples: samplesOf(s.trajetoria), // as decisões do utilizador vêm de `saved` (results.ts)
   })
   void navigate('results')
 }

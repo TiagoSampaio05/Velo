@@ -9,11 +9,11 @@ A demo testada no iPhone a 2026-12-17. Abre diretamente no navegador. Tem tudo n
 - entre `/* ===== core` e `/* ===== fim core`: funções puras de análise e o seguidor NCC (testadas com dados sintéticos);
 - o resto: interface, leitura de frames do vídeo, seguimento, gráficos em canvas e histórico em localStorage.
 
-O mapa de cada função para os módulos novos está em `docs/ARQUITETURA.md`.
+As funções já foram todas portadas para `src/analysis` e `src/tracking`.
 
 Problemas conhecidos:
 
-- O marcador perde-se de vez em quando, sem causa visível (ver `docs/PLANO.md`, "Resultados dos primeiros testes").
+- O marcador perde-se de vez em quando, sem causa visível (ver `docs/RESULTADOS.md`, "Resultados dos primeiros testes").
 - A VM sai cerca de 5% abaixo do real.
 - Depende de o utilizador tocar no alvo e calibrar à mão; não deteta o disco.
 - O histórico fica em localStorage, sem modelo de dados.

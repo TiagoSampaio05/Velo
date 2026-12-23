@@ -25,19 +25,19 @@ test('cópia: exportar e restaurar numa base vazia devolve exatamente os mesmos 
   const text = JSON.stringify(await exportBackup(a, '0.2.0', new Date('2026-12-17T10:00:00Z')))
   const b = await openRepo('bk-b', indexedDB)
   const rep = await importBackup(b, parseBackup(text))
-  expect(rep.series).toEqual({ novos: 2, substituidos: 0 })
+  expect(rep.series).toEqual({ novos: 2, substituidos: 0, mantidos: 0 })
   expect(await b.all('series')).toEqual(await a.all('series'))
-  expect(await b.all('athletes')).toEqual([{ id: 'a1', nome: 'Ana' }])
+  expect(await b.all('athletes')).toEqual([{ id: 'a1', nome: 'Ana', alteradaEm: expect.any(String) }])
   expect(JSON.parse(text)).toMatchObject({ formato: 'velo-backup', versao: 2, appVersao: '0.2.0', exportadoEm: '2026-12-17T10:00:00.000Z' })
 })
 
 test('cópia: restaurar junta (novos acrescentados, mesmo id substituído) e nunca apaga', async () => {
   const a = await filled('bk-c')
   const b = await openRepo('bk-d', indexedDB)
-  await b.put('series', { ...serie('s1'), cargaKg: 999 }) // mesmo id, valor diferente
+  await b.putAll({ series: [{ ...serie('s1'), cargaKg: 999 }] }) // mesmo id, valor diferente, sem data de alteração (0.6.0)
   await b.put('series', serie('s9')) // só existe aqui
   const bk = parseBackup(JSON.stringify(await exportBackup(a, 'x')))
-  expect((await previewImport(b, bk)).series).toEqual({ novos: 1, substituidos: 1 })
+  expect((await previewImport(b, bk)).series).toEqual({ novos: 1, substituidos: 1, mantidos: 0 })
   await importBackup(b, bk)
   const all = await b.all('series')
   expect(all.map(s => s.id).sort()).toEqual(['s1', 's2', 's9'])
@@ -103,7 +103,7 @@ test('treinador: a semana de testes com o mesmo nome (ids diferentes em cada tel
   const coach = await openRepo('coach-2', indexedDB)
   await importBackup(coach, parseBackup(JSON.stringify(await exportBackup(a, 'x'))))
   const rep = await importBackup(coach, parseBackup(JSON.stringify(await exportBackup(b, 'x'))))
-  expect(rep.weeks).toEqual({ novos: 0, substituidos: 0 }) // não acrescenta uma segunda semana
+  expect(rep.weeks).toEqual({ novos: 0, substituidos: 0, mantidos: 0 }) // não acrescenta uma segunda semana
   const weeks = await coach.all('weeks')
   expect(weeks).toHaveLength(1)
   const test = (await coach.all('series')).filter(s => s.semanaId)
@@ -138,4 +138,60 @@ test('o CSV distingue dois atletas com o mesmo nome', async () => {
   const csv = seriesToCsv([serie('x1', 'j1'), serie('x2', 'j2')], [{ id: 'j1', nome: 'João' }, { id: 'j2', nome: 'João' }], [])
   const nomes = csv.split('\r\n').slice(1, 3).map(l => l.split(';')[0])
   expect(nomes[0]).not.toBe(nomes[1])
+})
+
+// ---------- mesmo id: fica a versão mais recente ----------
+
+const copyOf = (series: Series[]) => parseBackup(JSON.stringify({ formato: 'velo-backup', versao: 2, dados: { series } }))
+const kg = async (r: Awaited<ReturnType<typeof openRepo>>) => (await r.get('series', 's1'))!.cargaKg
+
+test('cópia: com o mesmo id fica a versão alterada mais recentemente, venha de onde vier', async () => {
+  const at = (cargaKg: number, alteradaEm?: string, extra: Partial<Series> = {}): Series => ({ ...serie('s1', 'a1', cargaKg), guardadaEm: '2026-12-10T10:00:00.000Z', ...(alteradaEm ? { alteradaEm } : {}), ...extra })
+  const r = await openRepo('bk-recent', indexedDB)
+  await r.putAll({ series: [at(1, '2026-12-15T10:00:00.000Z')] })
+  // uma cópia mais antiga (e uma sem data, da 0.6.0) não apaga o que se mudou depois, e a contagem diz que fica
+  for (const old of [at(2, '2026-12-12T10:00:00.000Z'), at(2)]) {
+    expect((await importBackup(r, copyOf([old]))).series).toEqual({ novos: 0, substituidos: 0, mantidos: 1 })
+    expect(await kg(r)).toBe(1)
+  }
+  expect((await summarizeImport(r, copyOf([at(2)])))[0]).toMatchObject({ novas: 0, substituidas: 0, mantidas: 1 })
+  // uma mais recente entra, e fica com a data que trazia
+  expect((await importBackup(r, copyOf([at(3, '2026-12-16T10:00:00.000Z')]))).series.substituidos).toBe(1)
+  expect(await r.get('series', 's1')).toMatchObject({ cargaKg: 3, alteradaEm: '2026-12-16T10:00:00.000Z' })
+  // mesma data: a recalculada com um algoritmo mais novo não volta atrás
+  await r.putAll({ series: [at(4, '2026-12-16T10:00:00.000Z', { versaoAlgoritmo: 2 })] })
+  await importBackup(r, copyOf([at(5, '2026-12-16T10:00:00.000Z')]))
+  expect(await kg(r)).toBe(4)
+})
+
+test('guardar põe a data de alteração (um atleta renomeado ganha ao nome antigo da cópia)', async () => {
+  const r = await openRepo('bk-stamp', indexedDB)
+  await r.putAll({ athletes: [{ id: 'a1', nome: 'Ana' }] })
+  const old = parseBackup(JSON.stringify(await exportBackup(r, 'x')))
+  await r.put('athletes', { id: 'a1', nome: 'Ana Maria' })
+  await importBackup(r, old)
+  expect((await r.get('athletes', 'a1'))!.nome).toBe('Ana Maria')
+})
+
+test('cópia: um exercício desconhecido é recusado com uma mensagem clara', () => {
+  for (const ex of ['pesoMorto', 'toString']) expect(() => copyOf([serie('ok'), { ...serie('s1'), exercicio: ex as never }])).toThrow(new RegExp(`Não importei nada: a análise #2 .*não conhece \\(“${ex}”\\).*Atualiza a app`))
+  expect(() => copyOf([{ ...serie('s1'), reps: [{ mpv: null }] as never }])).toThrow(/a série #1 está incompleta/)
+  expect(() => parseBackup('{"formato":"velo-backup","versao":2,"dados":{"weeks":[{"id":"w","nome":"Testes"}]}}')).toThrow(/semana de testes #1/)
+})
+
+test('escrita da cópia numa só transação: se um registo falhar, não entra nenhum', async () => {
+  const r = await openRepo('bk-tx', indexedDB)
+  await expect(r.putAll({ athletes: [{ id: 'a1', nome: 'Ana' }], series: [serie('s1'), { ...serie('s2'), id: undefined as never }] })).rejects.toBeTruthy()
+  expect(await r.all('athletes')).toEqual([])
+  expect(await r.all('series')).toEqual([])
+})
+
+test('um registo estranho já guardado não chega aos ecrãs, mas conta-se e não se apaga', async () => {
+  const r = await openRepo('bk-odd', indexedDB)
+  await r.putAll({ series: [serie('ok'), { ...serie('x'), exercicio: 'pesoMorto' as never }], drops: [{ id: 'd' } as never], weeks: [{ id: 'w', nome: 'Sem mês' } as never] })
+  expect((await r.all('series')).map(s => s.id)).toEqual(['ok'])
+  expect(await r.strange()).toBe(3)
+  expect(await r.get('series', 'x')).toBeTruthy()
+  // a cópia deste telemóvel continua a poder restaurar-se
+  expect(parseBackup(JSON.stringify(await exportBackup(r, 'x'))).dados.series).toHaveLength(1)
 })

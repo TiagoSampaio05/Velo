@@ -6,12 +6,12 @@ import { el, esc, q } from '../dom'
 import { fmt } from '../format'
 import { clearDraft, loadDraft, restoreDraft } from '../draft'
 import { resetFlow } from '../state'
-import { fmtMonth, fmtWhen, openSaved, sortKey } from '../saved'
+import { fmtMonth, fmtWhen, openSaved, sortKey, strangeNote } from '../saved'
 import { openNoVideoForm } from '../noVideoForm'
 
 export async function home(): Promise<Screen> {
   const repo = await db()
-  const [series, athletes, sessions, drops] = await Promise.all([repo.all('series'), repo.all('athletes'), repo.all('sessions'), repo.all('drops')])
+  const [series, athletes, sessions, drops, strange] = await Promise.all([repo.all('series'), repo.all('athletes'), repo.all('sessions'), repo.all('drops'), repo.strange()])
   const draft = await loadDraft()
   const name = new Map(athletes.map(a => [a.id, a.nome]))
   const date_ = new Map(sessions.map(s => [s.id, s.data]))
@@ -22,7 +22,7 @@ export async function home(): Promise<Screen> {
       const best = s.reps.length ? bestVelocity(s) : null
       const day = date_.get(s.sessaoId) ?? ''
       const date = sortKey(s, day)
-      return { date, row: `<div class="analysis-row open-row" data-open="${esc(s.id)}" role="button" tabindex="0" aria-label="${s.semVideo ? 'Corrigir o resultado' : 'Abrir a análise'}"><span><b>${ex.nome}</b><small class="row-sub">${esc(name.get(s.atletaId) ?? '')} · ${s.semVideo ? 'sem vídeo' : `${s.reps.length} rep.`}${s.semanaId ? (s.falhada ? ' · teste falhado' : ' · teste') : ''}${s.verificar?.length ? ' · a verificar' : ''}</small></span><span>${fmt(s.cargaKg, 1)} kg</span><strong>${s.semVideo ? 'sem vídeo' : best === null ? '—' : `${fmt(best)} m/s`}</strong><span>${esc(s.semVideo ? fmtMonth(day) : fmtWhen(s.guardadaEm ?? day))}</span></div>` }
+      return { date, row: `<div class="analysis-row open-row" data-open="${esc(s.id)}" role="button" tabindex="0"><span><b>${ex.nome}</b><small class="row-sub">${esc(name.get(s.atletaId) ?? '')} · ${s.semVideo ? 'sem vídeo' : `${s.reps.length} rep.`}${s.semanaId ? (s.falhada ? ' · teste falhado' : ' · teste') : ''}${s.verificar?.length ? ' · a verificar' : ''}</small></span><span>${fmt(s.cargaKg, 1)} kg</span><strong>${s.semVideo ? 'sem vídeo' : best === null ? '—' : `${fmt(best)} m/s`}</strong><span>${esc(s.semVideo ? fmtMonth(day) : fmtWhen(s.guardadaEm ?? day))}</span></div>` }
     }),
     ...drops.map(d => ({ date: d.data, row: `<div class="analysis-row"><span><b>Teste de queda</b><small class="row-sub">Câmara lenta ${d.fatorCamaraLenta}× · erro ${fmt(d.erroPct, 1)}%</small></span><span>—</span><strong>${fmt(d.gMs2)} m/s²</strong><span>${esc(fmtWhen(d.data))}</span></div>` })),
   ]
@@ -34,6 +34,7 @@ export async function home(): Promise<Screen> {
     ${draft ? `<div class="panel form-panel" id="draftBox"><b>Há uma análise por guardar</b><p class="muted">${esc(LIFTS[draft.dados.exercise as LiftKey].nome)} · ${esc(draft.dados.athleteName)} · ${fmt(draft.dados.massKg, 1)} kg · ${esc(new Date(draft.guardadoEm).toLocaleString('pt-PT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</p>
       <div class="head-actions"><button class="btn primary" id="recover">Recuperar a última análise</button><button class="btn secondary" id="discard">Descartar</button></div></div>` : ''}
     <div class="section-head"><div><p class="eyebrow">Recente</p><h2>As últimas análises</h2></div></div>
+    ${strangeNote(strange)}
     ${recent.length
       ? `<div class="panel table-panel home-recent"><div class="analysis-row table-head"><span>Exercício</span><span>Carga</span><span>VMP / pico</span><span>Data</span></div>${rows}</div>`
       : '<div class="panel form-panel"><b>Ainda não há análises.</b><p class="muted">Carrega em “Nova análise” para medir a tua primeira série.</p></div>'}

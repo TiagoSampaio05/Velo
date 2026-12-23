@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { stablePair, type PairObs } from '../../src/tracking/pair'
+import { movedPair, stablePair, type PairObs } from '../../src/tracking/pair'
 
 const o = (dx: number, dy: number, ratio: number, fx = 300, fy = 200): PairObs => ({ dx, dy, ratio, fx, fy })
 
@@ -26,4 +26,17 @@ test('a aprender a seguir exige que a frente se tenha movido: um círculo parado
 
 test('vetor muito curto (o de trás quase escondido) tolera 3 px de ruído', () => {
   expect(stablePair([o(14, 10, 0.97), o(16, 11, 0.97), o(13, 9, 0.97)])).not.toBeNull()
+})
+
+test('camisola numa cópia muito comprimida do agachamento real: concorda com a barra parada, mas não a acompanha', () => {
+  // observações medidas (cópia a 480 px, JPEG 8): frente a oscilar 5 px antes de descer
+  const shirt = [o(-12, 69, 0.51, 331, 103), o(-11, 67, 0.53, 340, 105), o(-12, 71, 0.46, 341, 106), o(-12, 72, 0.48, 343, 103), o(-12, 72, 0.52, 343, 100), o(-12, 74, 0.5, 344, 99)]
+  expect(stablePair(shirt), 'era aceite').not.toBeNull()
+  expect(movedPair(shirt, 56.5)).toBeNull()
+})
+
+test('disco arrumado no suporte (supino real): parado na imagem enquanto a barra sobe', () => {
+  const rack = [o(32, 91, 0.39, 302, 255), o(32, 91, 0.39, 302, 255), o(33, 92, 0.39, 302, 255), o(35, 99, 0.39, 300, 248), o(39, 107, 0.39, 295, 239)]
+  expect(stablePair(rack), 'era aceite').not.toBeNull()
+  expect(movedPair(rack, 78.1)).toBeNull()
 })

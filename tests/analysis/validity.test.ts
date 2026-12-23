@@ -22,6 +22,15 @@ describe('regras das repetições (agachamento)', () => {
     expect(r.every(a => a.contada !== false)).toBe(true)
   })
 
+  test('descida: do ponto mais alto antes da repetição até ao fundo, e não a subida', () => {
+    // de pé desce 50 e sobe 56 (passa 6 cm da altura de pé); desce 4, fica, e desce mais 50
+    const p = path([[0, 0, 5], [-0.5, 0, 30], [0.56, 0, 30], [-0.04, 0, 10], [0, 0, 5], [-0.5, 0, 30], [0.5, 0, 30]])
+    const r = classifyAscents(p, [rep(35, 65, p.y), rep(110, 140, p.y)], MIN_D)
+    expect(r[0]!.disp).toBeCloseTo(0.56, 6)
+    expect(r[0]!.desc).toBeCloseTo(0.5, 6)
+    expect(r[1]!.desc).toBeCloseTo(0.54, 6)
+  })
+
   test('sem descida antes (a série começa no fundo): não conta', () => {
     const p = path([[0, 0, 5], [0.5, 0, 30]])
     const [r] = classifyAscents(p, [rep(5, 35, p.y)], MIN_D)
