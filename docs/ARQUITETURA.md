@@ -1,6 +1,6 @@
 # Arquitetura
 
-Como a Velo está feita na 0.6.0 (atualizado a 2026-12-22). Os diagramas estão em Mermaid. As decisões e os porquês estão no [`PLANO.md`](PLANO.md).
+Como a Velo está feita na 0.7.0 (atualizado a 2026-12-23). Os diagramas estão em Mermaid. As decisões e os porquês estão no [`PLANO.md`](PLANO.md).
 
 ## Princípios
 

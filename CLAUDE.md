@@ -28,7 +28,7 @@ Lê o que a tarefa pedir, não tudo:
 - **Decisões ficam escritas**, com data, no `PLANO.md`, no mesmo commit. Medições e experiências vão para o topo do `RESULTADOS.md`. Aqui só entra o que é preciso saber em todas as tarefas.
 - **No fim de cada tarefa:** `npm run typecheck`, `npm test` e, se a interface mudou, `npm run test:e2e`; entrada no `CHANGELOG.md` em "Por lançar"; commit e push da `develop` (o CI só corre com o push). No resumo, diz o que ficou por fazer e o que não foi testado.
 
-## Estado (0.6.0, 2026-12-22)
+## Estado (0.7.0, 2026-12-23)
 
 - **Feito:** os seis levantamentos, de lado e de frente (nos olímpicos de frente é experimental), teste de queda, semanas de testes com 1RM real e estimado, resultados sem vídeo, histórico, CSV e cópias de segurança, modo instalado no iPhone.
 - **Validado com vídeo real, pouco:** um agachamento (70 kg, discos vermelhos), um supino (55 kg, discos amarelos), uma barra falsa e duas quedas. Sem encoder nem fita métrica.

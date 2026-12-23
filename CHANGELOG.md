@@ -5,6 +5,17 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e 
 
 ## [Por lançar]
 
+## [0.7.0] - 2026-12-23
+
+Resumo: filtro corrigido, descida ao lado do deslocamento, atualizações e cópias de segurança mais seguras, e a interface revista (ecrãs estreitos, acessibilidade, retoques). Continua em pré-lançamento: só foi validada com poucos vídeos reais, sem encoder nem fita métrica.
+
+**O que muda para quem usa:**
+- **Os valores mudam um pouco**, porque o filtro foi corrigido. Guarda primeiro uma cópia de segurança (Definições › Guardar cópia) e depois usa Definições › Recalcular análises antigas. As repetições incluídas ou excluídas à mão mantêm-se.
+- **O CSV tem uma coluna nova, `descida_m`**, logo a seguir a `deslocamento_m`: as colunas seguintes avançam uma. Folhas de cálculo que leem por posição têm de ser ajustadas.
+- **Guardar uma análise nova já não escreve por cima de uma antiga** que se tinha aberto antes.
+
+**Para passar da 0.6.0:** a 0.6.0 não tem o botão "Atualizar". Abre a app com internet, espera uns segundos, fecha-a por completo e abre-a outra vez. As Definições têm de mostrar v0.7.0.
+
 ### Alterado
 - **Calibração:** o botão que arranca a análise fica depois do corte e chama-se "Analisar série". Ao pedir para tocar no disco, o vídeo inteiro vem para o ecrã.
 - **Nova análise:** "Continuar" está sempre ativo e diz o que falta. Os erros aparecem junto ao campo, que recebe o foco.
@@ -227,7 +238,8 @@ Primeira versão. **Pré-lançamento: ainda não foi validada com vídeos reais 
 - **Câmara lenta do iPhone:** o fator é escolhido à mão e ainda não foi validado com o teste de queda.
 - **Por fazer:** Sprint (adiado até o ginásio estar validado), Histórico, Definições, vista de frente e teste de queda na interface.
 
-[Por lançar]: https://github.com/TiagoSampaio05/Velo/compare/v0.6.0...HEAD
+[Por lançar]: https://github.com/TiagoSampaio05/Velo/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/TiagoSampaio05/Velo/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/TiagoSampaio05/Velo/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/TiagoSampaio05/Velo/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/TiagoSampaio05/Velo/compare/v0.3.0...v0.4.0
