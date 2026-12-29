@@ -149,8 +149,9 @@ export async function newAnalysis(): Promise<Screen> {
     if (d) setFilm(d.day, d.sure ? 'Do vídeo.' : 'Do vídeo, confirma: se foi convertido ou reenviado, pode ser a data da conversão.')
     else if (!filmInput.value || q(root, '#filmFrom').textContent) setFilm(localDay(), 'Hoje, confirma: o vídeo não diz a data.')
   }
-  if (flow.src && flow.filmDate) setFilm(flow.filmDate, '') // voltou atrás, da calibração
-  else { proposeFilm(flow.src); if (!flow.src) q(root, '#filmFrom').textContent = 'Hoje, confirma. Se o vídeo disser a data, muda sozinha.' }
+  proposeFilm(flow.src)
+  if (!flow.src) q(root, '#filmFrom').textContent = 'Hoje, confirma. Se o vídeo disser a data, muda sozinha.'
+  else if (flow.filmDate && flow.filmDate !== filmInput.value) setFilm(flow.filmDate, '') // voltou da calibração, com uma data escrita à mão
   filmInput.addEventListener('input', () => { q(root, '#filmFrom').textContent = '' })
 
   let busy = false // um segundo toque enquanto espera criava o atleta duas vezes

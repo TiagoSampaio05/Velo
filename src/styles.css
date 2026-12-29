@@ -502,3 +502,6 @@ label.check{margin-left:0} /* o margin-left:auto do .check é para o visto da ca
 input[type=date]{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;min-height:48px}
 input[type=date]::-webkit-date-and-time-value{text-align:left}
 .film-box .field{margin-bottom:0}.film-box .hint{display:block}
+
+/* cartões do Início (rascunho por guardar e lembrete de cópia): espaço para os botões e para o título seguinte */
+#draftBox,#bkBox{margin-bottom:24px}#draftBox .head-actions,#bkBox .head-actions{margin-top:14px;align-items:center}
