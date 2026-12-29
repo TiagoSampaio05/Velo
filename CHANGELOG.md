@@ -5,6 +5,14 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e 
 
 ## [Por lançar]
 
+## [0.7.1] - 2026-12-29
+
+Resumo: o vídeo já abre no iPhone com a poupança de energia ligada, os fps leem-se do próprio ficheiro, o 1RM estimado mostra a margem, a data é a da filmagem e há um lembrete para guardar cópia. Continua em pré-lançamento. A correção do vídeo preto foi verificada em Chromium a imitar o iPhone; falta confirmá-la num iPhone com a poupança de energia ligada.
+
+**O que muda para quem usa:**
+- **As velocidades não mudam** nos vídeos em que os fps já eram bem lidos. Uma análise feita com a poupança de energia ligada numa versão anterior pode ter usado 30 fps sem avisar: na dúvida, analisa esse vídeo outra vez.
+- **O CSV da semana tem uma coluna nova no fim, `1rm_estimado`.**
+
 ### Adicionado
 - **Margem no 1RM estimado:** aparece como "88 kg ± 6" em todo o Histórico e na última coluna (nova) do CSV da semana, `1rm_estimado`. Acima de 10% diz "Pouco fiável" e o que fazer; se a margem for metade do valor ou mais, não mostra número. O valor estimado não muda, mas passa a mostrar-se arredondado ao quilo. Tocar em "1RM estimado" explica a margem.
 - **Data da filmagem:** lê-se do vídeo e confirma-se na Nova análise, com a indicação de onde veio. É ela que manda no dia da sessão, na ordem do Histórico e do Início, no CSV e no mês proposto para a semana de testes. Muda-se nos Resultados, também nas análises antigas, que ficam como estão se não se mexer. Vai na cópia de segurança e no rascunho.
@@ -252,7 +260,8 @@ Primeira versão. **Pré-lançamento: ainda não foi validada com vídeos reais 
 - **Câmara lenta do iPhone:** o fator é escolhido à mão e ainda não foi validado com o teste de queda.
 - **Por fazer:** Sprint (adiado até o ginásio estar validado), Histórico, Definições, vista de frente e teste de queda na interface.
 
-[Por lançar]: https://github.com/TiagoSampaio05/Velo/compare/v0.7.0...HEAD
+[Por lançar]: https://github.com/TiagoSampaio05/Velo/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/TiagoSampaio05/Velo/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/TiagoSampaio05/Velo/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/TiagoSampaio05/Velo/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/TiagoSampaio05/Velo/compare/v0.4.0...v0.5.0

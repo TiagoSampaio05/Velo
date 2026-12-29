@@ -4,7 +4,7 @@ Atualizado a 2026-12-29. Este ficheiro diz **o que a app faz e porquê**: decis�
 
 ## Resumo
 
-A app mede a velocidade, a força e a potência da barra, e a velocidade no sprint, só a partir de vídeos gravados no telemóvel, sem sensores nem hardware extra. É uma app web que corre em iPhone e Android e analisa os vídeos no próprio telemóvel. O protótipo está feito e a app mede os seis levantamentos (versão 0.7.0); falta validá-la com fita métrica e com mais vídeos reais.
+A app mede a velocidade, a força e a potência da barra, e a velocidade no sprint, só a partir de vídeos gravados no telemóvel, sem sensores nem hardware extra. É uma app web que corre em iPhone e Android e analisa os vídeos no próprio telemóvel. O protótipo está feito e a app mede os seis levantamentos (versão 0.7.1); falta validá-la com fita métrica e com mais vídeos reais.
 
 | Decisão | Escolha |
 | --- | --- |
