@@ -145,3 +145,21 @@ export async function importBackup(repo: Repo, b: Backup): Promise<ImportReport>
 
 /** Nome do ficheiro da cópia, por exemplo velo-copia-2026-12-17.json. */
 export const backupFileName = (now = new Date()) => `velo-copia-${localDay(now)}.json`
+
+const REMIND_DAYS = 30, FIRST_AFTER = 3
+/**
+ * Porque é que convém guardar uma cópia, ou null. Só com alterações por copiar, e se nunca houve cópia e já há 3 análises, se passaram
+ * 30 dias, ou se se guardou uma semana de testes desde a última. Apagar não conta: não há nada novo a perder.
+ */
+export function backupDue({ dados }: Backup, last: string | null, now = new Date()): string | null {
+  const since = Date.parse(last ?? '') || 0
+  const isNew = (r: Rec) => !since || changedAt(r) > since
+  if (!KEYS.some(k => (dados[k] as Rec[]).some(isNew))) return null
+  if (!since) {
+    const n = dados.series.length + dados.drops.length
+    return n >= FIRST_AFTER ? `Tens ${n} análises e nenhuma cópia.` : null
+  }
+  if (dados.series.some(s => s.semanaId && isNew(s))) return 'Guardaste uma semana de testes desde a última cópia.'
+  const days = Math.floor((now.getTime() - since) / 86_400_000)
+  return days >= REMIND_DAYS ? `A última cópia foi há ${days} dias.` : null
+}

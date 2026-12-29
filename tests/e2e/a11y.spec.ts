@@ -186,3 +186,50 @@ for (const scheme of ['light', 'dark'] as const) {
     })
   })
 }
+
+for (const scheme of ['light', 'dark'] as const) {
+  test.describe(`lembrete de cópia (${scheme})`, () => {
+    test.use({ colorScheme: scheme })
+    test(`cancelar a partilha não conta, "Agora não" volta daí a 7 dias, guardar tira o cartão (${scheme})`, async ({ page }) => {
+      await page.addInitScript(() => {
+        const w = window as unknown as { __share: string; __shared: number }
+        w.__share = 'AbortError'; w.__shared = 0
+        navigator.canShare = () => true
+        navigator.share = async d => { w.__shared++; if (d?.files?.[0]?.type !== 'application/json') throw new Error('sem ficheiro'); if (w.__share) throw new DOMException('x', w.__share) }
+      })
+      await restoreSeed(page)
+      await expect(page.locator('#lastBackup')).toContainText('Ainda não guardaste nenhuma cópia')
+      await nav(page, 'home')
+      const box = page.locator('#bkBox')
+      await expect(box).toContainText('Tens 9 análises e nenhuma cópia')
+      await check(page, 'Início com o lembrete')
+      await page.screenshot({ path: `tests/e2e/.tmp/shots/lembrete-${scheme}.png` })
+      const shared = () => page.evaluate(() => (window as unknown as { __shared: number }).__shared)
+      expect(await shared()).toBe(0) // nada sai sem um toque
+
+      await page.click('#bkSave')
+      await expect.poll(shared).toBe(1)
+      await expect(page.locator('#bkSave')).toBeEnabled()
+      await expect(box).toBeVisible()
+      expect(await page.evaluate(() => localStorage.getItem('velo.backup.last'))).toBeNull()
+
+      await page.click('#bkLater')
+      await expect(box).toHaveCount(0)
+      const back = async (days: number) => { await page.clock.setFixedTime(Date.now() + days * 86_400_000); await nav(page, 'history'); await nav(page, 'home'); await expect(page.locator('h1')).toContainText('Bom treino') }
+      await back(6.9)
+      await expect(box).toHaveCount(0)
+      await back(7.1)
+      await expect(box).toBeVisible()
+
+      // partilha recusada por outra razão: fica o download
+      await page.evaluate(() => { (window as unknown as { __share: string }).__share = 'NotAllowedError' })
+      const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#bkSave')])
+      expect(dl.suggestedFilename()).toMatch(/\.json$/)
+      await expect(box).toHaveCount(0)
+      await expect(page.locator('#bkOk')).toContainText('Cópia guardada')
+      await nav(page, 'settings')
+      await expect(page.locator('#lastBackup')).toContainText('Última cópia:')
+      await check(page, 'Definições')
+    })
+  })
+}

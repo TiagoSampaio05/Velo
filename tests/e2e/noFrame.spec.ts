@@ -1,4 +1,5 @@
 import { join } from 'node:path'
+import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { writeBlackVideo } from './makeVideo'
 
@@ -121,3 +122,23 @@ test('o vídeo deixa de dar imagem a meio da análise: pára, diz o que fazer e 
   await expect(page.locator('.rep-row:not(.rep-head)')).toHaveCount(2, { timeout: 200_000 })
   await expect(page.locator('.note')).toContainText(/Seguimento: 3[12]\d frames/)
 })
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`"Carregar vídeo" cabe de 320 a 390 px e passa no axe (${scheme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme })
+    await lowPower(page, 'never')
+    await toCalibration(page, process.env.VELO_E2E_VIDEO!)
+    await expect(page.locator('#noVideo')).toBeVisible({ timeout: 60_000 })
+    await page.waitForTimeout(350)
+    for (const width of [320, 360, 390]) {
+      await page.setViewportSize({ width, height: 844 })
+      const b = (await page.locator('#loadVideo').boundingBox())!
+      expect(b.height).toBeGreaterThanOrEqual(44)
+      for (const id of ['#loadVideo', '#noVideoMsg', '.video-stage']) { const r = (await page.locator(id).boundingBox())!; expect(r.x + r.width, `${id} a ${width}`).toBeLessThanOrEqual(width) }
+    }
+    const { violations } = await new AxeBuilder({ page }).analyze()
+    expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(', ')}`)).toEqual([])
+    await page.locator('#noVideo').scrollIntoViewIfNeeded()
+    await page.screenshot({ path: `tests/e2e/.tmp/shots/sem-video-${scheme}.png` })
+  })
+}

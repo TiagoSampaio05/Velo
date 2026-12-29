@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { expect, test } from 'vitest'
-import { backupFileName, exportBackup, importBackup, parseBackup, previewImport } from '../src/storage/backup'
+import { backupDue, backupFileName, exportBackup, importBackup, parseBackup, previewImport } from '../src/storage/backup'
 import { openRepo } from '../src/storage/repo'
 import type { Series } from '../src/storage/model'
 import type { Rep } from '../src/analysis/lift'
@@ -194,4 +194,23 @@ test('um registo estranho já guardado não chega aos ecrãs, mas conta-se e nã
   expect(await r.get('series', 'x')).toBeTruthy()
   // a cópia deste telemóvel continua a poder restaurar-se
   expect(parseBackup(JSON.stringify(await exportBackup(r, 'x'))).dados.series).toHaveLength(1)
+})
+
+test('lembrete de cópia: só com alterações por copiar, e por uma das três razões', () => {
+  const now = new Date('2026-12-29T12:00:00Z')
+  const at = (alteradaEm: string, extra: Partial<Series> = {}) => ({ ...serie(`s${alteradaEm}${extra.semanaId ?? ''}`), alteradaEm, ...extra })
+  const bk = (...series: Series[]) => ({ formato: 'velo-backup' as const, versao: 2, exportadoEm: '', appVersao: '', dados: { athletes: [], sessions: [], series, sprints: [], drops: [], weeks: [] } })
+  const old = '2026-11-01T10:00:00Z', recent = '2026-12-28T10:00:00Z'
+  // nunca houve cópia: a partir de 3 análises (as antigas nem têm data de alteração)
+  expect(backupDue(bk(), null, now)).toBeNull()
+  expect(backupDue(bk(serie('a'), serie('b')), null, now)).toBeNull()
+  expect(backupDue(bk(serie('a'), serie('b'), serie('c')), null, now)).toContain('nenhuma cópia')
+  // nada mudou desde a última: nunca lembra, por muito tempo que passe
+  expect(backupDue(bk(at(old), serie('a')), '2026-11-02T10:00:00Z', now)).toBeNull()
+  // mudou: aos 30 dias, não aos 29
+  expect(backupDue(bk(at(recent)), '2026-11-29T12:00:00Z', now)).toContain('há 30 dias')
+  expect(backupDue(bk(at(recent)), '2026-11-29T12:00:01Z', now)).toBeNull()
+  // semana de testes guardada depois da última cópia, mesmo que tenha sido ontem
+  expect(backupDue(bk(at(recent, { semanaId: 'w' })), '2026-12-27T10:00:00Z', now)).toContain('semana de testes')
+  expect(backupDue(bk(at(old, { semanaId: 'w' }), at(recent)), '2026-12-27T10:00:00Z', now)).toBeNull()
 })

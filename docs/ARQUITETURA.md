@@ -126,6 +126,7 @@ erDiagram
 - Loja `sprints`: criada, sem uso (sprint adiado).
 - De frente, `y` guarda-se já em milímetros (`metrosPorPixel` = 0,001) e `x` é 0.
 - **Cópia de segurança** (`backup.ts`, formato v2): JSON com tudo menos o rascunho. Junta-se pelo id, numa só transação; com o mesmo id fica a versão com `alteradaEm` mais recente (o `put` do repositório põe a data; sem ela vale `guardadaEm`; com datas iguais, a do algoritmo mais novo e depois a da cópia). É também assim que o treinador recebe os dados dos atletas.
+- **Lembrete e partilha da cópia:** `backupDue` (`backup.ts`) decide, `src/ui/saveBackup.ts` partilha ou descarrega; usam-no o Início e as Definições.
 - **Registos estranhos** (`check.ts`): a mesma verificação recusa uma cópia e deixa de fora de `repo.all` o que os ecrãs não sabem mostrar. `repo.strange` conta-os.
 - **Preferências** (tema, últimos valores): `localStorage`, por `ui/prefs.ts`.
 

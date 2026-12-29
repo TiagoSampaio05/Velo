@@ -186,6 +186,8 @@ A regra que não tem exceções é o telemóvel estar completamente parado: num 
 
 **Recalcular (2026-12-22):** quando o algoritmo muda, as análises guardadas não se recalculam sozinhas: há um botão nas Definições, porque os números que o atleta já viu vão mudar. As subidas que ele incluiu ou excluiu identificam-se pelo instante do pico, não pelo índice (as fronteiras mudam com o filtro), e as regras voltam a aplicar-se às outras. Uma análise que já não dê repetições fica como estava. Recalcular não muda a data de alteração: uma alteração feita noutro telemóvel continua a ganhar. Uma análise antiga aberta mostra já os valores novos e diz que ainda não estão guardados.
 
+**Lembrete de cópia (2026-12-29):** só com alterações por copiar, e se nunca houve cópia e há 3 ou mais análises, se passaram 30 dias, ou se se guardou uma semana de testes desde a última. "Agora não" cala-o 7 dias. Cancelar a partilha não conta como cópia; restaurar também não; apagar não conta como alteração. A data fica em `localStorage` (`velo.backup.last`).
+
 **Cópias (2026-12-22):** com o mesmo id fica a versão alterada mais recentemente, para uma cópia antiga não desfazer o que se mudou depois. Consequência: restaurar uma cópia já não serve para voltar atrás numa análise que se alterou. Uma cópia com um exercício desconhecido recusa-se inteira: importar só uma parte faria pensar que está lá tudo.
 
 A app guarda as métricas e também a trajetória bruta de cada repetição, para que todas as análises antigas possam ser recalculadas quando o algoritmo melhorar. Os vídeos não são guardados pela app; ficam na galeria do telemóvel.

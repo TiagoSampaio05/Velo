@@ -8,11 +8,12 @@ import { clearDraft, loadDraft, restoreDraft } from '../draft'
 import { resetFlow } from '../state'
 import { dropSortKey, dropWhen, openSaved, sortKey, strangeNote, whenOf } from '../saved'
 import { openNoVideoForm } from '../noVideoForm'
+import { backupReminder, saveBackup, snoozeBackup } from '../saveBackup'
 
 export async function home(): Promise<Screen> {
   const repo = await db()
   const [series, athletes, sessions, drops, strange] = await Promise.all([repo.all('series'), repo.all('athletes'), repo.all('sessions'), repo.all('drops'), repo.strange()])
-  const draft = await loadDraft()
+  const draft = await loadDraft(), remind = await backupReminder()
   const name = new Map(athletes.map(a => [a.id, a.nome]))
   const date_ = new Map(sessions.map(s => [s.id, s.data]))
   type Item = { date: string; row: string }
@@ -33,6 +34,10 @@ export async function home(): Promise<Screen> {
     <div class="page-head home-head"><div><p class="eyebrow">A tua atividade</p><h1>Bom treino<span class="accent">.</span></h1><p class="muted">Mede a velocidade da barra só com o vídeo do telemóvel.</p></div><button class="btn primary home-primary" id="new"><span>＋</span> Nova análise</button></div>
     ${draft ? `<div class="panel form-panel" id="draftBox"><b>Há uma análise por guardar</b><p class="muted">${esc(LIFTS[draft.dados.exercise as LiftKey].nome)} · ${esc(draft.dados.athleteName)} · ${fmt(draft.dados.massKg, 1)} kg · ${esc(new Date(draft.guardadoEm).toLocaleString('pt-PT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</p>
       <div class="head-actions"><button class="btn primary" id="recover">Recuperar a última análise</button><button class="btn secondary" id="discard">Descartar</button></div></div>` : ''}
+    ${remind ? `<div class="panel form-panel" id="bkBox"><b>Guarda uma cópia de segurança</b><p class="muted">${esc(remind)} Os dados só existem neste telemóvel.</p>
+      <div class="head-actions"><button class="btn secondary" id="bkSave">Guardar cópia</button><button class="text-btn" id="bkLater">Agora não</button></div>
+      <p class="field-error hidden" id="bkErr" role="alert"></p></div>` : ''}
+    <p class="muted small-copy hidden" id="bkOk" role="status"></p>
     <div class="section-head"><div><p class="eyebrow">Recente</p><h2>As últimas análises</h2></div></div>
     ${strangeNote(strange)}
     ${recent.length
@@ -44,6 +49,19 @@ export async function home(): Promise<Screen> {
   if (draft) {
     q(root, '#recover').addEventListener('click', () => { restoreDraft(draft); void navigate('results') })
     q(root, '#discard').addEventListener('click', () => { void clearDraft().then(() => q(root, '#draftBox').remove()) })
+  }
+  if (remind) {
+    const btn = q<HTMLButtonElement>(root, '#bkSave'), err = q(root, '#bkErr')
+    btn.addEventListener('click', async () => {
+      btn.disabled = true; err.classList.add('hidden')
+      try {
+        const done = await saveBackup()
+        if (done) { q(root, '#bkBox').remove(); q(root, '#bkOk').textContent = done; q(root, '#bkOk').classList.remove('hidden') }
+      } catch (e) {
+        err.textContent = `Não consegui guardar a cópia: ${e instanceof Error ? e.message : e}`; err.classList.remove('hidden')
+      } finally { btn.disabled = false }
+    })
+    q(root, '#bkLater').addEventListener('click', () => { snoozeBackup(); q(root, '#bkBox').remove() })
   }
   const open = (id: string) => {
     const s = series.find(x => x.id === id)
