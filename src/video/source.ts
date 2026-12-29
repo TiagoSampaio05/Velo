@@ -1,6 +1,6 @@
 import { toChroma, toGray } from '../tracking/ncc'
 import type { GrayFrame } from '../tracking/manager'
-import { readMovie } from './movie'
+import { readMovie, type FilmDate } from './movie'
 import { fpsFromTimestamps, resolveFrameTime } from './timebase'
 
 const MAX_SIDE = 720
@@ -29,6 +29,8 @@ export class VideoSource {
   duration = 0
   /** fps do ficheiro (não da gravação); 0 = ainda não se sabem (`prepare` volta a tentar). */
   fps = 0
+  /** Dia da filmagem, se o ficheiro o disser. */
+  filmDate: FilmDate | null = null
   private measuring = false
 
   constructor() {
@@ -56,7 +58,9 @@ export class VideoSource {
     this.h = this.canvas.height = Math.round(v.videoHeight * s)
     this.duration = v.duration
     // o próprio ficheiro diz os fps; medi-los a reproduzir é só para os que não dizem (o iOS pode recusar o play())
-    this.fps = (await readMovie(file))?.fps ?? await this.measureFps()
+    const info = await readMovie(file)
+    this.filmDate = info?.date ?? null
+    this.fps = info?.fps ?? await this.measureFps()
   }
 
   /**

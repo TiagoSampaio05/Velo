@@ -15,7 +15,7 @@ import { showMetric } from '../metricHelp'
 import { openNoVideoForm } from '../noVideoForm'
 import { resetFlow } from '../state'
 import { mixedViewsNote } from '../../analysis/views'
-import { fmtMonth, fmtWhen, openSaved, rowName, sortKey, strangeNote } from '../saved'
+import { dropSortKey, dropWhen, openSaved, rowName, sortKey, strangeNote, whenOf as whenText } from '../saved'
 import { flushPending, hasPending, setPending } from '../pending'
 import { confirmDialog } from '../overlay'
 import { commitRemoval, emptiedWeeks, weeksOf, type Removal } from '../../storage/remove'
@@ -103,7 +103,7 @@ export async function history(): Promise<Screen> {
   const dia = new Map(sessions.map(s => [s.id, s.data]))
   const dateOf = (s: { sessaoId: string }) => dia.get(s.sessaoId) ?? s.sessaoId
   const nameOf = (id: string) => { const s = series.find(x => x.id === id); return s ? rowName(s, dateOf(s)) : '' }
-  const whenOf = (s: Series) => (s.semVideo ? fmtMonth(dateOf(s)) : fmtWhen(s.guardadaEm ?? dateOf(s)))
+  const whenOf = (s: Series) => whenText(s, dateOf(s))
 
   if (!series.length && !drops.length) {
     const empty = el(`<section><div class="page-head"><div><p class="eyebrow">Dados no dispositivo</p><h1>Histórico<span class="accent">.</span></h1><p class="muted">A evolução é mais importante do que um resultado isolado.</p></div></div>${strangeNote(strange)}
@@ -168,7 +168,7 @@ export async function history(): Promise<Screen> {
     }).join('')
     const dropHtml = showDrops ? `<div class="panel table-panel history-group"><div class="table-title"><div><span class="eyebrow">Validação</span><h2>Testes de queda</h2></div><span class="chart-unit">${drops.length}</span></div>
         <div class="analysis-row table-head"><span>Data</span><span>Câmara lenta</span><span>g</span><span>Erro</span></div>
-        ${[...drops].sort((a, b) => b.data.localeCompare(a.data)).map(d => rowWrap(d.id, 'd', `teste de queda, ${d.data.slice(0, 10)}`, `<div class="analysis-row"><span>${esc(d.data.slice(0, 10))}</span><span>${d.fatorCamaraLenta}×</span><b>${fmt(d.gMs2)} m/s²</b><span>${fmt(d.erroPct, 1)}%</span></div>`, selecting, sel)).join('')}</div>` : ''
+        ${[...drops].sort((a, b) => dropSortKey(b).localeCompare(dropSortKey(a))).map(d => rowWrap(d.id, 'd', `teste de queda, ${dropWhen(d)}`, `<div class="analysis-row"><span>${esc(dropWhen(d))}</span><span>${d.fatorCamaraLenta}×</span><b>${fmt(d.gMs2)} m/s²</b><span>${fmt(d.erroPct, 1)}%</span></div>`, selecting, sel)).join('')}</div>` : ''
 
     const inv = inversions(pts)
     const chart = !one
@@ -272,7 +272,7 @@ export async function history(): Promise<Screen> {
     const total = sIds.length + dIds.length
     if (!total) return
     const line = (s: Series) => `${LIFTS[s.exercicio].nome}, ${fmt(s.cargaKg, 1)} kg, ${esc(whenOf(s))}, melhor ${LIFTS[s.exercicio].kind === 'oly' ? 'pico' : 'VMP'} ${s.semVideo ? 'sem vídeo' : s.reps.length ? `${fmt(bestVelocity(s))} m/s` : '—'}`
-    const dline = (d: (typeof drops)[number]) => `Teste de queda, ${esc(d.data.slice(0, 10))}, g ${fmt(d.gMs2)} m/s²`
+    const dline = (d: (typeof drops)[number]) => `Teste de queda, ${esc(dropWhen(d))}, g ${fmt(d.gMs2)} m/s²`
     const items = [...sIds.map(id => line(series.find(s => s.id === id)!)), ...dIds.map(id => dline(drops.find(d => d.id === id)!))]
     const inWeeks = weeksOf(series, weeks, sIds)
     const weekNote = inWeeks.length ? `<p><b>${total === 1 ? 'Faz parte' : 'Fazem parte'} da${inWeeks.length === 1 ? '' : 's'} semana${inWeeks.length === 1 ? '' : 's'} de testes ${inWeeks.map(w => `“${esc(w.nome)}”`).join(', ')}</b>: o perfil carga–velocidade e o 1RM estimado ${inWeeks.length === 1 ? 'dessa semana' : 'dessas semanas'} vão mudar, e a velocidade mínima pessoal e a evolução entre semanas são recalculadas.</p>` : ''

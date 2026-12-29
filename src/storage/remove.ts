@@ -31,7 +31,11 @@ export async function commitRemoval(repo: Repo, r: Removal): Promise<void> {
   for (const id of r.seriesIds) { const s: Series | undefined = await repo.get('series', id); if (s) sessions.add(s.sessaoId); await repo.remove('series', id) }
   for (const id of r.dropIds) { const d: DropRecord | undefined = await repo.get('drops', id); if (d) sessions.add(d.sessaoId); await repo.remove('drops', id) }
   for (const id of r.weekIds) await repo.remove('weeks', id)
-  if (!sessions.size) return
+  await removeUnusedSessions(repo, sessions)
+}
+
+/** Apaga, das sessões dadas, as que já nenhuma série, teste de queda ou sprint usa. */
+export async function removeUnusedSessions(repo: Repo, sessions: Iterable<string>): Promise<void> {
   const used = new Set([...(await repo.all('series')).map(s => s.sessaoId), ...(await repo.all('drops')).map(d => d.sessaoId), ...(await repo.all('sprints')).map(s => s.sessaoId)])
   for (const id of sessions) if (!used.has(id)) await repo.remove('sessions', id)
 }

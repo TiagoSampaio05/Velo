@@ -1,4 +1,5 @@
 import { addAthlete, deleteAthlete, renameAthlete, summarize } from '../../storage/athletes'
+import { localDay } from '../../storage/dates'
 import { newId } from '../../storage/id'
 import { countStale, recalcAll } from '../../storage/recalc'
 import { requestPersistence } from '../../storage/repo'
@@ -163,7 +164,7 @@ export async function more(): Promise<Screen> {
       const r = await previewImport(repo, b)
       const por = await summarizeImport(repo, b)
       const sim = await confirmDialog('Restaurar esta cópia?',
-        `<p>Cópia de ${b.exportadoEm ? b.exportadoEm.slice(0, 10) : 'data desconhecida'}.</p><p>Vai acrescentar: <b>${resumo(r, 'novos')}</b>.</p><p>Vai substituir (mesmo id): <b>${resumo(r, 'substituidos')}</b>.</p>${resumo(r, 'mantidos') === 'nada' ? '' : `<p>Fica como está, por já teres uma versão mais recente: <b>${resumo(r, 'mantidos')}</b>.</p>`}${athleteLines(por)}<p class="muted">Os atletas juntam-se pelo id, não pelo nome. Não apaga nada do que já tens.</p>`, 'Restaurar')
+        `<p>Cópia de ${Date.parse(b.exportadoEm) ? localDay(new Date(b.exportadoEm)) : 'data desconhecida'}.</p><p>Vai acrescentar: <b>${resumo(r, 'novos')}</b>.</p><p>Vai substituir (mesmo id): <b>${resumo(r, 'substituidos')}</b>.</p>${resumo(r, 'mantidos') === 'nada' ? '' : `<p>Fica como está, por já teres uma versão mais recente: <b>${resumo(r, 'mantidos')}</b>.</p>`}${athleteLines(por)}<p class="muted">Os atletas juntam-se pelo id, não pelo nome. Não apaga nada do que já tens.</p>`, 'Restaurar')
       if (!sim) return
       const feito = await importBackup(repo, b)
       await paintAthletes(); await paintRecalc()

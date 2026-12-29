@@ -2,6 +2,7 @@ import { DROP, LIFTS, type ExerciseKey, type LiftKey } from '../../analysis/exer
 import { VideoSource } from '../../video/source'
 import { DEFAULT_REC_FPS, isUhd, slowFactor } from '../../video/timebase'
 import { athleteLabels } from '../../storage/athletes'
+import { filmDateProblem, localDay } from '../../storage/dates'
 import { newId } from '../../storage/id'
 import { navigate, type Screen } from '../app'
 import { db } from '../db'
@@ -47,6 +48,7 @@ export async function newAnalysis(): Promise<Screen> {
           <input id="file" type="file" aria-label="Ficheiro de vídeo" accept="video/*" class="hidden">
           <button class="upload-zone" id="upload"><span class="upload-icon" aria-hidden="true">↑</span><b id="uptitle">Escolher vídeo</b><small id="upsub">MP4 ou MOV · O vídeo não sai do telemóvel</small></button>
           <p class="hint hidden" id="uhdWarn" role="status">Vídeo em 4K. Grava em 1080p a 60 fps: 4K torna a análise lenta e não melhora a medição.</p></div>
+        <div class="field"><label for="filmDate">Data da filmagem</label><input id="filmDate" class="text-input" type="date" max="${localDay()}" aria-describedby="filmFrom"><small class="hint" id="filmFrom"></small></div>
         <p class="field-error hidden" id="formError" role="alert"></p>
         <div class="form-bottom"><span class="privacy"><span>▣</span> Processamento 100% local</span><button class="btn primary" id="next">Continuar <span>→</span></button></div>
       </div>
@@ -121,6 +123,7 @@ export async function newAnalysis(): Promise<Screen> {
       await src.load(f)
       flow.src = src
       flow.fileName = f.name
+      proposeFilm(src)
       flow.trimStart = 0
       flow.trimEnd = src.duration
       flow.trimMode = 'none'
@@ -138,6 +141,18 @@ export async function newAnalysis(): Promise<Screen> {
     sync()
   }
 
+  // data da filmagem: a do ficheiro, ou hoje para confirmar; a escrita à mão fica até se escolher um vídeo que diga outra
+  const filmInput = q<HTMLInputElement>(root, '#filmDate')
+  const setFilm = (day: string, from: string) => { filmInput.value = day; fieldError(filmInput, null); q(root, '#filmFrom').textContent = from }
+  const proposeFilm = (src: VideoSource | null) => {
+    const d = src?.filmDate
+    if (d) setFilm(d.day, d.sure ? 'Do vídeo.' : 'Do vídeo, confirma: se foi convertido ou reenviado, pode ser a data da conversão.')
+    else if (!filmInput.value || q(root, '#filmFrom').textContent) setFilm(localDay(), 'Hoje, confirma: o vídeo não diz a data.')
+  }
+  if (flow.src && flow.filmDate) setFilm(flow.filmDate, '') // voltou atrás, da calibração
+  else { proposeFilm(flow.src); if (!flow.src) q(root, '#filmFrom').textContent = 'Hoje, confirma. Se o vídeo disser a data, muda sozinha.' }
+  filmInput.addEventListener('input', () => { q(root, '#filmFrom').textContent = '' })
+
   let busy = false // um segundo toque enquanto espera criava o atleta duas vezes
   next.addEventListener('click', async () => {
     if (busy) return
@@ -151,7 +166,10 @@ export async function newAnalysis(): Promise<Screen> {
       if (!drop && athlete.value === NEW && !name) return fieldError(aname, 'Escreve o nome do atleta.')
       if (!drop && !(mass > 0)) return fieldError(load, 'Indica a carga total, em kg.')
       await importing
+      const badDate = filmDateProblem(filmInput.value)
       if (!flow.src) { if (!upload.hasAttribute('aria-invalid')) fieldError(upload, 'Escolhe o vídeo da série.'); return } // se a importação falhou, a razão já lá está
+      if (badDate) return fieldError(filmInput, badDate)
+      flow.filmDate = filmInput.value
       if (drop) {
         flow.athleteName = ''
       } else if (athlete.value === NEW) {

@@ -1,6 +1,7 @@
 import type { openRepo } from './repo'
 import { findWeek } from '../analysis/testWeeks'
 import { isObj, recordProblem } from './check'
+import { localDay } from './dates'
 import type { Athlete, Dated, DropRecord, Series, Session, SprintRecord, TestWeek } from './model'
 
 type Repo = Awaited<ReturnType<typeof openRepo>>
@@ -143,4 +144,4 @@ export async function importBackup(repo: Repo, b: Backup): Promise<ImportReport>
 }
 
 /** Nome do ficheiro da cópia, por exemplo velo-copia-2026-12-17.json. */
-export const backupFileName = (now = new Date()) => `velo-copia-${now.toISOString().slice(0, 10)}.json`
+export const backupFileName = (now = new Date()) => `velo-copia-${localDay(now)}.json`

@@ -1,7 +1,10 @@
+import { isDay, localDay } from '../storage/dates'
 import { fpsFromTimestamps } from './timebase'
 
 /** O que o próprio ficheiro diz do vídeo; `null` no que faltar. */
-export interface MovieInfo { fps: number | null }
+export interface MovieInfo { fps: number | null; date: FilmDate | null }
+/** Dia da filmagem (AAAA-MM-DD). `sure`: a câmara escreveu-o; senão é a data em que o ficheiro foi criado, que num vídeo convertido é a da conversão. */
+export interface FilmDate { day: string; sure: boolean }
 
 /** Tamanho a partir do qual um moov não é plausível (o de um vídeo de minutos tem dezenas de kB). */
 const MAX_MOOV = 64 * 1024 * 1024
@@ -59,13 +62,48 @@ function frameTimes(v: DataView, trak: Box): number[] {
   return ts.filter(x => x >= start).sort((a, b) => a - b).map(x => x / scale)
 }
 
-/** Lê os fps de um MP4 ou MOV sem reproduzir o vídeo. null se não for um desses ficheiros, ou se não tiver o que é preciso. */
+/** `com.apple.quicktime.creationdate`, por exemplo "2026-12-18T15:03:26+0000". Fica o dia no sítio da filmagem, que é o que está escrito. */
+function cameraDay(v: DataView, all: Box[]): string | null {
+  const meta = all.find(b => b.type === 'meta')
+  if (!meta) return null
+  const kids = boxes(v, meta.at, meta.end), inner = kids.some(b => b.type === 'keys') ? kids : boxes(v, meta.at + 4, meta.end) // no MP4 a caixa meta leva versão e flags antes
+  const keys = inner.find(b => b.type === 'keys'), ilst = inner.find(b => b.type === 'ilst')
+  if (!keys || !ilst) return null
+  const text = (at: number, end: number) => new TextDecoder().decode(new Uint8Array(v.buffer, v.byteOffset + at, end - at))
+  let i = 0
+  for (let at = keys.at + 8; at + 8 <= keys.end;) {
+    const size = v.getUint32(at)
+    if (size < 8 || at + size > keys.end) return null
+    i++
+    if (text(at + 8, at + size) === 'com.apple.quicktime.creationdate') {
+      // o tipo de cada entrada do ilst é o número da chave
+      const item = boxes(v, ilst.at, ilst.end).find(b => v.getUint32(b.at - 4) === i), data = item && find(v, item, 'data')
+      return data ? text(data.at + 8, data.end).slice(0, 10) : null
+    }
+    at += size
+  }
+  return null
+}
+
+/** Dia da filmagem: a data que a câmara escreveu, senão a de criação do ficheiro (mvhd, segundos desde 1904 em UTC; vem a zero em muitos vídeos convertidos). */
+function filmDate(v: DataView, all: Box[]): FilmDate | null {
+  const ok = (d: string | null): d is string => isDay(d) && d >= '2000-01-01' && d <= localDay()
+  const cam = cameraDay(v, all)
+  if (ok(cam)) return { day: cam, sure: true }
+  const mvhd = all.find(b => b.type === 'mvhd')
+  if (!mvhd) return null
+  const s = v.getUint8(mvhd.at) === 1 ? Number(v.getBigUint64(mvhd.at + 4)) : v.getUint32(mvhd.at + 4)
+  const day = localDay(new Date((s - 2_082_844_800) * 1000))
+  return ok(day) ? { day, sure: false } : null
+}
+
+/** Lê os fps e o dia da filmagem de um MP4 ou MOV sem reproduzir o vídeo. null se não for um desses ficheiros, ou se não tiver o que é preciso. */
 export async function readMovie(file: Blob): Promise<MovieInfo | null> {
   try {
     const v = await readMoov(file)
     if (!v) return null
     const all = boxes(v, 0, v.byteLength)
     const trak = all.find(b => { const h = b.type === 'trak' && find(v, b, 'mdia/hdlr'); return h && v.getUint32(h.at + 8) === 0x76696465 }) // "vide"
-    return { fps: trak ? fpsFromTimestamps(frameTimes(v, trak)) : null }
+    return { fps: trak ? fpsFromTimestamps(frameTimes(v, trak)) : null, date: filmDate(v, all) }
   } catch { return null } // ficheiro estragado: mede-se por reprodução
 }

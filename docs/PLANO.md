@@ -29,6 +29,7 @@ A app mede a velocidade, a força e a potência da barra, e a velocidade no spri
 | Tema (2026-12-22) | Sem escolha guardada segue o do sistema; quem já escolheu mantém a escolha |
 | Botão que arranca a análise (2026-12-22) | "Analisar série", depois do corte, e não no painel do alvo: arrancava antes de se ver o corte. "Continuar" (Nova análise) está sempre ativo e diz o que falta |
 | Vídeo sem imagem (2026-12-29) | Sem um frame mesmo desenhado não se procura o disco, não se aceitam toques e não se analisa: aparece "Carregar vídeo". Tem de funcionar com a poupança de energia do iPhone ligada; pedir para a desligar é o último recurso. Os fps vêm do ficheiro e nunca se assumem |
+| Data da filmagem (2026-12-29) | O dia da sessão é o da filmagem, não o da análise. Vem da câmara (`com.apple.quicktime.creationdate`); senão da criação do ficheiro (`mvhd`), que num vídeo convertido é a da conversão e por isso pede confirmação; senão é hoje, a confirmar. `lastModified` não se usa. Nunca no futuro. `guardadaEm` continua a ser a hora da análise. As análises antigas não mudam sozinhas |
 
 ## Utilizadores e plataforma
 

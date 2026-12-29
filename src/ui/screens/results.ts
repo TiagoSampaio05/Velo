@@ -1,7 +1,7 @@
 import { analyseLift, isCounted, velocityLoss, type LiftResult, type Rep } from '../../analysis/lift'
 import { decidedAscents, decisionsOf, savedDecisions } from '../../analysis/decisions'
 import { plausibilityIssues, savedIssues } from '../../analysis/plausibility'
-import { findWeek, monthOf, weekNameFor } from '../../analysis/testWeeks'
+import { findWeek, weekNameFor } from '../../analysis/testWeeks'
 import { RULES } from '../../analysis/validity'
 import { DROP, LIFTS } from '../../analysis/exercises'
 import { ALGORITHM_VERSION } from '../../analysis/version'
@@ -9,7 +9,9 @@ import { tiltSeries } from '../../analysis/tilt'
 import { olympicFrontMetrics } from '../../analysis/olympicFront'
 import { requestPersistence } from '../../storage/repo'
 import type { Series } from '../../storage/model'
+import { filmDateProblem, localDay } from '../../storage/dates'
 import { newId } from '../../storage/id'
+import { removeUnusedSessions } from '../../storage/remove'
 import { isStale } from '../../storage/recalc'
 import { navigate, type Screen } from '../app'
 import { pathChart, responsive, tiltChart, velocityChart } from '../charts'
@@ -57,6 +59,7 @@ export function results(): Screen {
 
   if (src) flow.fileFps = src.fps
   if (!flow.analysedAt) flow.analysedAt = new Date().toISOString()
+  if (!flow.filmDate) flow.filmDate = localDay(new Date(flow.analysedAt)) // um rascunho da 0.7.0 não a tem
   const oly = ex.kind === 'oly'
   const isFront = flow.view === 'frente'
   /** Vista de frente: inclinação (cm) na mesma escala de tempo da trajetória, e o máximo de cada subida. */
@@ -79,15 +82,18 @@ export function results(): Screen {
   const backN = flow.samples.filter(s => s.back).length
   /** Id da análise já guardada: guardar outra vez, depois de mudar o que conta, atualiza em vez de duplicar. */
   let savedId: string | null = saved?.id ?? null
+  /** Sessão em que está guardada: se a data mudar, a antiga pode ficar vazia. */
+  let savedDay = saved?.sessaoId ?? null
   const disposers: Array<() => void> = []
 
   const root = el(`<section>
     <div class="page-head"><div id="titleBox"></div>
       <div class="head-actions"><button class="btn secondary" id="again">Nova análise</button><button class="btn secondary" id="nextSet">Próxima série</button></div></div>
+    <div class="panel form-panel film-box"><div class="field"><label for="filmDate">Data da filmagem</label><input id="filmDate" class="text-input" type="date" max="${localDay()}" value="${esc(flow.filmDate)}">${saved && !saved.dataFilmagem ? '<small class="hint">É o dia da análise. Muda-o se o vídeo foi filmado noutro.</small>' : ''}</div></div>
     <div class="panel form-panel test-box" id="testBox">
       <label class="check"><input type="checkbox" id="isTest"><span><b>É um teste</b><small class="muted block">Entra numa semana de testes, para comparar entre meses.</small></span></label>
       <div class="test-fields hidden" id="testFields">
-        <div class="field"><label for="weekMonth">Mês</label><div class="select-wrap"><select id="weekMonth">${monthOptions()}</select><span>⌄</span></div></div>
+        <div class="field"><label for="weekMonth">Mês</label><div class="select-wrap"><select id="weekMonth"></select><span>⌄</span></div></div>
         <div class="field"><label for="weekName">Semana de testes</label><input id="weekName" class="text-input" type="text" list="weekList" maxlength="60" autocomplete="off"><datalist id="weekList"></datalist>
           <small class="hint">Proposta pelo mês; escreve outro nome para criar outra semana, ou escolhe uma que já existe.</small></div>
         <label class="check"><input type="checkbox" id="failedAttempt"><span><b>Tentativa falhada</b><small class="muted block">Aparece, mas não conta como carga máxima.</small></span></label>
@@ -100,17 +106,29 @@ export function results(): Screen {
     <div id="body"></div>
   </section>`)
 
-  // semana de testes: o mês proposto é o de hoje e o nome acompanha o mês enquanto não for editado à mão
+  // semana de testes: o mês proposto é o da filmagem e o nome acompanha o mês; os dois só até serem editados à mão
   const isTest = q<HTMLInputElement>(root, '#isTest'), weekMonth = q<HTMLSelectElement>(root, '#weekMonth'), weekName = q<HTMLInputElement>(root, '#weekName')
   const failedAttempt = q<HTMLInputElement>(root, '#failedAttempt')
-  let nameEdited = false
-  weekMonth.value = monthOf(new Date())
-  weekName.value = weekNameFor(weekMonth.value)
+  let nameEdited = false, monthEdited = false
+  const film = q<HTMLInputElement>(root, '#filmDate')
+  const proposeMonth = () => {
+    if (monthEdited) return
+    const mes = flow.filmDate.slice(0, 7)
+    weekMonth.innerHTML = monthOptions(mes); weekMonth.value = mes
+    if (!nameEdited) weekName.value = weekNameFor(mes)
+  }
+  proposeMonth()
   void db().then(r => r.all('weeks')).then(ws => {
     q(root, '#weekList').innerHTML = ws.map(w => `<option value="${esc(w.nome)}"></option>`).join('')
   }).catch(() => { /* sem lista: continua a poder escrever o nome */ })
-  weekMonth.addEventListener('input', () => { if (!nameEdited && weekMonth.value) weekName.value = weekNameFor(weekMonth.value) })
+  weekMonth.addEventListener('input', () => { monthEdited = true; if (!nameEdited && weekMonth.value) weekName.value = weekNameFor(weekMonth.value) })
   weekName.addEventListener('input', () => { nameEdited = true })
+  film.addEventListener('change', () => {
+    const bad = filmDateProblem(film.value)
+    if (!bad) { flow.filmDate = film.value; proposeMonth(); if (!savedId) void saveDraft() }
+    dirty()
+    if (bad) fieldError(film, bad)
+  })
   const dirty = () => { const sv = q<HTMLButtonElement>(root, '#save'); sv.disabled = false; sv.classList.replace('secondary', 'primary'); sv.textContent = savedId ? 'Atualizar análise guardada' : 'Guardar análise' }
   q(root, '#addNoVideo').addEventListener('click', () => void openNoVideoForm({ prefill: { atletaId: flow.athleteId, exercicio: key, mes: weekMonth.value, semana: weekName.value }, onDone: () => q(root, '#nvOk').classList.remove('hidden') }))
   isTest.addEventListener('change', () => { q(root, '#testFields').classList.toggle('hidden', !isTest.checked); dirty() })
@@ -234,14 +252,17 @@ export function results(): Screen {
     const test = isTest.checked
     if (!reps.length && !(test && failedAttempt.checked) && !saved?.falhada) { err.textContent = 'Inclui pelo menos uma repetição para guardar (ou marca "Tentativa falhada" num teste).'; err.classList.remove('hidden'); return false }
     if (test && (!weekName.value.trim() || !/^\d{4}-\d{2}$/.test(weekMonth.value))) { fieldError(weekName.value.trim() ? weekMonth : weekName, 'Escolhe o mês e o nome da semana de testes.'); return false }
+    const badDate = filmDateProblem(film.value)
+    if (badDate) { fieldError(film, badDate); return false }
     save.disabled = true; save.textContent = 'A guardar…'
     try {
       const repo = await db()
-      const day = saved?.sessaoId ?? new Date().toISOString().slice(0, 10)
-      if (!saved) await repo.put('sessions', { id: day, data: day })
+      // o dia da sessão é o da filmagem; uma análise antiga em que não se mexeu na data fica como estava
+      const day = film.value, keepDay = !!saved && !saved.dataFilmagem && day === film.defaultValue
+      if (!keepDay && !(await repo.get('sessions', day))) await repo.put('sessions', { id: day, data: day })
       const s: Series = {
         ...(saved ?? { achatamento: flow.discFlat, ...(frontDiff !== null ? { difDiscos: frontDiff } : {}) }), // atualizar mantém a semana de testes, a tentativa falhada e o dia; uma análise antiga (só com o dia) continua sem hora
-        id: savedId ?? newId(), atletaId: flow.athleteId, sessaoId: day, guardadaEm: (saved ? saved.guardadaEm : flow.analysedAt) as string, exercicio: key, cargaKg: flow.massKg,
+        id: savedId ?? newId(), atletaId: flow.athleteId, sessaoId: keepDay ? saved.sessaoId : day, ...(keepDay ? {} : { dataFilmagem: day }), guardadaEm: (saved ? saved.guardadaEm : flow.analysedAt) as string, exercicio: key, cargaKg: flow.massKg,
         vista: flow.view, fpsFicheiro: flow.fileFps, fatorCamaraLenta: flow.slow, metrosPorPixel: flow.mPerPx, versaoAlgoritmo: ALGORITHM_VERSION,
         trajetoria: { t: flow.samples.map(p => p.t), x: flow.samples.map(p => p.x), y: flow.samples.map(p => p.y), confianca: flow.samples.map(p => p.conf), ...(knowsState ? { estado: flow.samples.map(p => p.state) } : {}), ...(isFront ? { inclinacao: flow.samples.map(p => p.tilt ?? 0) } : {}) },
         reps,
@@ -256,6 +277,8 @@ export function results(): Screen {
         if (failedAttempt.checked) s.falhada = true
       }
       await repo.put('series', s)
+      if (savedDay && savedDay !== s.sessaoId) await removeUnusedSessions(repo, [savedDay])
+      savedDay = s.sessaoId
       savedId = s.id
       if (!saved) await clearDraft()
       void requestPersistence()

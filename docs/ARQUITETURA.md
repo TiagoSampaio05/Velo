@@ -135,7 +135,7 @@ erDiagram
 | --- | --- |
 | `src/analysis` | Funções puras. `exercises` (parâmetros de cada exercício), `signal`, `trajectory`, `lift`, `validity`, `plausibility`, `profiles`, `history`, `testWeeks`, `tilt`, `olympicFront`, `dropTest`, `autotrim`, `views`, `decisions` (o que o utilizador incluiu ou excluiu), `version`; `sprint` está pronto e sem ecrã |
 | `src/tracking` | Visão por computador e o worker. `disc`, `pair`, `ellipse`, `ring`, `discTracker` (de lado); `frontDisc`, `perspective` (de frente); `manager`, `ncc` (bola); `worker`, `client`, `protocol` |
-| `src/video` | Leitura de frames (`source`: um seek só tem sucesso com um frame desenhado), o que o ficheiro diz de si (`movie`: cabeçalho `moov`), fps e fator de câmara lenta |
+| `src/video` | Leitura de frames (`source`: um seek só tem sucesso com um frame desenhado), o que o ficheiro diz de si (`movie`: fps e data, do cabeçalho `moov`), fps e fator de câmara lenta |
 | `src/storage` | IndexedDB, verificação dos registos, cópias, CSV, apagar, recalcular, resultados sem vídeo |
 | `src/ui` | Navegação (`app`), estado da análise em curso (`state`), gráficos, guias, diálogos; um ficheiro por ecrã em `screens/` |
 | `tests` | Unitários por módulo; `synthetic/` (vídeos gerados, resposta conhecida); `integration/` (vídeos reais, só no Mac); `e2e/` (Playwright) |

@@ -497,3 +497,8 @@ label.check{margin-left:0} /* o margin-left:auto do .check é para o visto da ca
 
 /* "Pouco fiável" quebra para a linha de baixo em vez de alargar a coluna */
 .weak-tag{display:inline-block;margin-left:0}
+
+/* o campo de data do iOS centra o texto e alarga o cartão se o deixarem */
+input[type=date]{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;min-height:48px}
+input[type=date]::-webkit-date-and-time-value{text-align:left}
+.film-box .field{margin-bottom:0}.film-box .hint{display:block}

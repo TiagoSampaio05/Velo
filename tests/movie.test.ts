@@ -11,6 +11,14 @@ const trak = (type: string, scale: number, stts: number[][], ctts?: number[][], 
   box('edts', box('elst', u32(0, 2, 5, -1, 65536, 1000, start, 65536))),
   box('mdia', box('mdhd', u32(0, 0, 0, scale, 0, 0)), hdlr(type), box('minf', box('stbl', table('stts', stts), ...(ctts ? [table('ctts', ctts)] : [])))))
 const movie = (...tracks: Buffer[]) => box('moov', box('mvhd', u32(0, 0, 0, 600, 0)), ...tracks)
+/** Data em segundos desde 1904 (UTC), como no mvhd. */
+const mac = (iso: string) => Date.parse(iso) / 1000 + 2_082_844_800
+const dated = (secs: number, camera?: string) => {
+  const key = (k: string) => box('mdta', Buffer.from(k))
+  const val = (i: number, s: string) => { const d = box('data', u32(1, 0), Buffer.from(s)); return Buffer.concat([u32(d.length + 8, i), d]) }
+  return box('moov', box('mvhd', u32(0, secs, secs, 600, 0)),
+    ...(camera === undefined ? [] : [box('meta', hdlr('mdta'), box('keys', u32(0, 2), key('com.apple.quicktime.make'), key('com.apple.quicktime.creationdate')), box('ilst', val(1, 'Apple'), val(2, camera)))]))
+}
 const ftyp = box('ftyp', Buffer.from('qt  '), u32(0))
 const file = (...b: Buffer[]) => new Blob(b.map(x => new Uint8Array(x)))
 
@@ -47,6 +55,21 @@ describe('fps lidos do ficheiro', () => {
   })
 })
 
+describe('data da filmagem', () => {
+  const date = async (...a: Parameters<typeof dated>) => (await readMovie(file(ftyp, dated(...a))))!.date
+  test('a da câmara ganha à do ficheiro, e vale o dia no sítio da filmagem', async () => {
+    expect(await date(mac('2026-12-20T12:00:00Z'), '2026-12-18T00:30:00+0100')).toEqual({ day: '2026-12-18', sure: true })
+  })
+  test('sem a da câmara (ou com ela estragada) fica a do ficheiro, a confirmar', async () => {
+    expect(await date(mac('2026-12-20T12:00:00Z'))).toEqual({ day: '2026-12-20', sure: false })
+    expect(await date(mac('2026-12-20T12:00:00Z'), 'ontem')).toEqual({ day: '2026-12-20', sure: false })
+  })
+  test('a zero, em 1970 ou no futuro: não há data', async () => {
+    for (const s of [0, mac('1970-01-01T12:00:00Z'), mac('2090-01-01T12:00:00Z') % 2 ** 32]) expect(await date(s), String(s)).toBeNull()
+    expect(await date(0, '2999-01-01T00:00:00Z')).toBeNull()
+  })
+})
+
 /** Os fps que a app media por reprodução até à 0.7.0, em cada vídeo real (`test-videos/`, fora do git). */
 const REAL: Record<string, number> = {
   'agachamento-real-70kg-60fps.mov': 60, 'agachamento-real-70kg-crf27-720p.mp4': 60, 'supino-real-55kg-60fps.mov': 60,
@@ -56,6 +79,10 @@ const REAL: Record<string, number> = {
 describe('vídeos reais', () => {
   for (const [name, fps] of Object.entries(REAL)) {
     const path = join(import.meta.dirname, '../test-videos', name)
-    test.skipIf(!existsSync(path))(`${name}: ${fps} fps`, async () => { expect((await readMovie(await openAsBlob(path)))!.fps).toBe(fps) })
+    test.skipIf(!existsSync(path))(`${name}: ${fps} fps`, async () => { const m = (await readMovie(await openAsBlob(path)))!
+      expect(m.fps).toBe(fps)
+      // os .mov do iPhone trazem a data da câmara; nos convertidos falta, ou é a da conversão
+      expect(m.date?.sure ?? false).toBe(name.endsWith('.mov'))
+    })
   }
 })

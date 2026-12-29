@@ -17,6 +17,8 @@ export interface Flow {
   massKg: number
   /** Fator de câmara lenta: fps da gravação ÷ fps do ficheiro (1 = velocidade normal). */
   slow: number
+  /** Dia da filmagem (AAAA-MM-DD); '' = por escolher (vale hoje). */
+  filmDate: string
   /** fps a que a câmara gravou (0 = não foi câmara lenta), como o utilizador respondeu; serve à "Próxima série". */
   recFps: number
   /** true na "Próxima série": atleta, exercício, disco e câmara lenta vêm da série anterior. */
@@ -63,7 +65,7 @@ const defaultExercise = (): ExerciseKey => {
 }
 
 const fresh = (): Flow => ({
-  athleteId: getPref('velo.athlete') ?? '', athleteName: '', exercise: defaultExercise(), massKg: 60, slow: 1, recFps: 0, repeat: false, view: 'lado', front: null,
+  athleteId: getPref('velo.athlete') ?? '', athleteName: '', exercise: defaultExercise(), massKg: 60, slow: 1, filmDate: '', recFps: 0, repeat: false, view: 'lado', front: null,
   fileName: '', src: null, trimStart: 0, trimEnd: 0, trimMode: 'none', target: null, discR: 0, discFlat: null, pair: null,
   diameterCm: Number(getPref('velo.diameter')) || 45, mPerPx: 0,
   refPts: [], refDistM: Number(getPref('velo.refdist')) || 1, samples: [], saved: null, decisions: [], fileFps: 0, analysedAt: '', stats: null,

@@ -43,6 +43,8 @@ export interface Series extends Dated {
   difDiscos?: number
   /** Semana de testes a que a análise pertence (ausente = análise de treino). */
   semanaId?: string
+  /** Dia da filmagem (AAAA-MM-DD), confirmado pelo utilizador; é também o dia da sessão. Ausente nas guardadas até à 0.7.0: aí só há o dia da análise. */
+  dataFilmagem?: string
   /** Quando a análise foi feita (ISO, com hora). Ausente nas guardadas antes da 0.4.1: aí só há o dia da sessão. */
   guardadaEm?: string
   /** Resultado sem vídeo (só carga, numa semana de testes): sem trajetória nem repetições. Conta para a carga máxima e o 1RM real; nunca para o perfil, o 1RM estimado nem a velocidade mínima. */
@@ -65,8 +67,10 @@ export interface SprintRecord extends Dated {
 export interface DropRecord extends Dated {
   id: string
   sessaoId: string
-  /** Data e hora, ISO. */
+  /** Data e hora do teste (da análise), ISO. */
   data: string
+  /** Dia da filmagem (AAAA-MM-DD). Ausente nos guardados até à 0.7.0. */
+  dataFilmagem?: string
   distanciaRefM: number
   fatorCamaraLenta: number
   fpsFicheiro: number

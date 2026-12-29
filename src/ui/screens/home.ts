@@ -6,7 +6,7 @@ import { el, esc, q } from '../dom'
 import { fmt } from '../format'
 import { clearDraft, loadDraft, restoreDraft } from '../draft'
 import { resetFlow } from '../state'
-import { fmtMonth, fmtWhen, openSaved, sortKey, strangeNote } from '../saved'
+import { dropSortKey, dropWhen, openSaved, sortKey, strangeNote, whenOf } from '../saved'
 import { openNoVideoForm } from '../noVideoForm'
 
 export async function home(): Promise<Screen> {
@@ -22,9 +22,9 @@ export async function home(): Promise<Screen> {
       const best = s.reps.length ? bestVelocity(s) : null
       const day = date_.get(s.sessaoId) ?? ''
       const date = sortKey(s, day)
-      return { date, row: `<div class="analysis-row open-row" data-open="${esc(s.id)}" role="button" tabindex="0"><span><b>${ex.nome}</b><small class="row-sub">${esc(name.get(s.atletaId) ?? '')} · ${s.semVideo ? 'sem vídeo' : `${s.reps.length} rep.`}${s.semanaId ? (s.falhada ? ' · teste falhado' : ' · teste') : ''}${s.verificar?.length ? ' · a verificar' : ''}</small></span><span>${fmt(s.cargaKg, 1)} kg</span><strong>${s.semVideo ? 'sem vídeo' : best === null ? '—' : `${fmt(best)} m/s`}</strong><span>${esc(s.semVideo ? fmtMonth(day) : fmtWhen(s.guardadaEm ?? day))}</span></div>` }
+      return { date, row: `<div class="analysis-row open-row" data-open="${esc(s.id)}" role="button" tabindex="0"><span><b>${ex.nome}</b><small class="row-sub">${esc(name.get(s.atletaId) ?? '')} · ${s.semVideo ? 'sem vídeo' : `${s.reps.length} rep.`}${s.semanaId ? (s.falhada ? ' · teste falhado' : ' · teste') : ''}${s.verificar?.length ? ' · a verificar' : ''}</small></span><span>${fmt(s.cargaKg, 1)} kg</span><strong>${s.semVideo ? 'sem vídeo' : best === null ? '—' : `${fmt(best)} m/s`}</strong><span>${esc(whenOf(s, day))}</span></div>` }
     }),
-    ...drops.map(d => ({ date: d.data, row: `<div class="analysis-row"><span><b>Teste de queda</b><small class="row-sub">Câmara lenta ${d.fatorCamaraLenta}× · erro ${fmt(d.erroPct, 1)}%</small></span><span>—</span><strong>${fmt(d.gMs2)} m/s²</strong><span>${esc(fmtWhen(d.data))}</span></div>` })),
+    ...drops.map(d => ({ date: dropSortKey(d), row: `<div class="analysis-row"><span><b>Teste de queda</b><small class="row-sub">Câmara lenta ${d.fatorCamaraLenta}× · erro ${fmt(d.erroPct, 1)}%</small></span><span>—</span><strong>${fmt(d.gMs2)} m/s²</strong><span>${esc(dropWhen(d))}</span></div>` })),
   ]
   const recent = items.sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8)
   const rows = recent.map(i => i.row).join('')
