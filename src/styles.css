@@ -490,3 +490,7 @@ body:is([data-at=calibration],[data-at=processing]) .sync{display:none}
 label.check{margin-left:0} /* o margin-left:auto do .check é para o visto da calibração */
 .check input{flex:none} /* encolhia com o texto comprido e desalinhava-o */
 @media(max-width:350px){.tabs-row{gap:4px}.tabs .seg{flex:auto;padding:0 5px}}
+
+/* vídeo sem imagem (iPhone em poupança de energia): mensagem e botão no lugar do vídeo, que é sempre escuro */
+.no-video{display:grid;gap:16px;justify-items:center;align-content:center;min-height:240px;padding:24px 20px;text-align:center;background:#0c110d;color:#f5f6ef}
+.no-video p{margin:0;max-width:420px;font-size:16px;line-height:1.5}

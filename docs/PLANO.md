@@ -1,10 +1,10 @@
 # Plano da app de VBT e sprint
 
-Atualizado a 2026-12-22. Este ficheiro diz **o que a app faz e porquê**: decisões, regras, protocolo e fases. O que se mediu e as experiências (com os números e o que falhou) estão em [`RESULTADOS.md`](RESULTADOS.md).
+Atualizado a 2026-12-29. Este ficheiro diz **o que a app faz e porquê**: decisões, regras, protocolo e fases. O que se mediu e as experiências (com os números e o que falhou) estão em [`RESULTADOS.md`](RESULTADOS.md).
 
 ## Resumo
 
-A app mede a velocidade, a força e a potência da barra, e a velocidade no sprint, só a partir de vídeos gravados no telemóvel, sem sensores nem hardware extra. É uma app web que corre em iPhone e Android e analisa os vídeos no próprio telemóvel. O protótipo está feito e a app mede os seis levantamentos (versão 0.6.0); falta validá-la com fita métrica e com mais vídeos reais.
+A app mede a velocidade, a força e a potência da barra, e a velocidade no sprint, só a partir de vídeos gravados no telemóvel, sem sensores nem hardware extra. É uma app web que corre em iPhone e Android e analisa os vídeos no próprio telemóvel. O protótipo está feito e a app mede os seis levantamentos (versão 0.7.0); falta validá-la com fita métrica e com mais vídeos reais.
 
 | Decisão | Escolha |
 | --- | --- |
@@ -28,6 +28,7 @@ A app mede a velocidade, a força e a potência da barra, e a velocidade no spri
 | Disco de trás (2026-12-22) | Só conta, e só aparece a tracejado, depois de acompanhar a barra em movimento (≥3 frames concordantes e a frente movida ≥0,3 raios), na calibração como no seguimento. Na dúvida não se mostra nenhum. Causa e números em `RESULTADOS.md` |
 | Tema (2026-12-22) | Sem escolha guardada segue o do sistema; quem já escolheu mantém a escolha |
 | Botão que arranca a análise (2026-12-22) | "Analisar série", depois do corte, e não no painel do alvo: arrancava antes de se ver o corte. "Continuar" (Nova análise) está sempre ativo e diz o que falta |
+| Vídeo sem imagem (2026-12-29) | Sem um frame mesmo desenhado não se procura o disco, não se aceitam toques e não se analisa: aparece "Carregar vídeo". Tem de funcionar com a poupança de energia do iPhone ligada; pedir para a desligar é o último recurso. Os fps vêm do ficheiro e nunca se assumem |
 
 ## Utilizadores e plataforma
 

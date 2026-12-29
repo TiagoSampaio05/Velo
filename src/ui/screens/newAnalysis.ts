@@ -107,6 +107,7 @@ export async function newAnalysis(): Promise<Screen> {
 
   /** Importação em curso: "Continuar" espera por ela em vez de dizer que falta o vídeo. */
   let importing: Promise<void> | null = null
+  let loading: VideoSource | null = null
   file.addEventListener('change', () => { const f = file.files?.[0]; if (f) importing = importVideo(f) })
   const importVideo = async (f: File) => {
     fieldError(upload, null)
@@ -115,7 +116,7 @@ export async function newAnalysis(): Promise<Screen> {
     q(root, '#upsub').textContent = f.name
     flow.src?.dispose()
     flow.src = null
-    const src = new VideoSource()
+    const src = loading = new VideoSource()
     try {
       await src.load(f)
       flow.src = src
@@ -127,7 +128,7 @@ export async function newAnalysis(): Promise<Screen> {
       flow.refPts = []
       q(root, '#uhdWarn').classList.toggle('hidden', !isUhd(src.nativeW, src.nativeH))
       q(root, '#uptitle').textContent = f.name
-      q(root, '#upsub').textContent = `${fmtTime(src.duration)} · ${src.nativeW}×${src.nativeH} · ~${src.fps} fps · toca para trocar`
+      q(root, '#upsub').textContent = `${fmtTime(src.duration)} · ${src.nativeW}×${src.nativeH} · ${src.fps ? `~${src.fps} fps` : 'fps por medir'} · toca para trocar`
     } catch (e) {
       src.dispose()
       q(root, '#uptitle').textContent = 'Escolher vídeo'
@@ -140,6 +141,7 @@ export async function newAnalysis(): Promise<Screen> {
   let busy = false // um segundo toque enquanto espera criava o atleta duas vezes
   next.addEventListener('click', async () => {
     if (busy) return
+    ;(loading ?? flow.src)?.unlock() // dentro do toque e antes de qualquer await: é o que deixa o iPhone abrir o vídeo em poupança de energia
     busy = true
     try {
       formError.classList.add('hidden')
@@ -167,7 +169,7 @@ export async function newAnalysis(): Promise<Screen> {
         if (!go) return
       }
       flow.recFps = recFps
-      flow.slow = (flow.src ? slowFactor(recFps, flow.src.fps) : 1)
+      flow.slow = slowFactor(recFps, flow.src.fps) // se os fps ainda não se sabem, a calibração refaz a conta
       await navigate('calibration')
     } catch (e) {
       // qualquer falha (por exemplo ao guardar o atleta) aparece no ecrã em vez de o botão não fazer nada
