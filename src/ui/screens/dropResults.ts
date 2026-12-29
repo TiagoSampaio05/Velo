@@ -2,6 +2,7 @@ import { analyseDrop, nearestFactor } from '../../analysis/dropTest'
 import { ALGORITHM_VERSION } from '../../analysis/version'
 import type { DropRecord } from '../../storage/model'
 import { requestPersistence } from '../../storage/repo'
+import { localDay } from '../../storage/dates'
 import { newId } from '../../storage/id'
 import { navigate, type Screen } from '../app'
 import { dropChart, responsive } from '../charts'
@@ -64,10 +65,10 @@ export function dropResults(): Screen {
     try {
       const repo = await db()
       const now = new Date()
-      const day = now.toISOString().slice(0, 10)
-      await repo.put('sessions', { id: day, data: day })
+      const day = flow.filmDate || localDay(now)
+      if (!(await repo.get('sessions', day))) await repo.put('sessions', { id: day, data: day })
       const rec: DropRecord = {
-        id: newId(), sessaoId: day, data: now.toISOString(), distanciaRefM: flow.refDistM, fatorCamaraLenta: flow.slow,
+        id: newId(), sessaoId: day, data: now.toISOString(), dataFilmagem: day, distanciaRefM: flow.refDistM, fatorCamaraLenta: flow.slow,
         fpsFicheiro: src.fps, metrosPorPixel: flow.mPerPx, gMs2: d.g, erroPct: d.errPct, fatorSugerido: d.suggest, vImpactoMs: d.vImpact,
         alturaQuedaM: d.fall, versaoAlgoritmo: ALGORITHM_VERSION,
         trajetoria: { t: flow.samples.map(p => p.t), x: flow.samples.map(p => p.x), y: flow.samples.map(p => p.y), confianca: flow.samples.map(p => p.conf) },

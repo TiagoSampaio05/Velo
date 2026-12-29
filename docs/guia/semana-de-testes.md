@@ -9,6 +9,7 @@ Uma semana de testes por mês, para ver como a repetição com a carga máxima m
 
 ## Subir as cargas
 - **Filma todas as séries da subida de cargas, não só as tentativas máximas.** Começa leve e sobe: pelo menos 3 cargas diferentes antes da máxima, com 1 ou 2 repetições cada. Sem estas séries a app não consegue fazer o perfil carga–velocidade nem o 1RM estimado da semana.
+- **Começa bem leve, por volta de 50% do máximo**, e espalha as cargas. É o que mais aperta a margem do 1RM estimado: com 40, 55, 70 e 80 kg para um máximo de 100 a margem anda pelos ± 6 kg; com 70, 75 e 80 passa dos 10% e a app diz “Pouco fiável”.
 - Depois sobe a carga até ao 1RM real: a mais alta que o atleta consegue. As tentativas que falham também se guardam.
 - Repete 1 ou 2 cargas de referência (por exemplo 80 kg) em todos os meses: a tabela do Histórico compara a velocidade à mesma carga.
 
@@ -20,6 +21,7 @@ Uma semana de testes por mês, para ver como a repetição com a carga máxima m
 ## Ver a evolução
 - No Histórico, o separador **Semanas de testes** mostra, por atleta e exercício, a carga máxima e a velocidade da repetição máxima de cada mês, as cargas de referência repetidas e o 1RM estimado.
 - Por semana vês o 1RM real e a sua velocidade, o perfil dos aquecimentos (só as séries abaixo do 1RM), o 1RM estimado e a diferença para o real, em kg e em %, mês a mês: mostra se a estimativa serve a este atleta.
+- O 1RM estimado vem com uma margem, por exemplo **88 kg ± 6**: o valor real cai dentro dela em cerca de 9 em cada 10 casos. Vai também na última coluna do CSV da semana.
 - O 1RM estimado usa a velocidade mínima pessoal (a da repetição máxima das semanas anteriores) quando existe. Na primeira semana usa a de referência do exercício, e a tabela diz qual foi usada.
 
 ## Semana que não foi filmada

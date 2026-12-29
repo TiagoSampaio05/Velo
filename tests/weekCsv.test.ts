@@ -13,7 +13,7 @@ test('CSV da semana: uma linha por repetição, tentativa válida ou falhada, e 
     { ...base, id: 's2', cargaKg: 110, reps: [rep(0.12)], semanaId: 'w1', falhada: true },
     { ...base, id: 's3', cargaKg: 120, reps: [], semanaId: 'w1', falhada: true, verificar: ['x; y'] },
   ]
-  const csv = weekToCsv(week, series, [{ id: 'a1', nome: 'Ana' }], [{ id: 'd1', data: '2026-12-10' }], { seriesId: 's1', repIndex: 1 })
+  const csv = weekToCsv(week, series, [{ id: 'a1', nome: 'Ana' }], [{ id: 'd1', data: '2026-12-10' }], { seriesId: 's1', repIndex: 1 }, '88 kg ± 6')
   const lines = csv.replace('﻿', '').trim().split('\r\n')
   expect(csv.startsWith('﻿')).toBe(true)
   expect(lines[0]).toContain('semana;mes;atleta;data;exercicio;carga_kg;tentativa;repeticao_maxima')
@@ -23,5 +23,9 @@ test('CSV da semana: uma linha por repetição, tentativa válida ou falhada, e 
   expect(rows[1]!.slice(6, 9)).toEqual(['valida', 'sim', '2']) // a melhor repetição da carga máxima válida
   expect(rows[2]!.slice(5, 8)).toEqual(['110,0', 'falhada', 'nao'])
   expect(rows[3]!.slice(5, 9)).toEqual(['120,0', 'falhada', 'nao', ''])
+  // a coluna nova vai no fim, em todas as linhas, e nenhuma linha fica desalinhada
+  expect(lines[0]!.endsWith(';sem_video;1rm_estimado')).toBe(true)
+  for (const l of lines.slice(1)) expect(l.endsWith(';nao;88 kg ± 6')).toBe(true)
+  for (const r of rows.slice(0, 3)) expect(r).toHaveLength(lines[0]!.split(';').length)
   expect(lines[4]).toContain('"x; y"') // o ';' do motivo vem escapado
 })

@@ -137,3 +137,99 @@ test('com "reduzir movimento" nada anima; quem já escolheu um tema mantém-no',
   await expect(page.locator('.screen')).toHaveCSS('animation-name', 'none')
   expect(await page.evaluate(() => document.body.classList.contains('dark'))).toBe(false)
 })
+
+/** Cópia de segurança com duas semanas de testes de agachamento: cargas espalhadas (estimativa fiável) e cargas juntas (pouco fiável). */
+function seedBackup() {
+  const v = (kg: number) => 0.31 + 0.015 * (100 - kg)
+  const rep = (kg: number) => ({ s: 0, e: 1, pk: 0, pe: 1, mv: v(kg), mpv: v(kg), pv: v(kg) * 1.6, tpv: 0, dur: 1, disp: 0.5, fm: 900, fp: 1000, pm: 400, pp: 700 })
+  const serie = (semanaId: string, dia: string) => (kg: number) => ({ id: `${semanaId}-${kg}`, atletaId: 'a1', sessaoId: dia, exercicio: 'agach', cargaKg: kg, vista: 'lado', fpsFicheiro: 60, fatorCamaraLenta: 1, metrosPorPixel: 0.003, versaoAlgoritmo: 2, trajetoria: { t: [], x: [], y: [], confianca: [] }, reps: [rep(kg)], semanaId, guardadaEm: `${dia}T12:00:00.000Z` })
+  const dados = {
+    athletes: [{ id: 'a1', nome: 'Atleta margem' }], sessions: ['2026-11-10', '2026-12-10'].map(d => ({ id: d, data: d })), sprints: [], drops: [],
+    weeks: [{ id: 'w1', nome: 'Testes · novembro 2026', mes: '2026-11' }, { id: 'w2', nome: 'Testes · dezembro 2026', mes: '2026-12' }],
+    series: [...[40, 55, 70, 80, 100].map(serie('w1', '2026-11-10')), ...[70, 75, 80, 100].map(serie('w2', '2026-12-10'))],
+  }
+  return { name: 'copia.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ formato: 'velo-backup', versao: 2, exportadoEm: '2026-12-11T10:00:00.000Z', appVersao: '0.7.0', dados })) }
+}
+async function restoreSeed(page: Page) {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Saltar' }).click()
+  await nav(page, 'settings')
+  await page.setInputFiles('#importFile', seedBackup())
+  await page.getByRole('dialog').getByRole('button', { name: 'Restaurar' }).click()
+  await expect(page.locator('#bkOk')).toContainText('Cópia restaurada')
+}
+
+for (const scheme of ['light', 'dark'] as const) {
+  test.describe(`1RM com margem (${scheme})`, () => {
+    test.use({ colorScheme: scheme, permissions: ['clipboard-read', 'clipboard-write'] })
+    test(`mostra "± kg" e "Pouco fiável" em todo o lado, sem passar da borda (${scheme})`, async ({ page }) => {
+      await restoreSeed(page)
+      await nav(page, 'history')
+      const rm = page.locator('[data-metric=rm]')
+      await expect(rm).toContainText('100 kg ± 16')
+      await expect(rm).toContainText('Pouco fiável. Junta uma série mais leve, por volta de 50% do máximo.')
+      for (const row of ['.week-row', '.vs-row']) {
+        await expect(page.locator(`${row}:not(.table-head)`).nth(0)).toContainText('100 kg ± 6')
+        await expect(page.locator(`${row}:not(.table-head)`).nth(0)).not.toContainText('Pouco fiável')
+        await expect(page.locator(`${row}:not(.table-head)`).nth(1)).toContainText('Pouco fiável')
+      }
+      await page.locator('.week-details summary').first().click()
+      await expect(page.locator('.week-profile').first()).toContainText('por volta de 50% do máximo')
+      await check(page, 'Histórico, semanas de testes')
+      await page.screenshot({ path: `tests/e2e/.tmp/shots/margem-${scheme}.png`, fullPage: true })
+      await page.locator('[data-weekcsv=w2]').click()
+      const lines = (await page.evaluate(() => navigator.clipboard.readText())).trim().split('\r\n')
+      expect(lines[0]).toMatch(/;1rm_estimado$/)
+      expect(lines[1]).toMatch(/;100 kg ± 16 \(pouco fiável\)$/)
+      await rm.press('Enter')
+      await expect(page.getByRole('dialog', { name: '1RM estimado' })).toContainText('margem')
+    })
+  })
+}
+
+for (const scheme of ['light', 'dark'] as const) {
+  test.describe(`lembrete de cópia (${scheme})`, () => {
+    test.use({ colorScheme: scheme })
+    test(`cancelar a partilha não conta, "Agora não" volta daí a 7 dias, guardar tira o cartão (${scheme})`, async ({ page }) => {
+      await page.addInitScript(() => {
+        const w = window as unknown as { __share: string; __shared: number }
+        w.__share = 'AbortError'; w.__shared = 0
+        navigator.canShare = () => true
+        navigator.share = async d => { w.__shared++; if (d?.files?.[0]?.type !== 'application/json') throw new Error('sem ficheiro'); if (w.__share) throw new DOMException('x', w.__share) }
+      })
+      await restoreSeed(page)
+      await expect(page.locator('#lastBackup')).toContainText('Ainda não guardaste nenhuma cópia')
+      await nav(page, 'home')
+      const box = page.locator('#bkBox')
+      await expect(box).toContainText('Tens 9 análises e nenhuma cópia')
+      await check(page, 'Início com o lembrete')
+      await page.screenshot({ path: `tests/e2e/.tmp/shots/lembrete-${scheme}.png` })
+      const shared = () => page.evaluate(() => (window as unknown as { __shared: number }).__shared)
+      expect(await shared()).toBe(0) // nada sai sem um toque
+
+      await page.click('#bkSave')
+      await expect.poll(shared).toBe(1)
+      await expect(page.locator('#bkSave')).toBeEnabled()
+      await expect(box).toBeVisible()
+      expect(await page.evaluate(() => localStorage.getItem('velo.backup.last'))).toBeNull()
+
+      await page.click('#bkLater')
+      await expect(box).toHaveCount(0)
+      const back = async (days: number) => { await page.clock.setFixedTime(Date.now() + days * 86_400_000); await nav(page, 'history'); await nav(page, 'home'); await expect(page.locator('h1')).toContainText('Bom treino') }
+      await back(6.9)
+      await expect(box).toHaveCount(0)
+      await back(7.1)
+      await expect(box).toBeVisible()
+
+      // partilha recusada por outra razão: fica o download
+      await page.evaluate(() => { (window as unknown as { __share: string }).__share = 'NotAllowedError' })
+      const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#bkSave')])
+      expect(dl.suggestedFilename()).toMatch(/\.json$/)
+      await expect(box).toHaveCount(0)
+      await expect(page.locator('#bkOk')).toContainText('Cópia guardada')
+      await nav(page, 'settings')
+      await expect(page.locator('#lastBackup')).toContainText('Última cópia:')
+      await check(page, 'Definições')
+    })
+  })
+}

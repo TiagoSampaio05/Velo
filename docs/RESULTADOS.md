@@ -2,6 +2,33 @@
 
 O caderno de laboratório da Velo: o que se mediu, em que condições, o que falhou e porquê. As decisões que saíram daqui estão no [`PLANO.md`](PLANO.md). Entradas novas no topo, com data; as antigas não se reescrevem: se uma conclusão mudar, acrescenta-se uma entrada nova e anota-se a antiga.
 
+## Margem do 1RM estimado: simulação (2026-12-29)
+
+1RM real de 100 kg, velocidade = 0,31 + 0,015 · (100 − carga) m/s, ruído normal de 0,04 m/s por carga, 20 000 semanas simuladas (`tests/analysis/profiles.test.ts`). **Só simulação:** o ruído de 0,04 m/s e o declive são suposições, e a velocidade mínima é a certa.
+
+| Cargas (kg) | Margem mediana | O 1RM real cai dentro | "Pouco fiável" |
+| --- | --- | --- | --- |
+| 40 / 55 / 70 / 80 | ± 6,5 kg | 92% | 7% |
+| 70 / 75 / 80 | ± 17,7 kg | 89% | 83% |
+
+Nos 17% em que 70/75/80 passa por fiável, o ruído inclinou a reta e a margem saiu curta demais: três cargas juntas podem enganar também na margem.
+
+## Vídeo preto no iPhone: a poupança de energia (2026-12-29)
+
+**Sintoma** (iPhone, 0.7.0, supino real): calibração com o vídeo preto, "A procurar o disco…" sem fim, e cada toque deixava mais um círculo e mais lupas no ecrã.
+
+**Causa, confirmada no iPhone a 2026-12-29:** com o modo de poupança de energia ligado o vídeo fica preto; desligado, o mesmo vídeo abre e analisa bem. Nesse modo o iOS recusa o `play()` fora de um toque, mesmo sem som, e o vídeo não chega a ter um frame descodificado. A app escondia-o em três sítios:
+
+- `seek()` desenhava sem ver se havia frame e, ao fim de 3 s sem `seeked`, seguia como se tivesse corrido bem.
+- `render()` não limpava o canvas: sem imagem por baixo, as sobreposições acumulavam-se.
+- `detectFps()` assumia 30 fps se o `play()` falhasse. Num ficheiro de ~60 fps, a VM do supino passava de 0,70 para 0,73 m/s.
+
+**Correção:** o toque em "Continuar" (ou em "Carregar vídeo") faz `play()` e `pause()` antes de qualquer `await`, o que autoriza aquele vídeo; um seek só tem sucesso com um frame mesmo desenhado (canvas opaco), senão tenta outra vez e falha com uma mensagem; os fps leem-se do ficheiro (`stts`, `ctts` e `elst` do `moov`), sem reproduzir.
+
+**Verificado:** em Chromium, a imitar o iOS (`tests/e2e/noFrame.spec.ts`; com o código da 0.7.0 falhavam 4 dos 5 testes que então havia). Os fps lidos dos 8 ficheiros reais são os que se mediam (60, e 30 na queda em câmara lenta). Os dois vídeos de ginásio, convertidos para VP9 e analisados na app 0.7.0 e na nova, dão os mesmos valores em todas as colunas. `ALGORITHM_VERSION` não sobe. **Falta confirmar no iPhone com a poupança de energia ligada.**
+
+**Atenção na câmara lenta do iPhone:** as durações do `stts` alternam (80, 240 e 320 em 2400 por segundo) porque a ordem no ficheiro não é a de apresentação. Só com o `ctts` saem os 30 fps certos.
+
 ## Disco de trás: confirmava-se com a barra parada (2026-12-22)
 
 **Causa.** A calibração confirmava o par nos primeiros 0,5 s, em 5 frames, e a barra está quase sempre parada nesse intervalo. Parado, qualquer círculo do fundo mantém o vetor e a razão dos raios: concordar em 3 frames não prova nada. O seguimento já exigia que a frente se movesse 0,3 raios; a calibração não.

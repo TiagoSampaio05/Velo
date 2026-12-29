@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { personalMvt, referenceLoads, weekResults } from '../../src/analysis/testWeeks'
+import { oneRMText, personalMvt, referenceLoads, weekResults } from '../../src/analysis/testWeeks'
 import type { Series, TestWeek } from '../../src/storage/model'
 import type { Rep } from '../../src/analysis/lift'
 
@@ -155,5 +155,18 @@ describe('velocidade mínima pessoal: repetição máxima rápida demais', () =>
     const [e, f] = weekResults([mk('s1', 60, 0.4, 'w1', 'supino'), mk('s2', 70, 0.3, 'w2', 'supino')], w, 'a1', 'supino')
     expect(e!.mvtMax).toBeNull() // 0,4 > 0,35 no supino
     expect(f!.mvt).toMatchObject({ origem: 'referencia' })
+  })
+})
+
+describe('1RM estimado com margem, como se mostra', () => {
+  const pts = (...l: number[]) => l.map(load => ({ load, v: 0.5 }))
+  const max = { load: 100, v: 0.3, seriesId: 'x', repIndex: 0 }
+  test('fiável, pouco fiável com conselho, e sem número quando não diz nada', () => {
+    expect(oneRMText({ oneRMEstimado: 88.4, margem: 5.8, warmups: pts(40, 60, 80), max })).toEqual({ text: '88 kg ± 6', weak: false, advice: '' })
+    const w = oneRMText({ oneRMEstimado: 88, margem: 12, warmups: pts(70, 75, 80), max })!
+    expect(w.text).toBe('88 kg ± 12'); expect(w.weak).toBe(true); expect(w.advice).toContain('por volta de 50% do máximo')
+    expect(oneRMText({ oneRMEstimado: 88, margem: 12, warmups: pts(45, 50, 55), max })!.advice).not.toContain('50% do máximo') // já há uma série leve
+    for (const [e, m] of [[88, 50], [88, Infinity], [88, NaN], [-20, 3], [0, 3]] as const) expect(oneRMText({ oneRMEstimado: e, margem: m, warmups: pts(70, 75, 80), max }), `${e} ± ${m}`).toMatchObject({ text: null, weak: true })
+    expect(oneRMText({ oneRMEstimado: null, margem: null, warmups: [], max })).toBeNull()
   })
 })

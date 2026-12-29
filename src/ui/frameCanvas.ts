@@ -63,6 +63,7 @@ export class FrameCanvas {
 
   render() {
     const { cx, el, lw } = this
+    cx.clearRect(0, 0, el.width, el.height) // sem imagem por baixo, as sobreposições acumulavam-se
     cx.drawImage(this.src.canvas, 0, 0)
     if (this.path.length > 1) {
       cx.strokeStyle = '#c5f36b'; cx.lineWidth = lw; cx.lineJoin = 'round'; cx.beginPath()

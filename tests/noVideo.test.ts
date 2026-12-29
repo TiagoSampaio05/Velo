@@ -67,7 +67,7 @@ describe('resultado sem vídeo nas semanas de testes', () => {
     const wcols = wk[0]!.split(';').length
     expect(wk.every(l => l.split(';').length === wcols)).toBe(true) // inclui a tentativa sem repetições, que antes levava uma coluna a mais
     const row = wk.find(l => l.includes(';90,0;'))!.split(';')
-    expect(row.slice(6, 8)).toEqual(['valida', 'sim']); expect(row[row.length - 1]).toBe('sim')
+    expect(row.slice(6, 8)).toEqual(['valida', 'sim']); expect(row[row.length - 2]).toBe('sim')
   })
 })
 

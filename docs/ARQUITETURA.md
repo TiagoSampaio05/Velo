@@ -1,6 +1,6 @@
 # Arquitetura
 
-Como a Velo está feita na 0.7.0 (atualizado a 2026-12-23). Os diagramas estão em Mermaid. As decisões e os porquês estão no [`PLANO.md`](PLANO.md).
+Como a Velo está feita na 0.7.1 (atualizado a 2026-12-29). Os diagramas estão em Mermaid. As decisões e os porquês estão no [`PLANO.md`](PLANO.md).
 
 ## Princípios
 
@@ -126,6 +126,7 @@ erDiagram
 - Loja `sprints`: criada, sem uso (sprint adiado).
 - De frente, `y` guarda-se já em milímetros (`metrosPorPixel` = 0,001) e `x` é 0.
 - **Cópia de segurança** (`backup.ts`, formato v2): JSON com tudo menos o rascunho. Junta-se pelo id, numa só transação; com o mesmo id fica a versão com `alteradaEm` mais recente (o `put` do repositório põe a data; sem ela vale `guardadaEm`; com datas iguais, a do algoritmo mais novo e depois a da cópia). É também assim que o treinador recebe os dados dos atletas.
+- **Lembrete e partilha da cópia:** `backupDue` (`backup.ts`) decide, `src/ui/saveBackup.ts` partilha ou descarrega; usam-no o Início e as Definições.
 - **Registos estranhos** (`check.ts`): a mesma verificação recusa uma cópia e deixa de fora de `repo.all` o que os ecrãs não sabem mostrar. `repo.strange` conta-os.
 - **Preferências** (tema, últimos valores): `localStorage`, por `ui/prefs.ts`.
 
@@ -135,7 +136,7 @@ erDiagram
 | --- | --- |
 | `src/analysis` | Funções puras. `exercises` (parâmetros de cada exercício), `signal`, `trajectory`, `lift`, `validity`, `plausibility`, `profiles`, `history`, `testWeeks`, `tilt`, `olympicFront`, `dropTest`, `autotrim`, `views`, `decisions` (o que o utilizador incluiu ou excluiu), `version`; `sprint` está pronto e sem ecrã |
 | `src/tracking` | Visão por computador e o worker. `disc`, `pair`, `ellipse`, `ring`, `discTracker` (de lado); `frontDisc`, `perspective` (de frente); `manager`, `ncc` (bola); `worker`, `client`, `protocol` |
-| `src/video` | Leitura de frames, fps e fator de câmara lenta |
+| `src/video` | Leitura de frames (`source`: um seek só tem sucesso com um frame desenhado), o que o ficheiro diz de si (`movie`: fps e data, do cabeçalho `moov`), fps e fator de câmara lenta |
 | `src/storage` | IndexedDB, verificação dos registos, cópias, CSV, apagar, recalcular, resultados sem vídeo |
 | `src/ui` | Navegação (`app`), estado da análise em curso (`state`), gráficos, guias, diálogos; um ficheiro por ecrã em `screens/` |
 | `tests` | Unitários por módulo; `synthetic/` (vídeos gerados, resposta conhecida); `integration/` (vídeos reais, só no Mac); `e2e/` (Playwright) |

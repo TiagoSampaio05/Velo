@@ -1,14 +1,16 @@
 import { addAthlete, deleteAthlete, renameAthlete, summarize } from '../../storage/athletes'
+import { localDay } from '../../storage/dates'
 import { newId } from '../../storage/id'
 import { countStale, recalcAll } from '../../storage/recalc'
 import { requestPersistence } from '../../storage/repo'
 import { LIFTS, type LiftKey } from '../../analysis/exercises'
 import { importResultsCsv } from '../importCsv'
-import { backupFileName, exportBackup, importBackup, parseBackup, previewImport, summarizeImport, type AthleteImport, type ImportReport } from '../../storage/backup'
+import { importBackup, parseBackup, previewImport, summarizeImport, type AthleteImport, type ImportReport } from '../../storage/backup'
 import type { Screen } from '../app'
 import { db } from '../db'
 import { el, esc, fieldError, q } from '../dom'
 import { getPref, setPref } from '../prefs'
+import { lastBackupText, saveBackup } from '../saveBackup'
 import { flow } from '../state'
 import { showFrontGuide, showGuide, showInstallGuide, showHalfSquatGuide, showTestWeekGuide } from '../guide'
 import { confirmDialog, openModal } from '../overlay'
@@ -48,6 +50,7 @@ export async function more(): Promise<Screen> {
       <div class="muted">Os dados só existem neste telemóvel: guarda uma cópia de vez em quando. <details class="more-info"><summary>Saber mais</summary>Se o Safari os apagar ou perderes o telemóvel, perdem-se. A cópia é um ficheiro JSON com atletas, análises e testes de queda (os vídeos não entram). Para restaurar noutro telemóvel, escolhe o ficheiro aqui.</details></div>
       <div class="side-actions"><button class="btn primary" id="export">Guardar cópia</button><button class="btn secondary" id="import">Restaurar cópia…</button></div>
       <input id="importFile" type="file" accept="application/json,.json" class="hidden">
+      <p class="muted small-copy" id="lastBackup"></p>
       <p class="muted small-copy" id="persist"></p>
       <p class="muted small-copy hidden" id="bkOk" role="status"></p><p class="field-error hidden" id="bkErr" role="alert"></p></div>
     <div class="panel form-panel"><div class="chart-heading"><div><span class="eyebrow">Dados</span><h2>Resultados sem vídeo</h2></div></div>
@@ -140,16 +143,15 @@ export async function more(): Promise<Screen> {
   const ok = q(root, '#bkOk'), err = q(root, '#bkErr')
   const say = (m: string, bad = false) => { ok.classList.toggle('hidden', bad); err.classList.toggle('hidden', !bad); (bad ? err : ok).textContent = m }
 
+  const paintLast = () => { q(root, '#lastBackup').textContent = lastBackupText() }
+  paintLast()
   q(root, '#export').addEventListener('click', async () => {
+    const btn = q<HTMLButtonElement>(root, '#export')
+    btn.disabled = true
     try {
-      const b = await exportBackup(repo, __APP_VERSION__), strange = await repo.strange()
-      const blob = new Blob([JSON.stringify(b)], { type: 'application/json' })
-      const a = document.createElement('a')
-      a.href = URL.createObjectURL(blob); a.download = backupFileName()
-      document.body.append(a); a.click(); a.remove()
-      setTimeout(() => URL.revokeObjectURL(a.href), 10_000)
-      say(`Cópia guardada (${a.download}): ${b.dados.athletes.length} atletas, ${b.dados.series.length} análises, ${b.dados.drops.length} testes de queda.${strange ? ` Ficaram de fora ${strange} ${strange === 1 ? 'registo' : 'registos'} que esta versão da Velo não reconhece.` : ''}`)
-    } catch (e) { say(`Não consegui guardar a cópia: ${e instanceof Error ? e.message : e}`, true) }
+      const done = await saveBackup()
+      if (done) { say(done); paintLast() }
+    } catch (e) { say(`Não consegui guardar a cópia: ${e instanceof Error ? e.message : e}`, true) } finally { btn.disabled = false }
   })
 
   const file = q<HTMLInputElement>(root, '#importFile')
@@ -163,7 +165,7 @@ export async function more(): Promise<Screen> {
       const r = await previewImport(repo, b)
       const por = await summarizeImport(repo, b)
       const sim = await confirmDialog('Restaurar esta cópia?',
-        `<p>Cópia de ${b.exportadoEm ? b.exportadoEm.slice(0, 10) : 'data desconhecida'}.</p><p>Vai acrescentar: <b>${resumo(r, 'novos')}</b>.</p><p>Vai substituir (mesmo id): <b>${resumo(r, 'substituidos')}</b>.</p>${resumo(r, 'mantidos') === 'nada' ? '' : `<p>Fica como está, por já teres uma versão mais recente: <b>${resumo(r, 'mantidos')}</b>.</p>`}${athleteLines(por)}<p class="muted">Os atletas juntam-se pelo id, não pelo nome. Não apaga nada do que já tens.</p>`, 'Restaurar')
+        `<p>Cópia de ${Date.parse(b.exportadoEm) ? localDay(new Date(b.exportadoEm)) : 'data desconhecida'}.</p><p>Vai acrescentar: <b>${resumo(r, 'novos')}</b>.</p><p>Vai substituir (mesmo id): <b>${resumo(r, 'substituidos')}</b>.</p>${resumo(r, 'mantidos') === 'nada' ? '' : `<p>Fica como está, por já teres uma versão mais recente: <b>${resumo(r, 'mantidos')}</b>.</p>`}${athleteLines(por)}<p class="muted">Os atletas juntam-se pelo id, não pelo nome. Não apaga nada do que já tens.</p>`, 'Restaurar')
       if (!sim) return
       const feito = await importBackup(repo, b)
       await paintAthletes(); await paintRecalc()

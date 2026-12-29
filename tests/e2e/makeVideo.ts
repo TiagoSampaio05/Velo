@@ -34,3 +34,14 @@ export function writeVideo(outDir: string, ex: ExerciseName, v: Variant, pad: { 
   }
   return { path, expected: clip.motion.expected }
 }
+
+/** 2 s de imagem preta a 60 fps (640×480): um frame preto é um frame. */
+export function writeBlackVideo(outDir: string): string {
+  mkdirSync(outDir, { recursive: true })
+  const path = join(outDir, 'preto.webm')
+  if (!existsSync(path)) {
+    const jpg = Buffer.from(encodeJpeg({ g: new Float32Array(640 * 480), w: 640, h: 480 }))
+    execFileSync(playwrightFfmpeg(), ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', '60', '-i', 'pipe:0', '-c:v', 'libvpx-vp9', '-pix_fmt', 'yuv420p', '-g', '1', '-deadline', 'realtime', '-cpu-used', '8', path], { input: Buffer.concat(Array<Buffer>(120).fill(jpg)) })
+  }
+  return path
+}

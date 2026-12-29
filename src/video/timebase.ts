@@ -1,8 +1,8 @@
-/** fps do ficheiro a partir dos instantes de apresentação dos frames (mediaTime). Usa o 1.º quartil dos intervalos, que ignora pausas. */
-export function fpsFromTimestamps(ts: number[]): number {
+/** fps do ficheiro a partir dos instantes de apresentação dos frames (mediaTime). Usa o 1.º quartil dos intervalos, que ignora pausas. null sem nenhum intervalo: não se assume nada. */
+export function fpsFromTimestamps(ts: number[]): number | null {
   const d: number[] = []
   for (let i = 1; i < ts.length; i++) if (ts[i]! > ts[i - 1]!) d.push(ts[i]! - ts[i - 1]!)
-  if (!d.length) return 30
+  if (!d.length) return null
   d.sort((a, b) => a - b)
   return Math.max(1, Math.round(1 / d[Math.floor(d.length * 0.25)]!))
 }
@@ -24,8 +24,8 @@ export function resolveFrameTime(mediaTime: number | null, requested: number): n
  */
 export const DEFAULT_REC_FPS = 0
 
-/** Fator de câmara lenta = fps de gravação / fps do ficheiro (arredondado, mínimo 1); 0 fps de gravação = velocidade normal. */
-export const slowFactor = (recFps: number, fileFps: number) => (recFps > 0 ? Math.max(1, Math.round(recFps / fileFps)) : 1)
+/** Fator de câmara lenta = fps de gravação / fps do ficheiro (arredondado, mínimo 1); 0 fps de gravação = velocidade normal (e 0 fps do ficheiro = por medir). */
+export const slowFactor = (recFps: number, fileFps: number) => (recFps > 0 && fileFps > 0 ? Math.max(1, Math.round(recFps / fileFps)) : 1)
 
 /** A partir deste lado maior (px) o vídeo conta como 4K: a análise demora mais e não ganha precisão. */
 export const UHD_SIDE = 2560

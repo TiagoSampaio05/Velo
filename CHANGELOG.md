@@ -5,6 +5,28 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e 
 
 ## [Por lançar]
 
+## [0.7.1] - 2026-12-29
+
+Resumo: o vídeo já abre no iPhone com a poupança de energia ligada, os fps leem-se do próprio ficheiro, o 1RM estimado mostra a margem, a data é a da filmagem e há um lembrete para guardar cópia. Continua em pré-lançamento. A correção do vídeo preto foi verificada em Chromium a imitar o iPhone; falta confirmá-la num iPhone com a poupança de energia ligada.
+
+**O que muda para quem usa:**
+- **As velocidades não mudam** nos vídeos em que os fps já eram bem lidos. Uma análise feita com a poupança de energia ligada numa versão anterior pode ter usado 30 fps sem avisar: na dúvida, analisa esse vídeo outra vez.
+- **O CSV da semana tem uma coluna nova no fim, `1rm_estimado`.**
+
+### Adicionado
+- **Margem no 1RM estimado:** aparece como "88 kg ± 6" em todo o Histórico e na última coluna (nova) do CSV da semana, `1rm_estimado`. Acima de 10% diz "Pouco fiável" e o que fazer; se a margem for metade do valor ou mais, não mostra número. O valor estimado não muda, mas passa a mostrar-se arredondado ao quilo. Tocar em "1RM estimado" explica a margem.
+- **Data da filmagem:** lê-se do vídeo e confirma-se na Nova análise, com a indicação de onde veio. É ela que manda no dia da sessão, na ordem do Histórico e do Início, no CSV e no mês proposto para a semana de testes. Muda-se nos Resultados, também nas análises antigas, que ficam como estão se não se mexer. Vai na cópia de segurança e no rascunho.
+- **Lembrete de cópia de segurança:** um cartão no Início quando há alterações por copiar e nunca houve cópia (a partir de 3 análises), passaram 30 dias, ou se guardou uma semana de testes. "Agora não" volta daí a 7 dias. As Definições mostram a data da última cópia.
+
+### Alterado
+- **"Guardar cópia" abre a folha de partilha do telemóvel**, quando existe; senão descarrega o ficheiro. Cancelar não conta como cópia feita. Nada sai do telemóvel sem um toque.
+
+### Corrigido
+- **Vídeo preto no iPhone com a poupança de energia ligada:** a calibração ficava em "A procurar o disco…" sem fim e cada toque deixava mais um círculo no ecrã. O toque em "Continuar" passa a autorizar o vídeo. Se mesmo assim não houver imagem, aparece "Carregar vídeo" com o que fazer, e até lá não se procura o disco, não se aceitam toques e não se analisa. O mesmo no corte automático, no teste de queda e a meio de uma análise, que continua onde estava.
+- **Os fps já não se assumem:** leem-se do próprio ficheiro (MP4 ou MOV) e só se medem a reproduzir quando o ficheiro não os diz. Se não se souberem, a app avisa em vez de usar 30.
+- **Com o disco detetado sozinho, um toque no vídeo já não muda o alvo nem o início do corte.** Para mudar há "Não é este" e "Repor alvo".
+- **O dia passa a ser o local:** no horário de verão, uma análise entre a meia-noite e a 1h ficava com o dia anterior.
+
 ## [0.7.0] - 2026-12-23
 
 Resumo: filtro corrigido, descida ao lado do deslocamento, atualizações e cópias de segurança mais seguras, e a interface revista (ecrãs estreitos, acessibilidade, retoques). Continua em pré-lançamento: só foi validada com poucos vídeos reais, sem encoder nem fita métrica.
@@ -238,7 +260,8 @@ Primeira versão. **Pré-lançamento: ainda não foi validada com vídeos reais 
 - **Câmara lenta do iPhone:** o fator é escolhido à mão e ainda não foi validado com o teste de queda.
 - **Por fazer:** Sprint (adiado até o ginásio estar validado), Histórico, Definições, vista de frente e teste de queda na interface.
 
-[Por lançar]: https://github.com/TiagoSampaio05/Velo/compare/v0.7.0...HEAD
+[Por lançar]: https://github.com/TiagoSampaio05/Velo/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/TiagoSampaio05/Velo/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/TiagoSampaio05/Velo/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/TiagoSampaio05/Velo/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/TiagoSampaio05/Velo/compare/v0.4.0...v0.5.0

@@ -9,7 +9,7 @@ import { canDecode, decode } from './frames'
  */
 const fileFps = (name: string) => {
   const v = decode(name, 0, 100)
-  const fps = fpsFromTimestamps(v.times)
+  const fps = fpsFromTimestamps(v.times)!
   v.dispose()
   return fps
 }

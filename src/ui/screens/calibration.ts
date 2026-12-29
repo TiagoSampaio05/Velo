@@ -12,6 +12,7 @@ import { FrameCanvas, type Pt } from '../frameCanvas'
 import { fmt, fmtTime } from '../format'
 import { setPref } from '../prefs'
 import { flow, tracking } from '../state'
+import { slowFactor } from '../../video/timebase'
 
 const MIN_GAP = 0.3
 /** Distância mínima (px) entre os dois pontos de referência do teste de queda. */
@@ -31,6 +32,7 @@ export function calibration(): Screen {
       <div class="video-stage">
         <div class="video-top"><span>${exerciseName(flow.exercise)}${drop ? '' : ` · ${fmt(flow.massKg, 1)} kg`}</span><span id="clock"></span></div>
         <div class="video-view" id="view"></div>
+        <div class="no-video hidden" id="noVideo"><p id="noVideoMsg" role="alert"></p><button class="btn primary" id="loadVideo">Carregar vídeo</button></div>
         <div class="video-controls"><button class="control-btn" id="back" aria-label="Frame anterior">◀</button><button class="control-btn" id="fwd" aria-label="Frame seguinte">▶</button><span class="timeline" id="line" role="slider" aria-label="Posição no vídeo"><i></i></span><span class="mono" id="now"></span></div>
       </div>
       <div class="calibration-side panel">
@@ -69,6 +71,8 @@ export function calibration(): Screen {
   let token = 0
   let seeking = Promise.resolve()
   let dead = false
+  /** Sem um frame no ecrã ('opening', 'failed') não se procura o disco, não se aceitam toques e não se analisa. */
+  let video: 'opening' | 'ok' | 'failed' = 'opening'
   /** true enquanto o corte automático percorre o vídeo (o botão Confirmar espera). */
   let scanning = false
   /** true se o disco foi detetado sozinho (e não marcado à mão). */
@@ -100,13 +104,39 @@ export function calibration(): Screen {
   const show = (t: number) => {
     cur = Math.max(0, Math.min(dur, t))
     paintClock()
-    seeking = seeking.then(async () => { if (!dead) { await src.seek(cur); fc.render() } })
+    seeking = seeking.then(async () => { if (!dead && video === 'ok' && (await seekTo(cur)) !== null) fc.render() })
     return seeking
+  }
+  /** `src.seek` que mostra "Carregar vídeo" se o vídeo não der imagem; null nesse caso (e o que estava em curso fica cancelado). */
+  const seekTo = async (t: number): Promise<number | null> => {
+    try { return await src.seek(t) } catch (e) { videoFailed(e); return null }
+  }
+  const videoFailed = (e: unknown) => {
+    if (dead) return
+    token++
+    scanning = false
+    video = 'failed'
+    setText('#noVideoMsg', e instanceof Error ? e.message : String(e))
+    paint()
+    q(root, '#noVideo').scrollIntoView({ block: 'center' })
+  }
+  /** Abre o vídeo no início da série, ao entrar e em cada "Carregar vídeo"; depois retoma o que estava por fazer. */
+  const openVideo = async () => {
+    video = 'opening'
+    paint()
+    const newFps = !src.fps
+    try { await src.prepare(cur) } catch (e) { videoFailed(e); return }
+    if (dead) return
+    video = 'ok'
+    if (newFps) flow.slow = slowFactor(flow.recFps, src.fps) // só agora se sabem os fps do ficheiro
+    if (phase === 'detecting') return detect()
+    paint()
+    maybeAutoTrim()
   }
 
   let asked: Phase | null = null
   const toVideo = () => q(root, '#view').scrollIntoView({ block: 'start' })
-  const setPanel = (h3: string, help: string, ready: boolean) => { setText('#h3', h3); setText('#help', help); ok.disabled = !ready || scanning
+  const setPanel = (h3: string, help: string, ready: boolean) => { setText('#h3', h3); setText('#help', help); ok.disabled = !ready || scanning || video !== 'ok'
     setText('#okWhy', scanning ? 'Espera pelo corte automático, ou cancela-o.' : ready || phase === 'detecting' ? '' : `Antes de analisar: ${h3.toLowerCase()}.`)
     // ao pedir um toque no disco, o vídeo inteiro fica à vista (o painel está por baixo dele)
     if (phase !== asked) { asked = phase; if (['center', 'edge', 'rim'].includes(phase)) toVideo() }
@@ -188,7 +218,23 @@ export function calibration(): Screen {
     else if (phase === 'ball') setPanel('Toca na bola', 'Vai ao frame em que a bola ainda está parada, antes de a largares, e toca no centro dela. A análise começa nesse frame.', false)
     else setPanel('Tudo marcado', 'Confirma para analisar a queda. Podes refazer a escala ou a bola.', scaleOk && ballOk)
   }
-  const paint = () => (drop ? paintDrop() : paintLift())
+  const paint = () => {
+    const ok_ = video === 'ok'
+    q(root, '#view').classList.toggle('hidden', video === 'failed')
+    q(root, '#noVideo').classList.toggle('hidden', video !== 'failed')
+    // com o disco detetado sozinho, um toque no vídeo não muda nada: para isso há "Não é este" e "Repor alvo"
+    const canPick = drop || (front ? phase === 'center' || phase === 'rim' : phase !== 'detecting' && !(phase === 'ready' && auto))
+    fc.pick(ok_ && canPick ? onPick : null)
+    for (const id of ['#reset', '#autoTrim', '#useAll', '#setL', '#setR', '#back', '#fwd']) q<HTMLButtonElement>(root, id).disabled = !ok_
+    if (!ok_) { fc.disc = fc.back = fc.target = null; fc.ref = []; fc.boxes = []; fc.render() } else if (drop) paintDrop(); else paintLift()
+    if (ok_) return
+    const failed = video === 'failed'
+    setText('#tag', failed ? 'Vídeo por abrir' : 'A abrir o vídeo…')
+    tag.classList.remove('success')
+    setPanel(failed ? 'Falta abrir o vídeo' : 'A abrir o vídeo', failed ? 'Toca em “Carregar vídeo”.' : 'Pode demorar um ou dois segundos.', false)
+    setText('#okWhy', failed ? 'Antes de analisar: carrega o vídeo.' : '')
+    for (const id of ['#notDisc', '#swapDisc', '#pairHelp', '#notLeft', '#notRight']) q(root, id).classList.add('hidden')
+  }
   q(root, '#pairHelp').addEventListener('click', () => {
     const c = el('<div class="modal-body"><h2>O tracejado azul</h2><div class="confirm-text"><p>É o disco do outro lado da barra, que também vi nos primeiros frames. Serve de apoio quando o disco da frente fica tapado.</p><p>Se o círculo verde for afinal esse, toca em “Trocar pelo disco de trás”.</p></div><div class="guide-actions"><button class="btn primary" data-autofocus>Percebi</button></div></div>')
     const close = openModal(c, 'O tracejado azul')
@@ -201,6 +247,7 @@ export function calibration(): Screen {
     const my = ++token
     phase = 'detecting'; flow.target = null; flow.discR = 0; paint()
     await seeking
+    if (my !== token || dead || video !== 'ok') return
     if (front) return detectFront(my)
     const side = Math.max(src.w, src.h)
     const d = await tracking().findDisc(src.gray(), Math.max(12, Math.round(side * 0.03)), Math.round(side * 0.3))
@@ -240,6 +287,7 @@ export function calibration(): Screen {
     const prev = phase
     phase = 'detecting'; paint()
     await seeking
+    if (my !== token || dead) return
     const [hMin, hMax] = frontRange({ h: src.h })
     const r = await tracking().findFront(src.gray(), hMin, hMax, p)
     if (my !== token || dead) return
@@ -260,6 +308,7 @@ export function calibration(): Screen {
 
   /** O início da série mudou: o disco volta a ser procurado; no teste de queda a bola tem de ser marcada de novo. */
   const startChanged = () => {
+    if (video !== 'ok') return
     if (!drop) return detect()
     flow.target = null
     phase = flow.refPts.length === 2 ? 'ball' : 'p1'
@@ -278,7 +327,7 @@ export function calibration(): Screen {
     let pair = null
     for (const dt of CONFIRM_DTS) {
       if (t0 + dt > dur) break
-      await src.seek(t0 + dt)
+      await seekTo(t0 + dt)
       if (my !== token || dead) return
       const o = await tracking().pairAt(src.gray(), at.x, at.y, at.r)
       if (my !== token || dead) return
@@ -287,7 +336,7 @@ export function calibration(): Screen {
       if (o.obs) obs.push(o.obs)
       if ((pair = movedPair(obs, d.r))) break
     }
-    await src.seek(cur)
+    await seekTo(cur)
     if (my !== token || dead) return
     flow.pair = pair
     paint()
@@ -303,6 +352,7 @@ export function calibration(): Screen {
     const my = ++token
     phase = 'detecting'; paint()
     await seeking
+    if (my !== token || dead) return
     const [rMin, rMax] = discRange()
     const d = await tracking().findDisc(src.gray(), rMin, rMax, { through: p })
     if (my !== token || dead) return
@@ -323,6 +373,7 @@ export function calibration(): Screen {
     if (!c || r0 <= 0) return
     const my = ++token
     await seeking
+    if (my !== token || dead) return
     const [rMin, rMax] = discRange()
     const d = await tracking().findDisc(src.gray(), Math.max(rMin, Math.round(r0 * 0.6)), Math.min(rMax, Math.round(r0 * 3)), { center: { x: c.x, y: c.y, maxDist: 0.25 * r0 } })
     if (my !== token || dead || !flow.target || phase !== 'ready') return
@@ -359,7 +410,7 @@ export function calibration(): Screen {
     }
     paint()
   }
-  fc.pick((p: Pt) => (drop ? pickDrop(p) : pickLift(p)))
+  const onPick = (p: Pt) => (drop ? pickDrop(p) : pickLift(p))
 
   // recorte: arrastar as pegas (ou usar os botões)
   const drag = (handle: HTMLElement, side: 'L' | 'R') => {
@@ -382,7 +433,7 @@ export function calibration(): Screen {
   const syncL = keySlider(q(root, '#hL'), { step: 0.1, get: () => flow.trimStart, range: () => [0, flow.trimEnd - MIN_GAP], text: fmtTime, set: v => { markManual(); flow.trimStart = v; paintTrim(); void show(v) }, done: () => void startChanged() })
   const syncR = keySlider(q(root, '#hR'), { step: 0.1, get: () => flow.trimEnd, range: () => [flow.trimStart + MIN_GAP, dur], text: fmtTime, set: v => { markManual(); flow.trimEnd = v; paintTrim(); void show(v) } })
   syncTrim = () => { syncL(); syncR() }
-  syncLine = keySlider(q(root, '#line'), { step: 1 / src.fps, get: () => cur, range: () => [0, dur], text: fmtTime, set: v => void show(v) })
+  syncLine = keySlider(q(root, '#line'), { get step() { return 1 / (src.fps || 30) }, get: () => cur, range: () => [0, dur], text: fmtTime, set: v => void show(v) })
 
   q(root, '#setL').addEventListener('click', () => { markManual(); flow.trimStart = Math.min(cur, flow.trimEnd - MIN_GAP); paintTrim(); void show(flow.trimStart).then(startChanged) })
   q(root, '#setR').addEventListener('click', () => { markManual(); flow.trimEnd = Math.max(cur, flow.trimStart + MIN_GAP); paintTrim() })
@@ -405,7 +456,7 @@ export function calibration(): Screen {
   // Corre sozinho quando o disco é detetado (só se o corte ainda não foi decidido) e também no botão.
   const autoBtn = q<HTMLButtonElement>(root, '#autoTrim')
   const runAutoTrim = async () => {
-    if (scanning || drop) return
+    if (scanning || drop || video !== 'ok') return
     scanning = true
     autoBtn.textContent = 'Cancelar corte'
     paint()
@@ -419,13 +470,15 @@ export function calibration(): Screen {
       const times: number[] = [], act: number[] = []
       let prev: ReturnType<typeof src.gray> | null = null
       for (let i = 0; i < n && scanning && !dead; i++) {
-        const t = await src.seek(i * step)
+        const t = await seekTo(i * step)
+        if (t === null) break
         const g = src.gray()
         times.push(t); act.push(prev ? frameActivity(prev, g, x0, x1) : 0)
         prev = g
         if (i % 5 === 0) setText('#trimLabel', `A procurar o movimento… ${Math.round((i / n) * 100)}%`)
       }
       if (dead) return
+      if (video !== 'ok') { autoBtn.textContent = 'Corte automático'; paintTrim(); return } // volta a correr quando o vídeo abrir
       cancelled = !scanning
       if (!cancelled) result = autoTrim(times, act, dur)
     } catch (e) {
@@ -448,7 +501,7 @@ export function calibration(): Screen {
     await startChanged() // o disco é procurado outra vez no novo início
   }
   autoBtn.addEventListener('click', () => { if (scanning) { markManual(); return } flow.trimMode = 'none'; void runAutoTrim() }) // segundo toque cancela
-  const step = (d: number) => void show(cur + d / src.fps)
+  const step = (d: number) => void show(cur + d / (src.fps || 30))
   holdRepeat(q(root, '#back'), () => step(-1))
   holdRepeat(q(root, '#fwd'), () => step(1))
   q(root, '#line').addEventListener('pointerdown', e => {
@@ -487,7 +540,8 @@ export function calibration(): Screen {
   ok.addEventListener('click', () => { if (flow.mPerPx > 0 && flow.target) void navigate('processing') })
 
   paintTrim(); paintClock()
-  if (drop) { phase = flow.refPts.length === 2 ? (flow.target ? 'ready' : 'ball') : 'p1'; void show(flow.trimStart).then(paint) }
-  else void show(flow.trimStart).then(detect)
+  if (drop) phase = flow.refPts.length === 2 ? (flow.target ? 'ready' : 'ball') : 'p1'
+  q(root, '#loadVideo').addEventListener('click', () => { src.unlock(); void openVideo() }) // o unlock tem de ser a primeira coisa do toque
+  void openVideo()
   return { el: root, destroy: () => { dead = true; token++; fc.pick(null) } }
 }

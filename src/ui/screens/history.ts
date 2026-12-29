@@ -1,6 +1,6 @@
 import { bestByLoad, bestVelocity, inversions, loadVelocityFit, trainingBests } from '../../analysis/history'
 import { LIFTS, type LiftKey } from '../../analysis/exercises'
-import { diffTrend, personalMvt, referenceLoads, weekResults, type WeekResult } from '../../analysis/testWeeks'
+import { diffTrend, oneRMText, personalMvt, referenceLoads, weekResults, type WeekResult } from '../../analysis/testWeeks'
 import { athleteLabels } from '../../storage/athletes'
 import { seriesToCsv, weekToCsv } from '../../storage/csv'
 import type { Series } from '../../storage/model'
@@ -11,10 +11,11 @@ import { db } from '../db'
 import { el, esc, q } from '../dom'
 import { fmt } from '../format'
 import { showTestWeekGuide } from '../guide'
+import { showMetric } from '../metricHelp'
 import { openNoVideoForm } from '../noVideoForm'
 import { resetFlow } from '../state'
 import { mixedViewsNote } from '../../analysis/views'
-import { fmtMonth, fmtWhen, openSaved, rowName, sortKey, strangeNote } from '../saved'
+import { dropSortKey, dropWhen, openSaved, rowName, sortKey, strangeNote, whenOf as whenText } from '../saved'
 import { flushPending, hasPending, setPending } from '../pending'
 import { confirmDialog } from '../overlay'
 import { commitRemoval, emptiedWeeks, weeksOf, type Removal } from '../../storage/remove'
@@ -38,6 +39,12 @@ const monthLabel = (mes: string) => { const [y, m] = mes.split('-').map(Number) 
 const monthName = (mes: string) => { const [y, m] = mes.split('-').map(Number) as [number, number]; return new Date(y, m - 1, 1).toLocaleString('pt-PT', { month: 'long' }) }
 const sign = (x: number, d = 2) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${fmt(Math.abs(x), d)}`
 
+/** O mesmo em texto simples, para o CSV. */
+const rmPlain = (r: WeekResult | undefined): string => { const t = r && oneRMText(r); return t ? `${t.text ?? ''}${t.weak ? `${t.text ? ' (' : ''}pouco fiável${t.text ? ')' : ''}` : ''}` : '' }
+const WEAK_TAG = '<em class="check-tag weak-tag">Pouco fiável</em>'
+/** Célula do 1RM estimado (HTML): "88 kg ± 6", com "Pouco fiável" quando a margem é grande, ou só isso quando o número não diz nada. */
+const rmCell = (r: WeekResult): string => { const t = oneRMText(r); return t ? `${t.text ?? ''}${t.weak ? ` ${WEAK_TAG}` : ''}` : '—' }
+
 /** Vista principal do Histórico: evolução entre semanas de testes de um atleta e um exercício. */
 function testesHtml(res: WeekResult[], mine: Series[], nameOf: (id: string) => string, whenOf: (id: string) => string, lift: LiftKey, selecting: boolean, sel: Set<string>, openWeeks: Set<string>): string {
   const oly = LIFTS[lift].kind === 'oly'
@@ -49,18 +56,21 @@ function testesHtml(res: WeekResult[], mine: Series[], nameOf: (id: string) => s
   // um mês só com a carga (sem vídeo) não tem velocidade para comparar: diz-se em vez de um travessão
   const noVideoNote = prev?.max && last.max && (prev.max.v === null || last.max.v === null) ? `${monthName(prev.week.mes)}: ${prev.max.v === null ? 'sem vídeo, só carga' : 'com vídeo'}${last.max.v === null ? ` · ${monthName(last.week.mes)}: sem vídeo, só carga` : ''}` : null
   const mvtText = (r: WeekResult) => (r.mvt ? `${fmt(r.mvt.valor, 2)} m/s · ${r.mvt.origem === 'pessoal' ? `pessoal (média de ${r.mvt.semanas} ${r.mvt.semanas === 1 ? 'semana anterior' : 'semanas anteriores'})` : 'de referência'}` : '—')
+  const rm = oneRMText(last)
   const kpis = `<div class="history-kpis">
     <div class="metric-card"><span>Carga máxima</span><b>${last.max ? fmt(last.max.load, 1) : '—'} <small>kg</small></b><em>${esc(last.week.nome)}${dLoad !== null ? ` · ${sign(dLoad, 1)} kg face à anterior` : ''}</em></div>
     <div class="metric-card"><span>${vName} da repetição máxima</span><b>${last.max?.v != null ? fmt(last.max.v) : '—'} <small>m/s</small></b><em>${dV !== null ? `${sign(dV)} m/s face à anterior` : noVideoNote ?? (last.max && last.max.v === null ? 'Sem vídeo, só carga' : 'Sem semana anterior para comparar')}</em></div>
-    <div class="metric-card"><span>1RM estimado</span><b>${last.oneRMEstimado ? fmt(last.oneRMEstimado, 1) : '—'} <small>${last.oneRMEstimado ? 'kg' : ''}</small></b><em>${oly ? 'Só no agachamento e no supino' : last.oneRMEstimado ? `Vel. mínima ${mvtText(last)}` : 'Precisa de 3 cargas abaixo da máxima'}</em></div></div>`
-  const weekRow = (r: WeekResult) => `<div class="analysis-row week-row"><span><b>${esc(r.week.nome)}</b></span><span><small class="cell-l">Carga máxima</small>${r.max ? `${fmt(r.max.load, 1)} kg` : '—'}</span><span><small class="cell-l">${vName}</small><b>${r.max ? (r.max.v === null ? 'sem vídeo' : `${fmt(r.max.v)} m/s`) : '—'}</b></span><span><small class="cell-l">1RM estimado</small>${r.oneRMEstimado ? `${fmt(r.oneRMEstimado, 1)} kg` : '—'}</span><span class="mvt-used"><small class="cell-l">Velocidade mínima usada</small>${esc(mvtText(r))}</span></div>`
+    <div class="metric-card has-help" role="button" tabindex="0" data-metric="rm"><span>1RM estimado</span><b>${rm?.text ?? (rm ? 'Pouco fiável' : '—')}</b><em>${oly ? 'Só nos agachamentos e no supino' : rm?.weak ? `${rm.text ? 'Pouco fiável. ' : ''}${rm.advice}` : rm ? `Vel. mínima ${mvtText(last)}` : 'Precisa de 3 cargas abaixo da máxima'}</em></div></div>`
+  const weekRow = (r: WeekResult) => `<div class="analysis-row week-row"><span><b>${esc(r.week.nome)}</b></span><span><small class="cell-l">Carga máxima</small>${r.max ? `${fmt(r.max.load, 1)} kg` : '—'}</span><span><small class="cell-l">${vName}</small><b>${r.max ? (r.max.v === null ? 'sem vídeo' : `${fmt(r.max.v)} m/s`) : '—'}</b></span><span><small class="cell-l">1RM estimado</small>${rmCell(r)}</span><span class="mvt-used"><small class="cell-l">Velocidade mínima usada</small>${esc(mvtText(r))}</span></div>`
   const table = `<div class="panel table-panel history-group"><div class="table-title"><div><span class="eyebrow">Semana a semana</span><h2>Repetição máxima e 1RM estimado</h2></div><span class="chart-unit">${res.length} ${res.length === 1 ? 'semana' : 'semanas'}</span></div>
     <div class="analysis-row week-row table-head"><span>Semana</span><span>Carga máxima</span><span>${vName}</span><span>1RM estimado</span><span>Velocidade mínima usada</span></div>${res.map(weekRow).join('')}
-    <p class="muted note">1RM estimado: reta carga–velocidade das séries abaixo da carga máxima, até à velocidade mínima. Usa a velocidade mínima pessoal (a da repetição máxima das semanas anteriores) quando existe, senão a de referência do exercício.</p></div>`
-  const trend = diffTrend(res)
+    <p class="muted note">1RM estimado: reta carga–velocidade das séries abaixo da carga máxima, até à velocidade mínima. Usa a velocidade mínima pessoal (a da repetição máxima das semanas anteriores) quando existe, senão a de referência do exercício. O valor real cai dentro da margem (±) em cerca de 9 em cada 10 casos.</p></div>`
+  // sem número para o estimado também não há diferença para mostrar
+  const shown = res.map(r => (oneRMText(r)?.text ? r : { ...r, diff: null }))
+  const trend = diffTrend(shown)
   const vsTable = LIFTS[lift].mvt === undefined ? '' : `<div class="panel table-panel history-group"><div class="table-title"><div><span class="eyebrow">Fiabilidade da estimativa</span><h2>1RM real e estimado</h2></div><span class="chart-unit">kg</span></div>
     <div class="analysis-row vs-row table-head"><span>Semana</span><span>1RM real</span><span>Estimado</span><span>Diferença</span><span>Face ao mês anterior</span></div>
-    ${res.map((r, i) => `<div class="analysis-row vs-row"><span><b>${esc(r.week.nome)}</b></span><span><small class="cell-l">1RM real</small>${r.max ? `${fmt(r.max.load, 1)} <small>(${r.max.v === null ? 'sem vídeo' : `${fmt(r.max.v)} m/s`})</small>` : '—'}</span><span><small class="cell-l">Estimado</small>${r.oneRMEstimado ? fmt(r.oneRMEstimado, 1) : '—'}</span><span><small class="cell-l">Diferença</small>${r.diff ? `${sign(r.diff.kg, 1)} kg (${sign(r.diff.pct, 1)}%)` : '—'}</span><span><small class="cell-l">Face ao mês anterior</small>${trend[i] === null || trend[i] === undefined ? '—' : `${sign(trend[i]!, 1)} pontos`}</span></div>`).join('')}
+    ${shown.map((r, i) => `<div class="analysis-row vs-row"><span><b>${esc(r.week.nome)}</b></span><span><small class="cell-l">1RM real</small>${r.max ? `${fmt(r.max.load, 1)} <small>(${r.max.v === null ? 'sem vídeo' : `${fmt(r.max.v)} m/s`})</small>` : '—'}</span><span><small class="cell-l">Estimado</small>${rmCell(r)}</span><span><small class="cell-l">Diferença</small>${r.diff ? `${sign(r.diff.kg, 1)} kg (${sign(r.diff.pct, 1)}%)` : '—'}</span><span><small class="cell-l">Face ao mês anterior</small>${trend[i] === null || trend[i] === undefined ? '—' : `${sign(trend[i]!, 1)} pontos`}</span></div>`).join('')}
     <p class="muted note">Diferença = estimado − real. Perto de 0 quer dizer que o perfil carga–velocidade dos aquecimentos previu bem o 1RM; positivo, que passou o real. Cada semana tem o seu perfil nos detalhes abaixo.</p></div>`
   const refMvt = LIFTS[lift].mvt
   const pers = personalMvt(res.map(r => r.mvtMax))
@@ -76,7 +86,7 @@ function testesHtml(res: WeekResult[], mine: Series[], nameOf: (id: string) => s
   const attempts = `<div class="panel table-panel history-group"><div class="table-title"><div><span class="eyebrow">Detalhe</span><h2>Tentativas de cada semana</h2></div></div>
     ${[...res].reverse().map(r => `<details class="week-details" data-week="${esc(r.week.id)}"${openWeeks.has(r.week.id) ? ' open' : ''}><summary><b>${esc(r.week.nome)}</b> <span class="muted">${r.attempts.length} ${r.attempts.length === 1 ? 'série' : 'séries'}</span></summary>
       ${r.attempts.map(a => rowWrap(a.seriesId, 's', nameOf(a.seriesId), `<div class="analysis-row open-row" data-open="${esc(a.seriesId)}" role="button" tabindex="0"><span><span class="sr-only">${esc(LIFTS[lift].nome)}</span> ${fmt(a.load, 1)} kg${a.seriesId === r.max?.seriesId ? ' <i class="max-tag">máxima</i>' : ''}</span><b>${a.semVideo ? 'sem vídeo' : a.v === null ? '—' : `${fmt(a.v)} m/s`}</b><span>${a.falhada ? '<em class="check-tag">falhada</em>' : 'válida'} <span class="sr-only">${esc(whenOf(a.seriesId))}</span></span>${a.verificar ? '<span class="row-tags"><em class="check-tag">a verificar</em></span>' : ''}</div>`, selecting, sel)).join('')}
-      ${r.perfil ? `<div class="week-profile"><div class="muted">Perfil dos aquecimentos (${r.warmups.length} cargas, R² ${fmt(r.perfil.r2, 2)}): 1RM real ${r.max ? fmt(r.max.load, 1) : '—'} kg, estimado ${r.oneRMEstimado ? fmt(r.oneRMEstimado, 1) : '—'} kg${r.diff ? ` (${sign(r.diff.kg, 1)} kg, ${sign(r.diff.pct, 1)}%)` : ''}.</div><div class="chart-box" data-profile="${esc(r.week.id)}"></div></div>` : '<p class="muted">Sem perfil: precisa de 3 cargas abaixo do 1RM, todas filmadas.</p>'}
+      ${r.perfil ? `<div class="week-profile"><div class="muted">Perfil dos aquecimentos (${r.warmups.length} cargas, R² ${fmt(r.perfil.r2, 2)}): 1RM real ${r.max ? fmt(r.max.load, 1) : '—'} kg, estimado ${oneRMText(r)?.text ?? 'pouco fiável'}${r.diff && oneRMText(r)?.text ? ` (${sign(r.diff.kg, 1)} kg, ${sign(r.diff.pct, 1)}%)` : ''}.${oneRMText(r)?.weak ? ` <b>Pouco fiável:</b> ${oneRMText(r)!.advice}` : ''}</div><div class="chart-box" data-profile="${esc(r.week.id)}"></div></div>` : '<p class="muted">Sem perfil: precisa de 3 cargas abaixo do 1RM, todas filmadas.</p>'}
       <button class="btn secondary" data-weekcsv="${esc(r.week.id)}">Copiar CSV da semana</button></details>`).join('')}</div>`
   return `${mixedViewsNote(mine, lift)}${kpis}${mvtCard}<div class="panel chart-panel"><div class="chart-heading"><div><span class="eyebrow">Evolução</span><h2>Carga máxima e velocidade da repetição máxima</h2></div><span class="chart-unit">kg · m/s</span></div><div class="chart-box" id="wk"></div></div>${table}${vsTable}${refTable}${attempts}`
 }
@@ -93,7 +103,7 @@ export async function history(): Promise<Screen> {
   const dia = new Map(sessions.map(s => [s.id, s.data]))
   const dateOf = (s: { sessaoId: string }) => dia.get(s.sessaoId) ?? s.sessaoId
   const nameOf = (id: string) => { const s = series.find(x => x.id === id); return s ? rowName(s, dateOf(s)) : '' }
-  const whenOf = (s: Series) => (s.semVideo ? fmtMonth(dateOf(s)) : fmtWhen(s.guardadaEm ?? dateOf(s)))
+  const whenOf = (s: Series) => whenText(s, dateOf(s))
 
   if (!series.length && !drops.length) {
     const empty = el(`<section><div class="page-head"><div><p class="eyebrow">Dados no dispositivo</p><h1>Histórico<span class="accent">.</span></h1><p class="muted">A evolução é mais importante do que um resultado isolado.</p></div></div>${strangeNote(strange)}
@@ -158,7 +168,7 @@ export async function history(): Promise<Screen> {
     }).join('')
     const dropHtml = showDrops ? `<div class="panel table-panel history-group"><div class="table-title"><div><span class="eyebrow">Validação</span><h2>Testes de queda</h2></div><span class="chart-unit">${drops.length}</span></div>
         <div class="analysis-row table-head"><span>Data</span><span>Câmara lenta</span><span>g</span><span>Erro</span></div>
-        ${[...drops].sort((a, b) => b.data.localeCompare(a.data)).map(d => rowWrap(d.id, 'd', `teste de queda, ${d.data.slice(0, 10)}`, `<div class="analysis-row"><span>${esc(d.data.slice(0, 10))}</span><span>${d.fatorCamaraLenta}×</span><b>${fmt(d.gMs2)} m/s²</b><span>${fmt(d.erroPct, 1)}%</span></div>`, selecting, sel)).join('')}</div>` : ''
+        ${[...drops].sort((a, b) => dropSortKey(b).localeCompare(dropSortKey(a))).map(d => rowWrap(d.id, 'd', `teste de queda, ${dropWhen(d)}`, `<div class="analysis-row"><span>${esc(dropWhen(d))}</span><span>${d.fatorCamaraLenta}×</span><b>${fmt(d.gMs2)} m/s²</b><span>${fmt(d.erroPct, 1)}%</span></div>`, selecting, sel)).join('')}</div>` : ''
 
     const inv = inversions(pts)
     const chart = !one
@@ -201,7 +211,7 @@ export async function history(): Promise<Screen> {
     body.querySelectorAll<HTMLButtonElement>('[data-weekcsv]').forEach(b => b.addEventListener('click', async () => {
       const w = weeks.find(x => x.id === b.dataset.weekcsv)!
       const wr = res.find(r => r.week.id === w.id)
-      const text = weekToCsv(w, mine.filter(s => s.semanaId === w.id), athletes, sessions, wr?.max ?? null)
+      const text = weekToCsv(w, mine.filter(s => s.semanaId === w.id), athletes, sessions, wr?.max ?? null, rmPlain(wr))
       if (await copyText(text)) { b.textContent = 'Copiado ✓'; setTimeout(() => { b.textContent = 'Copiar CSV da semana' }, 2500) }
       else { err.innerHTML = 'Não consegui copiar sozinho. Seleciona o texto abaixo e copia-o:<textarea class="csv-fallback" readonly rows="6"></textarea>'; const ta = err.querySelector<HTMLTextAreaElement>('textarea')!; ta.value = text; err.classList.remove('hidden'); ta.focus(); ta.select() }
     }))
@@ -262,7 +272,7 @@ export async function history(): Promise<Screen> {
     const total = sIds.length + dIds.length
     if (!total) return
     const line = (s: Series) => `${LIFTS[s.exercicio].nome}, ${fmt(s.cargaKg, 1)} kg, ${esc(whenOf(s))}, melhor ${LIFTS[s.exercicio].kind === 'oly' ? 'pico' : 'VMP'} ${s.semVideo ? 'sem vídeo' : s.reps.length ? `${fmt(bestVelocity(s))} m/s` : '—'}`
-    const dline = (d: (typeof drops)[number]) => `Teste de queda, ${esc(d.data.slice(0, 10))}, g ${fmt(d.gMs2)} m/s²`
+    const dline = (d: (typeof drops)[number]) => `Teste de queda, ${esc(dropWhen(d))}, g ${fmt(d.gMs2)} m/s²`
     const items = [...sIds.map(id => line(series.find(s => s.id === id)!)), ...dIds.map(id => dline(drops.find(d => d.id === id)!))]
     const inWeeks = weeksOf(series, weeks, sIds)
     const weekNote = inWeeks.length ? `<p><b>${total === 1 ? 'Faz parte' : 'Fazem parte'} da${inWeeks.length === 1 ? '' : 's'} semana${inWeeks.length === 1 ? '' : 's'} de testes ${inWeeks.map(w => `“${esc(w.nome)}”`).join(', ')}</b>: o perfil carga–velocidade e o 1RM estimado ${inWeeks.length === 1 ? 'dessa semana' : 'dessas semanas'} vão mudar, e a velocidade mínima pessoal e a evolução entre semanas são recalculadas.</p>` : ''
@@ -310,6 +320,10 @@ export async function history(): Promise<Screen> {
     undo.focus({ preventScroll: true })
   }
 
+  for (const ev of ['click', 'keydown'] as const) body.addEventListener(ev, e => {
+    if (e instanceof KeyboardEvent && e.key !== 'Enter' && e.key !== ' ') return
+    if ((e.target as HTMLElement).closest('[data-metric=rm]')) { e.preventDefault(); showMetric('rm') }
+  })
   q(root, '#addNv').addEventListener('click', () => void openNoVideoForm({ prefill: { ...(fAthlete !== ALL ? { atletaId: fAthlete } : {}), ...(fLift !== ALL ? { exercicio: fLift as LiftKey } : {}) }, onDone: reopenOn }))
   q(root, '#selBtn').addEventListener('click', () => { selecting = !selecting; sel.clear(); render() })
   q(root, '#selDel').addEventListener('click', () => void askDelete([...sel]))

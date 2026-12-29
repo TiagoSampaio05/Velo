@@ -1,10 +1,10 @@
 # Plano da app de VBT e sprint
 
-Atualizado a 2026-12-22. Este ficheiro diz **o que a app faz e porquê**: decisões, regras, protocolo e fases. O que se mediu e as experiências (com os números e o que falhou) estão em [`RESULTADOS.md`](RESULTADOS.md).
+Atualizado a 2026-12-29. Este ficheiro diz **o que a app faz e porquê**: decisões, regras, protocolo e fases. O que se mediu e as experiências (com os números e o que falhou) estão em [`RESULTADOS.md`](RESULTADOS.md).
 
 ## Resumo
 
-A app mede a velocidade, a força e a potência da barra, e a velocidade no sprint, só a partir de vídeos gravados no telemóvel, sem sensores nem hardware extra. É uma app web que corre em iPhone e Android e analisa os vídeos no próprio telemóvel. O protótipo está feito e a app mede os seis levantamentos (versão 0.6.0); falta validá-la com fita métrica e com mais vídeos reais.
+A app mede a velocidade, a força e a potência da barra, e a velocidade no sprint, só a partir de vídeos gravados no telemóvel, sem sensores nem hardware extra. É uma app web que corre em iPhone e Android e analisa os vídeos no próprio telemóvel. O protótipo está feito e a app mede os seis levantamentos (versão 0.7.1); falta validá-la com fita métrica e com mais vídeos reais.
 
 | Decisão | Escolha |
 | --- | --- |
@@ -28,6 +28,8 @@ A app mede a velocidade, a força e a potência da barra, e a velocidade no spri
 | Disco de trás (2026-12-22) | Só conta, e só aparece a tracejado, depois de acompanhar a barra em movimento (≥3 frames concordantes e a frente movida ≥0,3 raios), na calibração como no seguimento. Na dúvida não se mostra nenhum. Causa e números em `RESULTADOS.md` |
 | Tema (2026-12-22) | Sem escolha guardada segue o do sistema; quem já escolheu mantém a escolha |
 | Botão que arranca a análise (2026-12-22) | "Analisar série", depois do corte, e não no painel do alvo: arrancava antes de se ver o corte. "Continuar" (Nova análise) está sempre ativo e diz o que falta |
+| Vídeo sem imagem (2026-12-29) | Sem um frame mesmo desenhado não se procura o disco, não se aceitam toques e não se analisa: aparece "Carregar vídeo". Tem de funcionar com a poupança de energia do iPhone ligada; pedir para a desligar é o último recurso. Os fps vêm do ficheiro e nunca se assumem |
+| Data da filmagem (2026-12-29) | O dia da sessão é o da filmagem, não o da análise. Vem da câmara (`com.apple.quicktime.creationdate`); senão da criação do ficheiro (`mvhd`), que num vídeo convertido é a da conversão e por isso pede confirmação; senão é hoje, a confirmar. `lastModified` não se usa. Nunca no futuro. `guardadaEm` continua a ser a hora da análise. As análises antigas não mudam sozinhas |
 
 ## Utilizadores e plataforma
 
@@ -184,6 +186,8 @@ A regra que não tem exceções é o telemóvel estar completamente parado: num 
 
 **Recalcular (2026-12-22):** quando o algoritmo muda, as análises guardadas não se recalculam sozinhas: há um botão nas Definições, porque os números que o atleta já viu vão mudar. As subidas que ele incluiu ou excluiu identificam-se pelo instante do pico, não pelo índice (as fronteiras mudam com o filtro), e as regras voltam a aplicar-se às outras. Uma análise que já não dê repetições fica como estava. Recalcular não muda a data de alteração: uma alteração feita noutro telemóvel continua a ganhar. Uma análise antiga aberta mostra já os valores novos e diz que ainda não estão guardados.
 
+**Lembrete de cópia (2026-12-29):** só com alterações por copiar, e se nunca houve cópia e há 3 ou mais análises, se passaram 30 dias, ou se se guardou uma semana de testes desde a última. "Agora não" cala-o 7 dias. Cancelar a partilha não conta como cópia; restaurar também não; apagar não conta como alteração. A data fica em `localStorage` (`velo.backup.last`).
+
 **Cópias (2026-12-22):** com o mesmo id fica a versão alterada mais recentemente, para uma cópia antiga não desfazer o que se mudou depois. Consequência: restaurar uma cópia já não serve para voltar atrás numa análise que se alterou. Uma cópia com um exercício desconhecido recusa-se inteira: importar só uma parte faria pensar que está lá tudo.
 
 A app guarda as métricas e também a trajetória bruta de cada repetição, para que todas as análises antigas possam ser recalculadas quando o algoritmo melhorar. Os vídeos não são guardados pela app; ficam na galeria do telemóvel.
@@ -243,7 +247,8 @@ O uso principal do histórico é **uma semana de testes por mês**: comparar, ao
 - **Dados:** `TestWeek {id, nome, mes}` (loja `weeks`, IndexedDB v3); `Series.semanaId` (ausente = treino) e `Series.falhada`. Cópia de segurança v2 inclui `weeks`; cópias v1 abrem-se.
 - **Semana:** o mês propõe o nome ("Testes · dezembro 2026"); o nome encontra a semana existente (sem distinguir maiúsculas), senão cria-a.
 - **Repetição máxima:** entre as séries *válidas* (não falhadas e com pelo menos uma repetição contada), a de carga mais alta; nela, a melhor repetição (VMP; pico nos olímpicos). Tentativas falhadas aparecem, mas não contam. Pode guardar-se uma tentativa sem repetições.
-- **1RM estimado da semana** (só agachamento e supino, os que têm velocidade mínima): reta carga–velocidade das séries válidas *abaixo* da carga máxima (a subida de cargas; precisa de 3 cargas diferentes), até à velocidade mínima. Comparar com o 1RM real (a carga máxima) mostra quão fiável é a estimativa.
+- **1RM estimado da semana** (agachamento, meio agachamento e supino, os que têm velocidade mínima): reta carga–velocidade das séries válidas *abaixo* da carga máxima (a subida de cargas; precisa de 3 cargas diferentes), até à velocidade mínima. Comparar com o 1RM real (a carga máxima) mostra quão fiável é a estimativa.
+- **Margem do 1RM estimado (2026-12-29):** 1,64 · s · √(1/n + (1RM − média das cargas)² ÷ Sxx) ÷ |declive|, com s = o maior entre 0,04 m/s e o desvio dos resíduos (n − 2). Acima de 10% do estimado é "Pouco fiável", com o que fazer; a partir de 50% (palpite) não se mostra número. Não conta o erro da velocidade mínima. Simulação em `RESULTADOS.md`.
 - **1RM real contra estimado:** o 1RM real é a carga mais alta conseguida da semana (não há hora por série, por isso "última tentativa conseguida" = a de carga mais alta válida). Diferença = estimado − real, em kg e % do real; a tabela mostra também a variação em pontos percentuais face ao mês anterior. Sem 3 cargas filmadas abaixo do 1RM não há perfil nem diferença.
 - **Velocidade mínima pessoal:** média da velocidade da repetição máxima das semanas *anteriores* com máximo; sem nenhuma, usa a de referência (0,31 agachamento, 0,33 meio agachamento, 0,17 supino). Só as anteriores, para o 1RM do mês não depender da própria repetição que se quer comparar. Fica derivada dos dados guardados (não há valor guardado à parte, nada fica dessincronizado na cópia de segurança). Ao fim de poucas semanas é uma média de poucos valores: a precisão não está validada.
 - **Cargas de referência:** as que aparecem (séries válidas) em 2 ou mais semanas; diferença = última − primeira semana com essa carga (m/s e %).
