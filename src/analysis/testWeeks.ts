@@ -1,7 +1,7 @@
 import type { Series, TestWeek } from '../storage/model'
 import { LIFTS } from './exercises'
 import { bestByLoad, bestVelocity, type LoadPoint } from './history'
-import { loadVelocityProfile, type Fit } from './profiles'
+import { loadVelocityProfile, oneRMMargin, type Fit } from './profiles'
 
 /**
  * Semanas de testes (uso principal do histórico): por atleta e exercício, a repetição máxima de cada semana e como evolui.
@@ -24,6 +24,8 @@ export interface WeekResult {
   /** Pontos (carga, melhor velocidade) da subida de cargas usados no 1RM estimado. */
   warmups: LoadPoint[]
   oneRMEstimado: number | null
+  /** Margem do 1RM estimado, em kg (ver `oneRMMargin`); null sem estimativa. Para mostrar, `oneRMText`. */
+  margem: number | null
   /** Reta carga–velocidade das séries abaixo do 1RM (só se há 3 cargas). */
   perfil: Fit | null
   /** 1RM estimado − 1RM real: em kg e em % do real (positivo = a estimativa passa o real). Só com as duas coisas. */
@@ -88,10 +90,24 @@ export function weekResults(series: Series[], weeks: TestWeek[], atletaId: strin
     const mvt = ref === undefined ? null : pers ? { valor: pers.valor, origem: 'pessoal' as const, semanas: pers.semanas } : { valor: ref, origem: 'referencia' as const, semanas: 0 }
     const prof = mvt ? loadVelocityProfile(warmups.map(p => p.load), warmups.map(p => p.v), mvt.valor) : null
     const est = prof?.oneRM ?? null
-    out.push({ week, attempts, max, warmups, oneRMEstimado: est, perfil: prof ? { a: prof.a, b: prof.b, r2: prof.r2 } : null,
+    out.push({ week, attempts, max, warmups, oneRMEstimado: est, margem: prof && est !== null ? oneRMMargin(warmups.map(p => p.load), warmups.map(p => p.v), prof, est) : null, perfil: prof ? { a: prof.a, b: prof.b, r2: prof.r2 } : null,
       diff: est !== null && max ? { kg: est - max.load, pct: (100 * (est - max.load)) / max.load } : null, mvt, mvtMax })
   }
   return out
+}
+
+/** Margem acima da qual a estimativa é pouco fiável, e a partir da qual o número já não diz nada e não se mostra (fração do estimado). */
+const WEAK = 0.1, USELESS = 0.5
+
+/** 1RM estimado como se mostra: "88 kg ± 6", se é pouco fiável e o que fazer. `text` null = não há número que valha a pena mostrar. null sem estimativa. */
+export function oneRMText(r: Pick<WeekResult, 'oneRMEstimado' | 'margem' | 'warmups' | 'max'>): { text: string | null; weak: boolean; advice: string } | null {
+  const est = r.oneRMEstimado, m = r.margem
+  if (est === null || m === null) return null
+  const rel = est > 0 ? m / est : Infinity // NaN também não passa nas comparações de baixo
+  if (rel <= WEAK) return { text: `${Math.round(est)} kg ± ${Math.round(m)}`, weak: false, advice: '' }
+  const light = r.max !== null && r.warmups[0]!.load <= 0.55 * r.max.load
+  return { text: rel < USELESS ? `${Math.round(est)} kg ± ${Math.round(m)}` : null, weak: true,
+    advice: light ? 'Junta mais cargas entre a mais leve e a máxima, sempre com a máxima intenção.' : 'Junta uma série mais leve, por volta de 50% do máximo.' }
 }
 
 export interface ReferenceRow {

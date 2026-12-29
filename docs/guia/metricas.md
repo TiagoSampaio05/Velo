@@ -20,6 +20,11 @@ Do ponto mais baixo ao ponto mais alto da subida. No agachamento pode passar uns
 ## Descida
 Do ponto mais alto antes da repetição até ao fundo. É a profundidade, e é com ela que se compara uma fita métrica: mede a altura da barra de pé (no supino, com os braços esticados) e no fundo. A partir da segunda repetição conta desde o ponto mais alto do fim da anterior, que pode ficar uns centímetros acima da altura de pé. Não aparece nos olímpicos.
 
+## 1RM estimado
+A carga em que a reta carga–velocidade das séries mais leves chega à velocidade mínima do exercício. Mostra-se com uma margem: **88 kg ± 6** quer dizer que o 1RM real deve estar entre 82 e 94 kg, em cerca de 9 em cada 10 casos. A margem cresce com poucas cargas, com cargas muito parecidas, com a distância entre elas e o máximo, e com velocidades que fogem à reta. Só conta o erro das velocidades: se a velocidade mínima não for a do atleta, o erro pode ser maior.
+
+Acima de 10% aparece **Pouco fiável**. O que mais ajuda é uma série mais leve, por volta de 50% do máximo: 40, 55, 70 e 80 kg dão uma margem muito menor do que 70, 75 e 80. Se a margem for enorme, a app não mostra o número.
+
 ## Força
 Força média na fase propulsiva e força de pico, em newtons: massa total × (g + aceleração). É a força aplicada na barra, não a força no chão.
 

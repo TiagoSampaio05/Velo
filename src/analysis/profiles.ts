@@ -24,3 +24,17 @@ export function loadVelocityProfile(loads: number[], vms: number[], mvt: number)
   const f = linfit(loads, vms)
   return { ...f, oneRM: f.b < 0 ? (mvt - f.a) / f.b : null }
 }
+
+/** Erro mínimo da velocidade de uma repetição (m/s): com 3 ou 4 pontos os resíduos podem sair pequenos por acaso. */
+const MIN_SD = 0.04
+
+/**
+ * Margem do 1RM estimado (kg): o 1RM real cai em estimado ± margem em cerca de 90% dos casos. Cresce com o ruído, com poucas cargas, com
+ * cargas muito juntas e com a distância delas ao 1RM. Pode sair Infinity ou NaN (todas as cargas iguais, reta sem declive).
+ */
+export function oneRMMargin(loads: number[], vs: number[], f: Fit, oneRM: number): number {
+  const n = loads.length, mean = loads.reduce((a, b) => a + b, 0) / n
+  const sxx = loads.reduce((a, x) => a + (x - mean) ** 2, 0), ssr = loads.reduce((a, x, i) => a + (vs[i]! - f.a - f.b * x) ** 2, 0)
+  const s = Math.max(MIN_SD, Math.sqrt(ssr / (n - 2)))
+  return (1.64 * s * Math.sqrt(1 / n + (oneRM - mean) ** 2 / sxx)) / Math.abs(f.b)
+}

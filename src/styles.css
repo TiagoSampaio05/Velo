@@ -494,3 +494,6 @@ label.check{margin-left:0} /* o margin-left:auto do .check é para o visto da ca
 /* vídeo sem imagem (iPhone em poupança de energia): mensagem e botão no lugar do vídeo, que é sempre escuro */
 .no-video{display:grid;gap:16px;justify-items:center;align-content:center;min-height:240px;padding:24px 20px;text-align:center;background:#0c110d;color:#f5f6ef}
 .no-video p{margin:0;max-width:420px;font-size:16px;line-height:1.5}
+
+/* "Pouco fiável" quebra para a linha de baixo em vez de alargar a coluna */
+.weak-tag{display:inline-block;margin-left:0}

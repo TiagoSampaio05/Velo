@@ -5,6 +5,9 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e 
 
 ## [Por lançar]
 
+### Adicionado
+- **Margem no 1RM estimado:** aparece como "88 kg ± 6" em todo o Histórico e na última coluna (nova) do CSV da semana, `1rm_estimado`. Acima de 10% diz "Pouco fiável" e o que fazer; se a margem for metade do valor ou mais, não mostra número. O valor estimado não muda, mas passa a mostrar-se arredondado ao quilo. Tocar em "1RM estimado" explica a margem.
+
 ### Corrigido
 - **Vídeo preto no iPhone com a poupança de energia ligada:** a calibração ficava em "A procurar o disco…" sem fim e cada toque deixava mais um círculo no ecrã. O toque em "Continuar" passa a autorizar o vídeo. Se mesmo assim não houver imagem, aparece "Carregar vídeo" com o que fazer, e até lá não se procura o disco, não se aceitam toques e não se analisa. O mesmo no corte automático, no teste de queda e a meio de uma análise, que continua onde estava.
 - **Os fps já não se assumem:** leem-se do próprio ficheiro (MP4 ou MOV) e só se medem a reproduzir quando o ficheiro não os diz. Se não se souberem, a app avisa em vez de usar 30.

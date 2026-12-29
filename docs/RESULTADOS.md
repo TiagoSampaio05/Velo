@@ -2,6 +2,17 @@
 
 O caderno de laboratório da Velo: o que se mediu, em que condições, o que falhou e porquê. As decisões que saíram daqui estão no [`PLANO.md`](PLANO.md). Entradas novas no topo, com data; as antigas não se reescrevem: se uma conclusão mudar, acrescenta-se uma entrada nova e anota-se a antiga.
 
+## Margem do 1RM estimado: simulação (2026-12-29)
+
+1RM real de 100 kg, velocidade = 0,31 + 0,015 · (100 − carga) m/s, ruído normal de 0,04 m/s por carga, 20 000 semanas simuladas (`tests/analysis/profiles.test.ts`). **Só simulação:** o ruído de 0,04 m/s e o declive são suposições, e a velocidade mínima é a certa.
+
+| Cargas (kg) | Margem mediana | O 1RM real cai dentro | "Pouco fiável" |
+| --- | --- | --- | --- |
+| 40 / 55 / 70 / 80 | ± 6,5 kg | 92% | 7% |
+| 70 / 75 / 80 | ± 17,7 kg | 89% | 83% |
+
+Nos 17% em que 70/75/80 passa por fiável, o ruído inclinou a reta e a margem saiu curta demais: três cargas juntas podem enganar também na margem.
+
 ## Vídeo preto no iPhone: a poupança de energia (2026-12-29)
 
 **Sintoma** (iPhone, 0.7.0, supino real): calibração com o vídeo preto, "A procurar o disco…" sem fim, e cada toque deixava mais um círculo e mais lupas no ecrã.
